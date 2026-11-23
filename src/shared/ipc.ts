@@ -421,6 +421,14 @@ export const ipcContract = {
     response: none,
   },
   'explainer:videoFailed': { request: z.object({ message: z.string().max(500) }), response: none },
+  /** A picture of the lesson for its card, as a data URL (drawn once, then kept). */
+  'explainer:thumbnail': {
+    request: z.object({ lesson: z.string().max(400_000) }),
+    response: z.object({ url: z.string() }),
+  },
+  // Used by the hidden window that draws a lesson's picture.
+  'explainer:thumbLesson': { request: none, response: z.string() },
+  'explainer:thumbDrawn': { request: none, response: none },
   'explainer:cancel': { request: z.object({ requestId: z.string().max(80) }), response: none },
   'ai:complete': {
     request: z.object({

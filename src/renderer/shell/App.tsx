@@ -11,6 +11,7 @@ import { DesignSystem } from '@/routes/DesignSystem'
 import { Exam } from '@/routes/Exam'
 import { Explain } from '@/routes/Explain'
 import { Recorder } from '@/features/explainer/Recorder'
+import { Thumb } from '@/features/explainer/Thumb'
 import { ExamBuilder } from '@/routes/ExamBuilder'
 import { PaperWorkspace } from '@/routes/PaperWorkspace'
 import { Planner } from '@/routes/Planner'
@@ -37,6 +38,8 @@ const router = createHashRouter([
   { path: '/paper/:paperId', element: <PaperWorkspace /> },
   // A hidden window draws a lesson frame by frame to make its video.
   { path: '/record/:lessonId', element: <Recorder /> },
+  // A hidden window draws one moment of a lesson for its card's picture.
+  { path: '/thumb', element: <Thumb /> },
   {
     path: '/',
     element: <AppShell />,

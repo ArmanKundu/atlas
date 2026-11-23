@@ -5,7 +5,9 @@ import {
   Check,
   Hand,
   Loader2,
+  Maximize,
   Mic,
+  Minimize,
   Pause,
   Play,
   RotateCcw,
@@ -95,6 +97,18 @@ export function Player({
   const [level, setLevel] = useState(0)
   const [heard, setHeard] = useState<string | null>(null)
   const session = useRef<Listening | null>(null)
+  // Full screen: the whole player (board and controls) fills the screen.
+  const shell = useRef<HTMLDivElement>(null)
+  const [full, setFull] = useState(false)
+  useEffect(() => {
+    const sync = (): void => setFull(document.fullscreenElement === shell.current)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  const toggleFull = useCallback(() => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void shell.current?.requestFullscreen()
+  }, [])
 
   /** The tutor says one line outside the lesson's narration (a question, feedback). */
   const sayLine = useCallback(
@@ -395,9 +409,21 @@ export function Player({
               : null
 
   return (
-    <div className="group/player overflow-hidden rounded-2xl bg-black shadow-pop ring-1 ring-line">
+    <div
+      ref={shell}
+      className={cn(
+        'group/player overflow-hidden bg-black',
+        full
+          ? 'flex h-screen w-screen flex-col justify-center'
+          : 'rounded-2xl shadow-pop ring-1 ring-line',
+      )}
+    >
       <div
-        className="relative"
+        className={cn('relative', full && 'mx-auto w-full max-w-[calc((100vh-48px)*16/9)]')}
+        onDoubleClick={(e) => {
+          if ((e.target as HTMLElement).closest('[data-interactive]')) return
+          toggleFull()
+        }}
         onClick={(e) => {
           if ((e.target as HTMLElement).closest('[data-interactive]')) return
           toggle()
@@ -651,6 +677,19 @@ export function Player({
           )}
         >
           <Captions className="size-4" aria-hidden />
+        </button>
+        <button
+          type="button"
+          aria-label={full ? 'Exit full screen' : 'Full screen'}
+          title={full ? 'Exit full screen' : 'Full screen'}
+          onClick={toggleFull}
+          className="grid size-8 place-items-center rounded-md hover:bg-white/10"
+        >
+          {full ? (
+            <Minimize className="size-4" aria-hidden />
+          ) : (
+            <Maximize className="size-4" aria-hidden />
+          )}
         </button>
       </div>
     </div>

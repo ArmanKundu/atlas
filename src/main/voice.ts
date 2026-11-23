@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { app } from 'electron'
@@ -9,6 +10,9 @@ import type { Logger } from './log'
  * It runs on this computer in a worker thread. The model (about 90 MB) downloads from Hugging
  * Face the first time and is cached in Atlas's own folder; nothing you type is sent anywhere.
  */
+/** The model file the worker loads (q8), relative to the models folder. */
+const MODEL_FILE = 'onnx-community/Kokoro-82M-v1.0-ONNX/onnx/model_quantized.onnx'
+
 export type VoiceState = 'missing' | 'downloading' | 'ready' | 'error'
 
 type Reply =
@@ -28,12 +32,20 @@ export class Voice {
       log: Logger
       progress: (p: { id: string; state: VoiceState; loaded: number; total: number }) => void
     },
-  ) {}
+  ) {
+    // A voice downloaded in an earlier session is ready to use: it loads on the first line spoken.
+    // Without this every lesson stayed silent until something happened to warm the voice up.
+    if (existsSync(join(this.cacheDir(), MODEL_FILE))) this.state = 'ready'
+  }
+
+  private cacheDir(): string {
+    return join(app.getPath('userData'), 'models')
+  }
 
   private thread(): Worker {
     if (this.worker) return this.worker
     const worker = new Worker(join(__dirname, 'voice-worker.js'), {
-      workerData: { cacheDir: join(app.getPath('userData'), 'models') },
+      workerData: { cacheDir: this.cacheDir() },
     })
     worker.on('message', (reply: Reply) => {
       if (reply.type === 'progress') {

@@ -246,3 +246,13 @@ The owner wants AI that works on weak laptops with no account or limits, and a w
 - `docs/explainer-3d-recipe.md` is the formula and checklist; its "Lessons learned" grows with
   each render audit. `scripts/render-lesson.mjs` renders a lesson JSON to MP4 with the built
   app for audits.
+
+## D-034 Lesson sound, full screen and card pictures
+
+- The voice counts as ready at launch when its model file is already downloaded; before, every
+  lesson played silent until something else warmed the voice up.
+- The player has a full screen button (and double-click on the board). Full screen is the only
+  permission Atlas's pages get besides the microphone.
+- Lesson cards show a real still of the lesson: a hidden offscreen window draws one moment (the
+  first 3D model, or a well-filled board), Atlas keeps it as a small JPEG in the profile's files
+  folder, keyed by a hash of the lesson, and draws one lesson at a time.

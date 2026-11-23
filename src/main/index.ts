@@ -43,6 +43,7 @@ import {
 } from './feedback'
 import { Updater } from './updater'
 import { createMainWindow, printRouteToPdf } from './window'
+import { LessonThumbs } from './lesson-thumbs'
 import { VideoExporter } from './video-export'
 
 // Set by electron-vite while `npm run dev` is running; absent in a built app.
@@ -175,6 +176,12 @@ async function main(): Promise<void> {
   registry.handle('explainer:videoProgress', ({ done, total }) => videos.progress(done, total))
   registry.handle('explainer:videoReady', ({ bytes }) => videos.finished(bytes))
   registry.handle('explainer:videoFailed', ({ message }) => videos.failed(message))
+  const thumbs = new LessonThumbs({ devServerUrl, log, dir: () => filesDirNow() })
+  registry.handle('explainer:thumbnail', async ({ lesson }) => ({
+    url: await thumbs.thumbnail(lesson),
+  }))
+  registry.handle('explainer:thumbLesson', () => thumbs.current())
+  registry.handle('explainer:thumbDrawn', () => thumbs.drawn())
 
   const filesDirNow = (): string => {
     const current = profiles.current
@@ -389,8 +396,10 @@ function registerRendererProtocol(): void {
 /** No permissions, and (in development) the CSP applied to the dev server's responses. */
 function lockDownSession(): void {
   const defaultSession = session.defaultSession
-  // Only the microphone, only for Atlas's own pages (speaking a question). Nothing else.
+  // Only the microphone (speaking a question) and full screen (watching a lesson), only for
+  // Atlas's own pages. Nothing else.
   defaultSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
+    if (permission === 'fullscreen') return callback(isAppUrl(details.requestingUrl, devServerUrl))
     const types = 'mediaTypes' in details ? (details.mediaTypes ?? []) : []
     const micOnly =
       permission === 'media' &&

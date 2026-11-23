@@ -10,6 +10,7 @@ import {
   ImagePlus,
   Loader2,
   MessageCircleQuestion,
+  Play,
   Plus,
   Sparkles,
   Square,
@@ -649,6 +650,7 @@ export function Explain() {
             key: row.id,
             title: row.title,
             detail: row.level ?? '',
+            lesson: row.lesson,
             onOpen: () => openRow(row),
           }))}
         />
@@ -658,6 +660,7 @@ export function Explain() {
             key: `sample-${i}`,
             title: lesson.title,
             detail: lesson.subject,
+            lesson,
             onOpen: () => {
               stream.reset()
               setScene(0)
@@ -825,7 +828,7 @@ function Gallery({
 }: {
   title: string
   empty?: string
-  items: { key: string; title: string; detail: string; onOpen: () => void }[]
+  items: { key: string; title: string; detail: string; lesson: unknown; onOpen: () => void }[]
 }) {
   if (items.length === 0 && !empty) return null
   return (
@@ -842,18 +845,62 @@ function Gallery({
                 onClick={item.onOpen}
                 className="group flex w-full flex-col overflow-hidden rounded-xl bg-surface text-left shadow-pop ring-1 ring-line hover:ring-line-strong"
               >
-                <span className="flex aspect-video w-full items-end bg-[#15171c] p-3">
-                  <span className="line-clamp-2 text-[0.9375rem] leading-5 font-semibold text-white">
+                <LessonPicture lesson={item.lesson} />
+                <span className="flex flex-col gap-0.5 px-3 py-2.5">
+                  <span className="line-clamp-2 text-[0.875rem] leading-5 font-semibold text-ink">
                     {item.title}
                   </span>
+                  <span className="truncate text-2xs text-ink-3">{item.detail || ' '}</span>
                 </span>
-                <span className="truncate px-3 py-2 text-2xs text-ink-3">{item.detail || ' '}</span>
               </button>
             </li>
           ))}
         </ul>
       )}
     </section>
+  )
+}
+
+const pictures = new Map<string, Promise<string>>()
+
+/** A still of the lesson (drawn once by Atlas and kept), shown on its card. */
+function LessonPicture({ lesson }: { lesson: unknown }) {
+  const json = useMemo(() => JSON.stringify(lesson ?? null), [lesson])
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    let alive = true
+    let job = pictures.get(json)
+    if (!job) {
+      job = call('explainer:thumbnail', { lesson: json }).then((r) => r.url)
+      job.catch(() => pictures.delete(json))
+      pictures.set(json, job)
+    }
+    job.then((u) => alive && setUrl(u)).catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [json])
+  const theme = (lesson as { theme?: string } | null)?.theme
+  return (
+    <span
+      className={cn(
+        'relative block aspect-video w-full overflow-hidden',
+        theme === 'paper' ? 'bg-[#f4f1ea]' : 'bg-[#15171c]',
+      )}
+    >
+      {url ? (
+        <img
+          src={url}
+          alt=""
+          className="absolute inset-0 size-full object-cover transition duration-300 group-hover:scale-[1.03]"
+        />
+      ) : (
+        <span className="absolute inset-0 animate-pulse bg-gradient-to-br from-white/5 to-white/10" />
+      )}
+      <span className="absolute right-2 bottom-2 grid size-7 place-items-center rounded-full bg-black/55 text-white opacity-0 transition group-hover:opacity-100">
+        <Play className="size-3.5 translate-x-px fill-current" aria-hidden />
+      </span>
+    </span>
   )
 }
 
