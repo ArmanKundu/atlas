@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { Hand, RotateCcw, RotateCw } from 'lucide-react'
+import { Hand, RotateCw, Undo2 } from 'lucide-react'
+import { cn } from '@/lib/cn'
 import type { LessonColor, LessonDirections, LessonModel, ModelObject } from '@shared/lesson'
 import { LabelPlacer } from '@shared/label-layout'
 import { compileExpression } from '@shared/whiteboard'
@@ -795,28 +796,31 @@ export function Model3D({
         height={height}
       />
       <div ref={labelLayer} className="pointer-events-none absolute inset-0" />
-      <div className={still ? 'hidden' : 'absolute right-3 bottom-3 flex gap-1.5'}>
+      <div className={still ? 'hidden' : 'absolute right-3 bottom-3 flex gap-2'}>
         <button
           type="button"
-          aria-label="Reset the view"
-          title="Reset the view"
+          title="Put the model and camera back the way the lesson set them"
           onClick={() => resetRef.current()}
-          className="grid size-16 place-items-center rounded-full bg-black/45 text-white hover:bg-black/65"
+          className="flex h-14 items-center gap-2.5 rounded-full bg-black/55 px-5 text-white hover:bg-black/75"
+          style={{ fontSize: 24 }}
         >
-          <RotateCcw className="size-7" aria-hidden />
+          <Undo2 className="size-6" aria-hidden /> Reset model
         </button>
         <button
           type="button"
-          aria-label={spin ? 'Stop turning' : 'Turn slowly'}
           aria-pressed={spin}
-          title={spin ? 'Stop turning' : 'Turn slowly'}
           onClick={() => setSpin((s) => !s)}
-          className="grid size-16 place-items-center rounded-full bg-black/45 text-white hover:bg-black/65"
+          className={cn(
+            'flex h-14 items-center gap-2.5 rounded-full px-5 text-white',
+            spin ? 'bg-white/30 hover:bg-white/40' : 'bg-black/55 hover:bg-black/75',
+          )}
+          style={{ fontSize: 24 }}
         >
           <RotateCw
-            className={spin ? 'size-7 animate-spin [animation-duration:3s]' : 'size-7'}
+            className={spin ? 'size-6 animate-spin [animation-duration:3s]' : 'size-6'}
             aria-hidden
           />
+          {spin ? 'Stop turning' : 'Turn'}
         </button>
       </div>
       {hint && !still ? (
