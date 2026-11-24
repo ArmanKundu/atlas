@@ -18,6 +18,7 @@ import {
   Share2,
 } from 'lucide-react'
 import { parseLesson, type Lesson } from '@shared/lesson'
+import type { LessonLook } from '@shared/lesson-looks'
 import type { LessonRow, Question, Source, Subject } from '@shared/models'
 import { Menu } from '@/design/Menu'
 import { Select } from '@/design/Form'
@@ -29,6 +30,7 @@ import { questionName, stemPreview } from '@/features/explainer/names'
 import { SAMPLE_LESSONS } from '@/features/explainer/samples'
 import { shareLesson } from '@/features/explainer/share'
 import { MicButton } from '@/features/voice/MicButton'
+import { LookPicker } from '@/features/explainer/LookPicker'
 import { useLessonStream, type LessonRequest } from '@/features/explainer/useLessonStream'
 import { Locked } from '@/features/access/Locked'
 import { useFeatures } from '@/features/access/useFeatures'
@@ -87,7 +89,7 @@ export function Explain() {
   const [style, setStyle] = useSetting<'clear' | 'fun'>('explainer.style', 'clear')
   const [exam, setExam] = useSetting<boolean>('explainer.exam', false)
   const [quiz, setQuiz] = useSetting<boolean>('explainer.quiz', true)
-  const [walkthrough, setWalkthrough] = useState(false)
+  const [look, setLook] = useSetting<LessonLook>('explainer.look', 'auto')
   /** Talking with the tutor out loud: it keeps listening after each answer. */
   const [conversation, setConversation] = useState(false)
   const [autoShare] = useSetting<boolean>('explainer.autoShare', true)
@@ -206,7 +208,8 @@ export function Explain() {
     followUp,
     models3d: features.models3d,
     checks: features.tutor && quiz,
-    walkthrough: walkthrough && !followUp,
+    walkthrough: look === 'walkthrough' && !followUp,
+    look: features.models3d || look !== '3d' ? look : 'auto',
   })
 
   const begin = (next: LessonRequest): void => {
@@ -291,7 +294,7 @@ export function Explain() {
   const wantedQuestion = params.get('question')
   if (wantedQuestion && handledLink !== `q:${wantedQuestion}`) {
     setHandledLink(`q:${wantedQuestion}`)
-    setWalkthrough(true)
+    setLook('walkthrough')
     setOpened(null)
     setAttachments((list) =>
       list.some((a) => a.kind === 'question' && a.id === wantedQuestion)
@@ -399,18 +402,7 @@ export function Explain() {
             />
             Exam mode
           </label>
-          <label
-            title="Every part of the question, explained in depth, with chapters you can jump between"
-            className="flex h-8 cursor-pointer items-center gap-2 rounded-full px-2.5 text-2xs text-ink-2 ring-1 ring-line select-none hover:bg-hover"
-          >
-            <input
-              type="checkbox"
-              checked={walkthrough}
-              onChange={(e) => setWalkthrough(e.target.checked)}
-              className="accent-[var(--atlas-blue,#2563eb)]"
-            />
-            Walkthrough
-          </label>
+          <LookPicker value={look} onChange={setLook} models3d={features.models3d} />
           {features.tutor ? (
             <label
               title="The tutor stops now and then to ask you a quick question"

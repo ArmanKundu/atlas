@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import { parseLesson, parseLessonPartial, type Lesson } from '@shared/lesson'
+import type { LessonLook } from '@shared/lesson-looks'
 import { call, errorMessage, subscribe } from '@/lib/ipc'
 
 export interface LessonRequest {
@@ -19,7 +20,7 @@ export interface LessonRequest {
   /** An exam walkthrough, chapter by chapter. */
   walkthrough?: boolean
   /** How the lesson looks: whiteboard, 3D, cartoon or exam walkthrough. */
-  look?: string
+  look?: LessonLook
 }
 
 export type StreamState =

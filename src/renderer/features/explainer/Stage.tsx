@@ -1450,7 +1450,7 @@ export function Stage({
           </div>
         ) : null}
         {caption ? (
-          <div className="absolute right-0 bottom-6 left-0 flex justify-center px-24">
+          <div data-caption className="absolute right-0 bottom-6 left-0 flex justify-center px-24">
             <p
               className="rounded-xl px-5 py-2.5 text-center"
               style={{

@@ -11,6 +11,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  ScanSearch,
   Square,
   X,
 } from 'lucide-react'
@@ -23,6 +24,7 @@ import { MicButton } from '@/features/voice/MicButton'
 import { listen, transcribe, type Listening } from '@/features/voice/mic'
 import { errorMessage } from '@/lib/ipc'
 import { clip, lessonAudio, setVoiceGroup } from './audio'
+import { PointAsk } from './PointAsk'
 import { Stage } from './Stage'
 import { Tutor } from './Tutor'
 
@@ -89,6 +91,9 @@ export function Player({
   const answered = useRef(new Set<number>())
   const [mood, setMood] = useState<'idle' | 'happy' | 'concerned' | 'thinking'>('idle')
   const [asking, setAsking] = useState(false)
+  /** Laser pointer: circle part of the board and ask about it. */
+  const [pointing, setPointing] = useState(false)
+  const board = useRef<HTMLDivElement>(null)
   const [question, setQuestion] = useState('')
   const [lineTalking, setLineTalking] = useState(false)
   const line = useRef<AudioBufferSourceNode | null>(null)
@@ -427,6 +432,7 @@ export function Player({
       )}
     >
       <div
+        ref={board}
         className={cn('relative', full && 'mx-auto w-full max-w-[calc((100vh-48px)*16/9)]')}
         onDoubleClick={(e) => {
           if ((e.target as HTMLElement).closest('[data-interactive]')) return
@@ -445,6 +451,9 @@ export function Player({
           caption={captions ? subtitleAt(say, t, seconds[scene] ?? 6) : null}
           models3d={models3d}
         />
+        {pointing && onAsk ? (
+          <PointAsk board={board} onAsk={sendQuestion} onClose={() => setPointing(false)} />
+        ) : null}
         {waiting ? (
           <div className="absolute top-4 right-4 flex items-center gap-2 rounded-full bg-black/60 px-3 py-1.5 text-2xs text-white">
             <Loader2 className="size-3.5 animate-spin" aria-hidden /> Writing the next scene…
@@ -672,6 +681,24 @@ export function Player({
             className="mr-1 flex h-8 items-center gap-1.5 rounded-full bg-white/15 px-3 text-2xs font-medium hover:bg-white/25 disabled:opacity-40"
           >
             <Hand className="size-4" aria-hidden /> Ask
+          </button>
+        ) : null}
+        {onAsk ? (
+          <button
+            type="button"
+            aria-pressed={pointing}
+            title="Circle any part of the board and ask about it"
+            onClick={() => {
+              setPlaying(false)
+              setPointing((p) => !p)
+            }}
+            disabled={busy}
+            className={cn(
+              'mr-1 flex h-8 items-center gap-1.5 rounded-full px-3 text-2xs font-medium disabled:opacity-40',
+              pointing ? 'bg-[#ff3b30] text-white' : 'bg-white/15 hover:bg-white/25',
+            )}
+          >
+            <ScanSearch className="size-4" aria-hidden /> Point
           </button>
         ) : null}
         <button

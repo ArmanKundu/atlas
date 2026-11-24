@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { LESSON_LOOK_IDS } from './lesson-looks'
 import { UpdateStatusSchema } from './update'
 import { ScanSessionSchema } from './scanner'
 import {
@@ -392,6 +393,8 @@ export const ipcContract = {
       exam: z.boolean().default(false),
       /** What the admin allows this person: 3D models, and the tutor's quick checks. */
       walkthrough: z.boolean().default(false),
+      /** How the lesson looks: live tutor, graphs, 3D, cartoon or exam walkthrough. */
+      look: z.enum(LESSON_LOOK_IDS).default('auto'),
       models3d: z.boolean().default(true),
       checks: z.boolean().default(true),
       /** Files on disk: uploads, pasted screenshots. */

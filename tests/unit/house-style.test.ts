@@ -61,3 +61,13 @@ describe('difficulty', () => {
     expect(q?.marks).toBe(3)
   })
 })
+
+describe('lesson looks', () => {
+  it('adds the chosen look to the lesson prompt', async () => {
+    const { lessonSystemPrompt } = await import('../../src/main/ai/prompts/lesson')
+    const base = { subject: null, level: null, style: 'clear' as const, exam: false }
+    expect(lessonSystemPrompt({ ...base, look: 'cartoon' })).toContain('CARTOON STORY')
+    expect(lessonSystemPrompt({ ...base, look: 'whiteboard' })).toContain('LIVE TUTOR')
+    expect(lessonSystemPrompt({ ...base, look: 'auto' })).not.toContain('Look:')
+  })
+})

@@ -284,3 +284,15 @@ talking while using the exam, notes or explainer. Replies show "Thinking" with a
 then "Worked for Ns · used N of your resources", and sources open a preview on hover. These are
 only real facts; Atlas does not invent thinking steps it does not have. The docked chat does not
 yet read the page beside it; that is the next step.
+
+## D-037 Lesson looks and point-and-ask (2026-11-24)
+
+The Explainer's look is picked from a dropdown of drawn thumbnails: Auto, Live tutor (paper
+whiteboard, handwritten), Graphs and diagrams (Khan Academy style), 3D model, Cartoon story and
+Exam walkthrough (which replaced the Walkthrough tick box). Each look adds one directing rule to
+the lesson prompt (`src/shared/lesson-looks.ts`); everything is still drawn live by the existing
+board, so no new renderer was needed. "Cartoon story" is story-led with icons and bright colours,
+not Pixar-quality animation, which the board cannot draw. The player gained Point: circle any
+part of the board with a laser pen and ask; the question goes to the tutor with where you
+pointed and the words written inside the circle (read from the board's own text, so it works for
+graphs and working; 3D models only give the position).

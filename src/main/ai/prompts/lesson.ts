@@ -1,4 +1,5 @@
 import { LESSON_COLORS, LESSON_ICONS } from '@shared/lesson'
+import { lookRule } from '@shared/lesson-looks'
 
 /** Options the student picks in the Explainer composer. */
 export interface LessonOptions {
@@ -13,6 +14,8 @@ export interface LessonOptions {
   checks?: boolean
   /** An exam walkthrough: a chapter per part of the question, in depth. */
   walkthrough?: boolean
+  /** How the lesson looks (see LESSON_LOOKS). */
+  look?: string
 }
 
 /**
@@ -102,7 +105,12 @@ ${
 - Give each part's answer as a "key" so the formula list builds up. Up to 60 scenes in total.
 `
     : ''
-}Colours ("c"): ${LESSON_COLORS.join(', ')}. Colour is meaning: give each quantity its own colour and use the same colour for it in the working, the diagram and the labels, so the student can see which part is which.
+}${
+    lookRule(options.look)
+      ? `${lookRule(options.look)}
+`
+      : ''
+  }Colours ("c"): ${LESSON_COLORS.join(', ')}. Colour is meaning: give each quantity its own colour and use the same colour for it in the working, the diagram and the labels, so the student can see which part is which.
 
 How to teach:
 - Start from what the student asked. If they sent a question, restate it briefly, then solve it step by step with full working; never skip algebra a student would get stuck on.

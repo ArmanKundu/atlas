@@ -358,11 +358,20 @@ export function DesignSystem() {
 
       <Section
         title="Explainer"
-        description="Lessons drawn in time with the voice. Atlas computes the graphs."
+        description="Lessons drawn in time with the voice. Atlas computes the graphs. The first one shows Ask, Talk and Point: circle part of the board and the question arrives with what is written there."
       >
         <div className="grid max-w-5xl grid-cols-2 gap-4">
-          {SAMPLE_LESSONS.map((lesson) => (
-            <Player key={lesson.title} lesson={lesson} autoPlay={false} />
+          {SAMPLE_LESSONS.map((lesson, i) => (
+            <Player
+              key={lesson.title}
+              lesson={lesson}
+              autoPlay={false}
+              onAsk={
+                i === 0
+                  ? (q) => toast({ title: 'The tutor would answer', description: q })
+                  : undefined
+              }
+            />
           ))}
         </div>
       </Section>
