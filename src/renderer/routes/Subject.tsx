@@ -11,6 +11,7 @@ import {
   Sigma,
   TrendingUp,
 } from 'lucide-react'
+import { MASTERY_LABELS, topicMastery, type MasteryLevel, type TopicMastery } from '@shared/mastery'
 import { SUBJECT_COLOURS, SUBJECT_KINDS, type Subject } from '@shared/models'
 import { Button, IconButton } from '@/design/Button'
 import { Field, Input, Select, SubjectDot } from '@/design/Form'
@@ -63,6 +64,32 @@ function toolsFor(subject: Subject): { to: string; label: string; icon: typeof A
   return tools
 }
 
+const MASTERY_TONE: Record<MasteryLevel, string> = {
+  none: 'bg-line-strong',
+  learning: 'bg-danger',
+  'getting-there': 'bg-warn',
+  mastered: 'bg-success',
+}
+
+/** How well a topic is going from practice: a small bar and a word, with details on hover. */
+function MasteryBadge({ value }: { value: TopicMastery | undefined }) {
+  if (!value || value.total === 0) return null
+  return (
+    <span
+      className="flex shrink-0 items-center gap-2 text-2xs text-ink-3"
+      title={`${value.done} of ${value.total} questions practised${value.percent === null ? '' : `, averaging ${value.percent}%`}`}
+    >
+      <span className="h-1.5 w-12 overflow-hidden rounded-full bg-sunken">
+        <span
+          className={cn('block h-full rounded-full', MASTERY_TONE[value.level])}
+          style={{ width: `${value.percent ?? 0}%` }}
+        />
+      </span>
+      {MASTERY_LABELS[value.level]}
+    </span>
+  )
+}
+
 function Overview({ subject }: { subject: Subject }) {
   const navigate = useNavigate()
   const now = useNow()
@@ -73,6 +100,21 @@ function Overview({ subject }: { subject: Subject }) {
     ['topics'],
     () => db.list('topics', { where: { subjectId: subject.id }, orderBy: 'createdAt' }),
     [subject.id],
+  )
+  const practice = useLive(
+    ['questions', 'attempts'],
+    async () => {
+      const questions = await db.list('questions', { where: { subjectId: subject.id } })
+      const attempts = await db.list('attempts')
+      const ids = new Set(questions.map((q) => q.id))
+      return { questions, attempts: attempts.filter((a) => ids.has(a.questionId)) }
+    },
+    [subject.id],
+  )
+  const mastery = topicMastery(
+    (topics.data ?? []).map((t) => t.id),
+    practice.data?.questions ?? [],
+    practice.data?.attempts ?? [],
   )
   const sources = useLive(
     ['sources'],
@@ -130,6 +172,7 @@ function Overview({ subject }: { subject: Subject }) {
                 className="flex items-center gap-2 border-b border-line px-4 py-2 last:border-b-0"
               >
                 <span className="min-w-0 flex-1 truncate">{item.title}</span>
+                <MasteryBadge value={mastery.get(item.id)} />
                 <IconButton
                   label={`Delete ${item.title}`}
                   size="sm"

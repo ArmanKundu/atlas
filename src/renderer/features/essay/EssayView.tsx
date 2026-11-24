@@ -61,7 +61,7 @@ function WritingClock() {
       <span
         className={cn(
           'font-medium tabular-nums',
-          left === 0 ? 'text-danger' : left < 5 * 60_000 ? 'text-warning' : 'text-ink',
+          left === 0 ? 'text-danger' : left < 5 * 60_000 ? 'text-warn' : 'text-ink',
         )}
       >
         {left === 0 ? 'Time’s up' : `${m}:${String(s).padStart(2, '0')} left`}
@@ -269,7 +269,7 @@ function Feedback({ essay, onChange }: { essay: Essay; onChange: (next: Partial<
               {c.ok ? (
                 <Check className="mt-0.5 size-4 shrink-0 text-success" aria-label="Looks good" />
               ) : (
-                <Circle className="mt-0.5 size-4 shrink-0 text-warning" aria-label="To look at" />
+                <Circle className="mt-0.5 size-4 shrink-0 text-warn" aria-label="To look at" />
               )}
               <div>
                 <p className="font-medium text-ink">{c.label}</p>

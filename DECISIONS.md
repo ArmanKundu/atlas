@@ -464,3 +464,12 @@ set as display maths with KaTeX in a card with its name and any condition. Typed
 mathematics, not copied from the official sheet; the page says to use VCAA's sheet in the exam. A
 test renders every formula with KaTeX so a typo can't ship. Reached from Maths subjects' Overview
 and the palette.
+
+## D-052 Mastery per topic (2026-11-25)
+
+Each topic on a subject's Overview shows how practice is going: a small bar and a word (Learning,
+Getting there, Mastered). It uses the latest marked attempt on each question tagged with that topic.
+Mastered needs at least three questions done and an average of 80% or more; under 50% is Learning.
+Hovering shows how many questions are done and the average. Topics with no tagged questions show
+nothing, so a new subject stays clean. Also fixed in passing: some new pages used a `warning`
+colour class that does not exist (the token is `warn`), so amber highlights were invisible.

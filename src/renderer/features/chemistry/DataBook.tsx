@@ -150,7 +150,7 @@ function Electrochemistry() {
                         role === 'cathode'
                           ? 'bg-success/10'
                           : role === 'anode'
-                            ? 'bg-warning/10'
+                            ? 'bg-warn/10'
                             : 'hover:bg-hover',
                       )}
                     >
