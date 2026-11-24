@@ -236,6 +236,8 @@ export const ipcContract = {
       text: z.string().max(2000),
       voice: z.string().max(40).default('af_heart'),
       speed: z.number().min(0.5).max(2).default(1),
+      /** The lesson the line belongs to; the newest lesson's lines are spoken first. */
+      group: z.string().max(80).optional(),
     }),
     response: z.object({ wav: z.instanceof(Uint8Array), seconds: z.number() }),
   },

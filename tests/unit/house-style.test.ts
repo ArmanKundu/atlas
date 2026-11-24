@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseExam } from '@shared/exam-format'
-import { parseGraphSpec, readCallout, readDifficulty } from '@shared/house-style'
+import { parseEnergySpec, parseGraphSpec, readCallout, readDifficulty } from '@shared/house-style'
 import { compileFormula } from '@shared/whiteboard'
 
 describe('readCallout', () => {
@@ -29,6 +29,20 @@ describe('parseGraphSpec', () => {
     expect(compileFormula('sec(x)')?.(0)).toBeCloseTo(1)
     expect(compileFormula('cosec(x)')?.(Math.PI / 2)).toBeCloseTo(1)
     expect(compileFormula('cot(x)')?.(Math.PI / 4)).toBeCloseTo(1)
+  })
+})
+
+describe('parseEnergySpec', () => {
+  it('fills the house labels', () => {
+    const spec = parseEnergySpec('{"reactants": 0, "products": -890, "peak": 150}')
+    expect(spec?.yLabel).toBe('Enthalpy (kJ/mol)')
+    expect(spec?.reactantsLabel).toBe('Reactants')
+    expect(spec?.showEa).toBe(true)
+  })
+  it('rejects a peak below the levels', () => {
+    expect(parseEnergySpec('{"reactants": 0, "products": 50, "peak": 20}')).toBeNull()
+    expect(readCallout('[!sim] Try it')?.kind).toBe('simulation')
+    expect(readCallout('[!mindmap]')?.kind).toBe('mindmap')
   })
 })
 

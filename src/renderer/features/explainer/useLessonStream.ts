@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 import { parseLesson, parseLessonPartial, type Lesson } from '@shared/lesson'
 import { call, errorMessage, subscribe } from '@/lib/ipc'
 
@@ -18,6 +18,8 @@ export interface LessonRequest {
   checks?: boolean
   /** An exam walkthrough, chapter by chapter. */
   walkthrough?: boolean
+  /** How the lesson looks: whiteboard, 3D, cartoon or exam walkthrough. */
+  look?: string
 }
 
 export type StreamState =
@@ -26,70 +28,103 @@ export type StreamState =
   | { status: 'done'; lesson: Lesson; text: string; provider: string | null }
   | { status: 'error'; message: string; lesson: Lesson | null }
 
+type OnDone = (lesson: Lesson, text: string, provider: string | null) => void
+
+/**
+ * One lesson stream for the whole app, kept outside React. A lesson keeps being written (and is
+ * saved when it finishes) while the student is on another page; coming back shows it as it is.
+ */
+const store = {
+  state: { status: 'idle' } as StreamState,
+  current: null as string | null,
+  text: '',
+  onDone: null as OnDone | null,
+  listeners: new Set<() => void>(),
+  wired: false,
+}
+
+function setState(next: StreamState): void {
+  store.state = next
+  for (const listener of store.listeners) listener()
+}
+
+function wire(): void {
+  if (store.wired) return
+  store.wired = true
+  subscribe('explainer:delta', ({ requestId, text: chunk }) => {
+    if (requestId !== store.current) return
+    store.text += chunk
+    setState({
+      status: 'writing',
+      lesson: parseLessonPartial(store.text),
+      chars: store.text.length,
+    })
+  })
+  subscribe('explainer:done', ({ requestId, text: full, provider, error }) => {
+    if (requestId !== store.current) return
+    store.current = null
+    const lesson = parseLesson(full) ?? parseLessonPartial(full)
+    if (error) setState({ status: 'error', message: error, lesson })
+    else if (!lesson)
+      setState({
+        status: 'error',
+        message: "The AI didn't send back a lesson Atlas could play. Try asking again.",
+        lesson: null,
+      })
+    else {
+      setState({ status: 'done', lesson, text: full, provider })
+      store.onDone?.(lesson, full, provider)
+    }
+  })
+}
+
+function listen(listener: () => void): () => void {
+  wire()
+  store.listeners.add(listener)
+  return () => store.listeners.delete(listener)
+}
+
+const snapshot = (): StreamState => store.state
+
+/** True while a lesson is being written, for a progress dot outside the Explainer. */
+export function useLessonWriting(): boolean {
+  return useSyncExternalStore(listen, snapshot).status === 'writing'
+}
+
 /**
  * Asks the user's AI for a lesson and reads it as it streams: `lesson` holds the scenes that are
- * complete so far, so playback can start on the first one.
+ * complete so far, so playback can start on the first one. `onDone` is the callback given when
+ * the lesson was started, so it still runs if the page has been left.
  */
-export function useLessonStream(
-  onDone?: (lesson: Lesson, text: string, provider: string | null) => void,
-) {
-  const [state, setState] = useState<StreamState>({ status: 'idle' })
-  const current = useRef<string | null>(null)
-  const text = useRef('')
-  const done = useRef(onDone)
-  useEffect(() => {
-    done.current = onDone
-  })
+export function useLessonStream(onDone?: OnDone) {
+  const state = useSyncExternalStore(listen, snapshot)
 
-  useEffect(() => {
-    const offDelta = subscribe('explainer:delta', ({ requestId, text: chunk }) => {
-      if (requestId !== current.current) return
-      text.current += chunk
-      const lesson = parseLessonPartial(text.current)
-      setState({ status: 'writing', lesson, chars: text.current.length })
-    })
-    const offDone = subscribe('explainer:done', ({ requestId, text: full, provider, error }) => {
-      if (requestId !== current.current) return
-      current.current = null
-      const lesson = parseLesson(full) ?? parseLessonPartial(full)
-      if (error) setState({ status: 'error', message: error, lesson })
-      else if (!lesson)
-        setState({
-          status: 'error',
-          message: "The AI didn't send back a lesson Atlas could play. Try asking again.",
-          lesson: null,
-        })
-      else {
-        setState({ status: 'done', lesson, text: full, provider })
-        done.current?.(lesson, full, provider)
+  const start = useCallback(
+    async (request: LessonRequest) => {
+      wire()
+      const requestId = `lesson-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+      store.current = requestId
+      store.text = ''
+      store.onDone = onDone ?? null
+      setState({ status: 'writing', lesson: null, chars: 0 })
+      try {
+        await call('explainer:generate', { requestId, ...request })
+      } catch (error) {
+        store.current = null
+        setState({ status: 'error', message: errorMessage(error), lesson: null })
       }
-    })
-    return () => {
-      offDelta()
-      offDone()
-    }
-  }, [])
-
-  const start = useCallback(async (request: LessonRequest) => {
-    const requestId = `lesson-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
-    current.current = requestId
-    text.current = ''
-    setState({ status: 'writing', lesson: null, chars: 0 })
-    try {
-      await call('explainer:generate', { requestId, ...request })
-    } catch (error) {
-      current.current = null
-      setState({ status: 'error', message: errorMessage(error), lesson: null })
-    }
-  }, [])
+    },
+    [onDone],
+  )
 
   const cancel = useCallback(() => {
-    const requestId = current.current
+    const requestId = store.current
     if (requestId) void call('explainer:cancel', { requestId }).catch(() => undefined)
   }, [])
 
   const reset = useCallback(() => {
-    current.current = null
+    store.current = null
+    store.onDone = null
     setState({ status: 'idle' })
   }, [])
 

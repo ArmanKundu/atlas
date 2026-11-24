@@ -22,7 +22,7 @@ import { useSetting } from '@/lib/settings'
 import { MicButton } from '@/features/voice/MicButton'
 import { listen, transcribe, type Listening } from '@/features/voice/mic'
 import { errorMessage } from '@/lib/ipc'
-import { clip, lessonAudio } from './audio'
+import { clip, lessonAudio, setVoiceGroup } from './audio'
 import { Stage } from './Stage'
 import { Tutor } from './Tutor'
 
@@ -150,11 +150,19 @@ export function Player({
     [lesson.scenes, durations],
   )
 
+  // This lesson's lines are made first, from the scene it opens on.
+  const firstScene = useRef(startScene)
+  useEffect(() => {
+    setVoiceGroup(`lesson-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`)
+  }, [])
+
   // Make the voice for every scene as soon as it exists.
   useEffect(() => {
     if (!speak) return
     let alive = true
-    lesson.scenes.forEach((s, i) => {
+    const from = Math.max(0, Math.min(firstScene.current, lesson.scenes.length - 1))
+    const order = lesson.scenes.map((s, i) => ({ s, i }))
+    ;[...order.slice(from), ...order.slice(0, from)].forEach(({ s, i }) => {
       void clip(s.say, voiceId).then((buf) => {
         if (alive && buf)
           setDurations((d) => (d[i] === buf.duration + 0.6 ? d : { ...d, [i]: buf.duration + 0.6 }))

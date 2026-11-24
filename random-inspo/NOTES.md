@@ -195,3 +195,26 @@ colour language (blue, green, pink points, dashed orange asymptotes, open circle
 marks and difficulty with ruled lines sized by marks; solutions open with a "Trigger" line and
 carry M/A marks. The component library adds rounded graph cards, open/closed points, clickable
 marked points, fraction inputs, drag-drop tokens and hint bubbles: ideas for interactive practice.
+
+## Chemistry booklets, AI tutor videos and sitor.ai (2026-11-24)
+
+Studied a chemistry class booklet, its homework solutions and the welcome workbook, plus eight
+screen recordings of AI study and chat products. Patterns taken (layout only, no content):
+
+- **Chemistry booklets**: same frame as maths with an orange subject accent; flat outlined
+  cartoon illustrations for analogies; analogy, simulation and mind-map boxes; exploration tables
+  with choices to circle; energy profile diagrams (blue path, green levels, pink ΔH/Ea arrows,
+  dashed orange guides, purple transition state); solutions as "(1 mark)" bullets in red boxes.
+  Now in Atlas as the `energy` block and the new box kinds.
+- **Chat thinking UI**: "Thinking" with a timer and named steps ("Searched 3 websites" with
+  favicon chips), collapsing to "Worked for 13s"; inline citation chips with hover cards.
+- **Voice composer**: "Listening…" with a live waveform and live transcript; chips for project,
+  local/cloud and effort; a round blue send button. Empty state "what's on your mind?" with a
+  quiet ambient animation.
+- **Native Mac polish**: drop zone, thumbnail grid, tick-mark slider, toast with "Show in Finder".
+- **Zoom-through 3D**: leaf to cell to chloroplast in layers, info card left, step dots right,
+  scale bar.
+- **sitor.ai**: a physical whiteboard drawn live with word-by-word captions; "Raise hand" to
+  interrupt and it answers on the board; "Frame it and ask" (draw a rectangle, then "Ask about
+  this"); "Your turn" checks with "I'm not sure, show me"; segmented progress bar.
+- **Labs** (Gauth, units.school): sliders that change a graph with a guiding question; mascot.

@@ -1,4 +1,5 @@
 import { speakCached } from '../whiteboard/voice-cache'
+export { setVoiceGroup } from '../whiteboard/voice-cache'
 
 /** One audio context for every lesson player; recording taps into `tap`. */
 let shared: {
@@ -38,10 +39,15 @@ export function clip(text: string, voice: string): Promise<AudioBuffer | null> {
   const hit = buffers.get(key)
   if (hit) return hit
   const job = speakCached(text, voice).then(async (wav) => {
-    if (!wav) return null
+    if (!wav) {
+      // Not made this time (busy, or a newer lesson took over): try again when next asked.
+      buffers.delete(key)
+      return null
+    }
     try {
       return await lessonAudio().ctx.decodeAudioData(wav.slice().buffer)
     } catch {
+      buffers.delete(key)
       return null
     }
   })

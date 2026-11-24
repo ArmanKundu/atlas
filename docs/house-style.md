@@ -41,6 +41,8 @@ left, bold heading beside it. Markdown: a blockquote whose first line is `[!kind
 | takeaways, recall   | green             | summary bullets, self-test table      |
 | misconception       | red               | wrong line, then why it is wrong      |
 | extension, analogy  | purple            | beyond the course, comparison         |
+| simulation          | purple            | an experiment or simulation to try    |
+| mindmap             | navy              | the section as a nested bullet map    |
 | discussion          | pink              | open question                         |
 | solution            | brand red outline | Trigger / Solve working               |
 
@@ -69,6 +71,18 @@ labels, asymptotes dashed orange with their equations, open circles for holes an
 endpoints, `y = x` dashed purple. Framed in a rounded card. Markdown: a ` ```graph ` block of
 JSON (see `GraphSpecSchema`).
 
+## Energy profile diagrams (chemistry)
+
+Axes "Enthalpy (kJ/mol)" against "Progress of reaction". Reaction path blue, Reactants and
+Products labels green, ΔH and Ea as pink arrows, guide lines dashed orange, the transition state
+purple with a pink dot, a catalysed path dashed green with a legend. Markdown: a ` ```energy `
+block of JSON (see `EnergySpecSchema`).
+
+Science booklets use the same frame as maths with a subject accent, flat outlined cartoon
+illustrations for analogies (a recipe for Hess's law, a campfire for combustion), exploration
+tables with choices to circle (**higher / lower**), and homework split into skill building,
+application, combined and extension questions.
+
 ## Questions and exams
 
 - "Question N" bold, total marks in brackets, difficulty on the right (one green, two orange or
@@ -84,6 +98,8 @@ JSON (see `GraphSpecSchema`).
 A red-outlined rounded box under the part. **Trigger:** one sentence naming the idea being tested.
 **Solve:** aligned working, with `(1M)` method and `(1A)` answer marks at the line that earns them,
 the final answer on its own line. Sketch answers redraw the graph with every feature labelled.
+Science and written answers are bullet points instead, one marking point each, ending "(1 mark)",
+with any diagram redrawn inside the box.
 
 ## Explainer videos
 

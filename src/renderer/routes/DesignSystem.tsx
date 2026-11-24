@@ -97,6 +97,23 @@ const HOUSE_SAMPLE =
 > [!takeaways]
 > - Reciprocal graphs have asymptotes where the original is zero.
 > - Where the original is $\pm 1$, the reciprocal touches it.
+
+## B. Enthalpy
+
+> [!analogy] Hess's law is a recipe
+> However you bake the cake, the same ingredients give the same cake: the total enthalpy change does not depend on the route.
+
+> [!exploration] Hot or cold?
+> When ammonium nitrate dissolves, the beaker feels **colder / warmer**, so energy moves **in / out** of the system.
+
+` +
+  '```energy\n' +
+  '{"title": "Combustion of methane", "reactants": 0, "products": -890, "peak": 160, "catalysedPeak": 70, "dhLabel": "ΔH = -890 kJ/mol"}\n' +
+  '```\n' +
+  String.raw`
+> [!solution]
+> - The reaction releases energy to the surroundings, so it is exothermic. (1 mark)
+> - The products have less enthalpy than the reactants, so $\Delta H < 0$. (1 mark)
 `
 
 export function DesignSystem() {

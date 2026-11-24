@@ -64,6 +64,13 @@ function attachmentKey(a: Attachment): string {
   return a.kind === 'file' ? a.path : `${a.kind}:${a.id}`
 }
 
+/** What was on screen when the student left the Explainer, so coming back carries on. */
+const kept: {
+  opened: { key: string; lesson: Lesson; rowId: string | null; start?: number } | null
+  streamKey: string
+  scene: number
+} = { opened: null, streamKey: '', scene: 0 }
+
 /**
  * The Explainer: ask anything (typed, a photo of a question, a file from the library or a past
  * exam question) and the user's own AI makes a narrated, animated lesson that plays as it is
@@ -99,16 +106,23 @@ export function Explain() {
     rowId: string | null
     /** The scene to pick up from (after an interruption). */
     start?: number
-  } | null>(null)
+  } | null>(() => (kept.opened ? { ...kept.opened, start: kept.scene } : null))
   /** A lesson paused to ask a follow-up about, to come back to. */
   const [parent, setParent] = useState<{
     lesson: Lesson
     rowId: string | null
     scene: number
   } | null>(null)
-  const [scene, setScene] = useState(0)
+  const [scene, setScene] = useState(kept.scene)
   const [ask, setAsk] = useState('')
-  const [streamKey, setStreamKey] = useState('')
+  const [streamKey, setStreamKey] = useState(kept.streamKey)
+  // Remember where the student is, for when they come back from another page.
+  const [resumeAt, setResumeAt] = useState(kept.scene)
+  useEffect(() => {
+    kept.opened = opened
+    kept.streamKey = streamKey
+    kept.scene = scene
+  }, [opened, streamKey, scene])
   const lastRequest = useRef<LessonRequest | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -200,6 +214,7 @@ export function Explain() {
     setOpened(null)
     setScene(0)
     setShareNote(null)
+    setResumeAt(0)
     setStreamKey(`s-${Date.now()}`)
     lastRequest.current = next
     void stream.start(next)
@@ -228,6 +243,7 @@ export function Explain() {
     })
     setError(null)
     setShareNote(null)
+    setResumeAt(0)
     setStreamKey(`s-${Date.now()}`)
     lastRequest.current = next
     void stream.start(next)
@@ -529,7 +545,7 @@ export function Explain() {
                 key={answering ? streamKey : (opened?.key ?? streamKey)}
                 lesson={lesson}
                 live={live}
-                startScene={answering ? 0 : (opened?.start ?? 0)}
+                startScene={answering ? 0 : (opened?.start ?? resumeAt)}
                 onScene={setScene}
                 onAsk={askAside}
                 busy={thinking}
