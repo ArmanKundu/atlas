@@ -13,6 +13,7 @@ import { changed } from '@/lib/api'
 import { useAppState } from '@/lib/app-state'
 import { subscribe } from '@/lib/ipc'
 import { isModOnly, modKey } from '@/lib/keys'
+import { useNarrow } from '@/lib/narrow'
 import { useSetting } from '@/lib/settings'
 import { CommandPalette } from './CommandPalette'
 import { useRegisterCommands, type Command } from './commands'
@@ -55,13 +56,22 @@ export function AppShell() {
   const features = useFeatures()
   const [docked, setDocked] = useSetting<boolean>('chat.docked', false)
   const onHome = location.pathname === '/'
-  const canDock = !onHome && (features.loading || features.assistant)
+  // On a phone the sidebar slides over the page and there is no room to dock the chat.
+  const narrow = useNarrow()
+  const [drawer, setDrawer] = useState(false)
+  const [drawerPath, setDrawerPath] = useState(location.pathname + location.search)
+  if (drawerPath !== location.pathname + location.search) {
+    setDrawerPath(location.pathname + location.search)
+    setDrawer(false)
+  }
+  const canDock = !narrow && !onHome && (features.loading || features.assistant)
   const toggleChat = useCallback(() => setDocked(!docked), [docked, setDocked])
 
   const collapsed = prefs.sidebarCollapsed
   const toggleSidebar = useCallback(() => {
-    void setPrefs({ sidebarCollapsed: !collapsed }).catch(() => undefined)
-  }, [collapsed, setPrefs])
+    if (narrow) setDrawer((open) => !open)
+    else void setPrefs({ sidebarCollapsed: !collapsed }).catch(() => undefined)
+  }, [narrow, collapsed, setPrefs])
   const openPalette = useCallback(() => setPaletteOpen(true), [])
 
   const commands = useMemo<Command[]>(
@@ -152,10 +162,27 @@ export function AppShell() {
 
   return (
     <div className="flex h-full">
-      <Sidebar collapsed={collapsed} onOpenPalette={openPalette} />
+      {narrow ? (
+        drawer ? (
+          <div className="fixed inset-0 z-40 flex">
+            <div className="h-full shadow-pop">
+              <Sidebar collapsed={false} onOpenPalette={openPalette} />
+            </div>
+            <button
+              type="button"
+              aria-label="Close menu"
+              onClick={() => setDrawer(false)}
+              className="h-full flex-1 bg-black/30"
+            />
+          </div>
+        ) : null
+      ) : (
+        <Sidebar collapsed={collapsed} onOpenPalette={openPalette} />
+      )}
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar
-          sidebarCollapsed={collapsed}
+          narrow={narrow}
+          sidebarCollapsed={narrow ? !drawer : collapsed}
           onToggleSidebar={toggleSidebar}
           onOpenPalette={openPalette}
           onOpenWhatsNew={() => setWhatsNew('list')}

@@ -216,7 +216,7 @@ test('notes, flashcards and the timer work without AI', async () => {
     await page.evaluate(() =>
       window.atlas.invoke('db:create', {
         entity: 'studySessions',
-        values: { startedAt: Date.now() - 1_800_000, seconds: 1800 },
+        values: { startedAt: Date.now() - 1000, seconds: 1800 },
       }),
     )
     await nav.getByRole('link', { name: 'Today' }).click()

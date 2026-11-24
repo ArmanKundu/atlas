@@ -30,6 +30,7 @@ import { GROUP_SUBJECTS } from '@shared/group-subjects'
 import { Voice } from './voice'
 import { Hearing } from './hearing'
 import { PhoneScanner } from './scanner'
+import { PhoneCompanion } from './companion'
 import { importPaths } from './library'
 import { localModels } from './ai/local-model'
 import {
@@ -310,6 +311,17 @@ async function main(): Promise<void> {
   registry.handle('scanner:start', ({ subjectId }) => scanner.start({ subjectId }))
   registry.handle('scanner:stop', () => scanner.stop())
   app.on('will-quit', () => void scanner.stop())
+  const companion = new PhoneCompanion({
+    registry,
+    rendererRoot: join(__dirname, '../renderer'),
+    log,
+  })
+  registry.handle('companion:status', () => companion.status())
+  registry.handle('companion:start', () => companion.start())
+  registry.handle('companion:stop', () => companion.stop())
+  registry.handle('companion:forget', () => companion.forgetPhones())
+  void companion.resume()
+  app.on('will-quit', () => void companion.stop(false))
   registry.handle('localai:list', () => localModels.list())
   registry.handle('localai:download', ({ id }) => localModels.download(id))
   registry.handle('localai:cancel', ({ id }) => localModels.cancel(id))

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { LESSON_LOOK_IDS } from './lesson-looks'
 import { UpdateStatusSchema } from './update'
 import { ScanSessionSchema } from './scanner'
+import { CompanionStatusSchema } from './companion'
 import {
   AccessEntrySchema,
   CapacitySchema,
@@ -216,6 +217,10 @@ export const ipcContract = {
   // Scan with a phone over the home network
   'scanner:start': { request: z.object({ subjectId: id.nullable() }), response: ScanSessionSchema },
   'scanner:stop': { request: none, response: none },
+  'companion:status': { request: none, response: CompanionStatusSchema },
+  'companion:start': { request: none, response: CompanionStatusSchema },
+  'companion:stop': { request: none, response: CompanionStatusSchema },
+  'companion:forget': { request: none, response: CompanionStatusSchema },
 
   // Atlas built-in model
   'localai:list': { request: none, response: z.array(LocalModelInfoSchema) },

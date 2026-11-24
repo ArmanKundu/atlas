@@ -113,6 +113,21 @@
     text-rendering: optimizeLegibility;
   }
 
+  /* Phones: iOS zooms into any field with text under 16px, so keep them at 16px there. */
+  @media (max-width: 767px) {
+    input,
+    textarea,
+    select {
+      font-size: 16px;
+    }
+  }
+
+  /* Atlas on a phone or iPad: touch has no keyboard shortcuts, so hide their hints. */
+  .atlas-phone kbd,
+  .atlas-phone [data-keyboard-only] {
+    display: none;
+  }
+
   body {
     margin: 0;
     overflow: hidden;

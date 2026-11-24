@@ -20,6 +20,12 @@ export async function listen(options: {
   onLevel?: (level: number) => void
   onSpeech?: () => void
 }): Promise<Listening> {
+  // Phone browsers only allow the microphone on secure (https) pages; Atlas on a phone over the
+  // home network is plain http, so say so instead of failing with a cryptic error.
+  if (!navigator.mediaDevices?.getUserMedia)
+    throw new Error(
+      "The microphone only works in Atlas on your computer for now. Type your question here instead, or use the keyboard's dictation button.",
+    )
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
       channelCount: 1,

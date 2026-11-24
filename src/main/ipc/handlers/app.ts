@@ -15,6 +15,9 @@ export interface AppHandlerDeps {
 }
 
 /** Sends a validated push event to every open window. */
+/** Other listeners for app events (the phone companion forwards them to paired phones). */
+export const eventTaps = new Set<(event: IpcEvent, data: unknown) => void>()
+
 export function broadcast<E extends IpcEvent>(
   windows: BrowserWindow[],
   event: E,
@@ -24,6 +27,7 @@ export function broadcast<E extends IpcEvent>(
   for (const window of windows) {
     if (!window.isDestroyed()) window.webContents.send(event, data)
   }
+  for (const tap of eventTaps) tap(event, data)
 }
 
 export function registerAppHandlers({ registry, prefs, log, windows }: AppHandlerDeps): void {

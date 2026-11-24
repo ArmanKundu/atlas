@@ -77,6 +77,8 @@ export interface IpcMainLike<E> {
 
 export interface IpcRegistry {
   handle<C extends IpcChannel>(channel: C, handler: IpcHandler<C>): void
+  /** Runs a channel's handler directly, for the phone companion (which checks its own caller). */
+  call(channel: IpcChannel, payload: unknown): Promise<IpcResult<unknown>>
   /** Channels in the contract that have no handler yet. Empty once the app is fully wired. */
   missing(): IpcChannel[]
   dispose(): void
@@ -90,6 +92,7 @@ export function createIpcRegistry<E>(options: {
 }): IpcRegistry {
   const { ipcMain, isTrustedSender, log } = options
   const registered = new Set<IpcChannel>()
+  const handlers = new Map<IpcChannel, IpcHandler<IpcChannel>>()
 
   return {
     handle(channel, handler) {
@@ -97,6 +100,7 @@ export function createIpcRegistry<E>(options: {
         throw new Error(`IPC channel "${channel}" already has a handler`)
       }
       registered.add(channel)
+      handlers.set(channel, handler as unknown as IpcHandler<IpcChannel>)
       ipcMain.handle(channel, async (event, payload) => {
         if (!isTrustedSender(event)) {
           log.warn(`ipc ${channel}: blocked an untrusted sender`)
@@ -109,12 +113,19 @@ export function createIpcRegistry<E>(options: {
         return runHandler(channel, handler, payload, log)
       })
     },
+    async call(channel, payload) {
+      const handler = handlers.get(channel)
+      if (!handler)
+        return { ok: false, error: { code: 'not_found', message: 'That action is not available.' } }
+      return runHandler(channel, handler, payload, log)
+    },
     missing() {
       return (Object.keys(ipcContract) as IpcChannel[]).filter((c) => !registered.has(c))
     },
     dispose() {
       for (const channel of registered) ipcMain.removeHandler(channel)
       registered.clear()
+      handlers.clear()
     },
   }
 }

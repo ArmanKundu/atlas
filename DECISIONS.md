@@ -296,3 +296,20 @@ not Pixar-quality animation, which the board cannot draw. The player gained Poin
 part of the board with a laser pen and ask; the question goes to the tutor with where you
 pointed and the words written inside the circle (read from the board's own text, so it works for
 graphs and working; 3D models only give the position).
+
+## D-038 Atlas on a phone or iPad, without an app store (2026-11-25)
+
+Settings → Phone and iPad turns on a small server on the home network (port 47900 when free, so
+a home-screen link keeps working). It serves Atlas's own screens, with a stand-in for the desktop
+bridge: each call goes to `POST /rpc` and runs through the same checked handlers as the desktop
+window (`IpcRegistry.call`), and live events (replies as they stream, lessons, settings) arrive
+over one EventSource. A phone pairs once by scanning a QR code that sets a long random key in an
+HttpOnly cookie; only private network addresses may connect, and "Forget phones" changes the key.
+Phones may not open dialogs or windows on the computer, read or write files by path, change AI
+keys or sign-ins, switch or export profiles, or turn the companion off (`companion-wire.ts`).
+Under 768 px the sidebar becomes a slide-over menu and the top bar keeps only the menu, page name,
+search and settings; iPads get the full layout. Limits: the computer must be on with Atlas open,
+and phone browsers allow the microphone only on https pages, so on the phone you type or use the
+keyboard's dictation; reaching Atlas away from home (and so the mic) waits for a private network
+such as Tailscale. No App Store app: that needs a paid developer account and review, and the
+phone would still need the computer for AI sign-ins and the library.

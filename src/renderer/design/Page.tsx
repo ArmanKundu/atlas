@@ -93,8 +93,8 @@ export function Row({
   children?: ReactNode
 }) {
   return (
-    <div className="flex min-h-14 items-center justify-between gap-6 border-b border-line px-4 py-3 last:border-b-0">
-      <div className="min-w-0">
+    <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line px-4 py-3 last:border-b-0">
+      <div className="min-w-0 flex-1 basis-[220px]">
         <div className="font-medium text-ink">{label}</div>
         {hint ? <div className="mt-0.5 text-ink-2">{hint}</div> : null}
       </div>

@@ -17,7 +17,7 @@ const MAX_SLOTS = 600
 const LIFETIME = 30 * 60_000
 
 /** True for addresses on a home or school network (and this computer). */
-function isPrivate(address: string | undefined): boolean {
+export function isPrivate(address: string | undefined): boolean {
   const ip = (address ?? '').replace(/^::ffff:/, '')
   return (
     ip === '127.0.0.1' ||
@@ -30,7 +30,7 @@ function isPrivate(address: string | undefined): boolean {
   )
 }
 
-function lanAddress(): string | null {
+export function lanAddress(): string | null {
   const all = Object.values(networkInterfaces()).flat()
   const v4 = all.filter((n) => n && n.family === 'IPv4' && !n.internal && isPrivate(n.address))
   // Prefer Wi-Fi and Ethernet ranges over VPN-like 10.x addresses.

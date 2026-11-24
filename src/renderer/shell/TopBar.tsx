@@ -54,6 +54,7 @@ function useCrumbs(): Crumb[] {
  * the timer, a shortcut to the assistant and the profile.
  */
 export function TopBar({
+  narrow = false,
   sidebarCollapsed,
   onToggleSidebar,
   onOpenPalette,
@@ -62,6 +63,8 @@ export function TopBar({
   chatDocked,
   onToggleChat,
 }: {
+  /** Phone-sized screen: only the menu, the page name, search and settings fit. */
+  narrow?: boolean
   sidebarCollapsed: boolean
   onToggleSidebar: () => void
   onOpenPalette: () => void
@@ -88,13 +91,13 @@ export function TopBar({
     <header
       className={cn(
         'app-drag flex h-[var(--atlas-topbar-h)] shrink-0 items-center gap-1.5 border-b border-line bg-surface pr-3',
-        sidebarCollapsed && isMac() ? 'pl-8' : 'pl-2',
+        sidebarCollapsed && isMac() && !narrow ? 'pl-8' : 'pl-2',
         reserveRight && 'pr-[148px]',
       )}
     >
       <IconButton
-        label={sidebarCollapsed ? 'Show sidebar' : 'Hide sidebar'}
-        shortcut={modKey('\\')}
+        label={narrow ? 'Menu' : sidebarCollapsed ? 'Show sidebar' : 'Hide sidebar'}
+        shortcut={narrow ? undefined : modKey('\\')}
         onClick={onToggleSidebar}
         className="app-no-drag"
       >
@@ -135,45 +138,51 @@ export function TopBar({
         </ol>
       </nav>
 
-      <Menu
-        trigger={
-          <IconButton label="Help and feedback" className="app-no-drag">
-            <LifeBuoy className="size-4" aria-hidden />
-          </IconButton>
-        }
-        items={[
-          {
-            label: 'What’s new',
-            icon: <Gift className="size-4" aria-hidden />,
-            onSelect: onOpenWhatsNew,
-          },
-          {
-            label: 'Report a bug',
-            icon: <Bug className="size-4" aria-hidden />,
-            onSelect: () => onOpenFeedback('bug'),
-          },
-          {
-            label: 'Suggest a feature',
-            icon: <Lightbulb className="size-4" aria-hidden />,
-            onSelect: () => onOpenFeedback('idea'),
-          },
-        ]}
-      />
-
-      <Tooltip
-        label={provider ? 'AI is connected. Open AI settings' : 'No AI connected. Open AI settings'}
-      >
-        <Link
-          to="/settings?tab=ai"
-          className="app-no-drag flex h-8 items-center gap-1.5 rounded-md px-2 text-ink-2 select-none hover:bg-hover hover:text-ink"
-        >
-          <span
-            aria-hidden
-            className={cn('size-1.5 rounded-full', provider ? 'bg-success' : 'bg-line-strong')}
+      {narrow ? null : (
+        <>
+          <Menu
+            trigger={
+              <IconButton label="Help and feedback" className="app-no-drag">
+                <LifeBuoy className="size-4" aria-hidden />
+              </IconButton>
+            }
+            items={[
+              {
+                label: 'What’s new',
+                icon: <Gift className="size-4" aria-hidden />,
+                onSelect: onOpenWhatsNew,
+              },
+              {
+                label: 'Report a bug',
+                icon: <Bug className="size-4" aria-hidden />,
+                onSelect: () => onOpenFeedback('bug'),
+              },
+              {
+                label: 'Suggest a feature',
+                icon: <Lightbulb className="size-4" aria-hidden />,
+                onSelect: () => onOpenFeedback('idea'),
+              },
+            ]}
           />
-          {provider ? providerName(provider) : 'No AI'}
-        </Link>
-      </Tooltip>
+
+          <Tooltip
+            label={
+              provider ? 'AI is connected. Open AI settings' : 'No AI connected. Open AI settings'
+            }
+          >
+            <Link
+              to="/settings?tab=ai"
+              className="app-no-drag flex h-8 items-center gap-1.5 rounded-md px-2 text-ink-2 select-none hover:bg-hover hover:text-ink"
+            >
+              <span
+                aria-hidden
+                className={cn('size-1.5 rounded-full', provider ? 'bg-success' : 'bg-line-strong')}
+              />
+              {provider ? providerName(provider) : 'No AI'}
+            </Link>
+          </Tooltip>
+        </>
+      )}
 
       <button
         type="button"
@@ -182,28 +191,32 @@ export function TopBar({
       >
         <Search className="size-4 shrink-0" aria-hidden />
         <span className="max-[1100px]:hidden">Search</span>
-        <Kbd>{modKey('K')}</Kbd>
+        {narrow ? null : <Kbd>{modKey('K')}</Kbd>}
       </button>
 
-      <Tooltip label={timer.active ? 'Open the timer' : 'Start a focus session'}>
-        <Link
-          to="/timer"
-          aria-label={
-            timer.running
-              ? `Timer running, ${clock}`
-              : timer.active
-                ? `Timer paused, ${clock}`
-                : 'Timer, not running'
-          }
-          className={cn(
-            'app-no-drag flex h-8 items-center gap-1.5 rounded-md px-2 font-medium tabular-nums select-none',
-            timer.running ? 'bg-accent text-accent-fg' : 'text-ink-2 hover:bg-hover hover:text-ink',
-          )}
-        >
-          <Timer className="size-4" aria-hidden />
-          {clock}
-        </Link>
-      </Tooltip>
+      {narrow && !timer.active ? null : (
+        <Tooltip label={timer.active ? 'Open the timer' : 'Start a focus session'}>
+          <Link
+            to="/timer"
+            aria-label={
+              timer.running
+                ? `Timer running, ${clock}`
+                : timer.active
+                  ? `Timer paused, ${clock}`
+                  : 'Timer, not running'
+            }
+            className={cn(
+              'app-no-drag flex h-8 items-center gap-1.5 rounded-md px-2 font-medium tabular-nums select-none',
+              timer.running
+                ? 'bg-accent text-accent-fg'
+                : 'text-ink-2 hover:bg-hover hover:text-ink',
+            )}
+          >
+            <Timer className="size-4" aria-hidden />
+            {clock}
+          </Link>
+        </Tooltip>
+      )}
 
       {onToggleChat ? (
         <button

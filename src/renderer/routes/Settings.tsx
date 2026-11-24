@@ -14,6 +14,8 @@ import { Segmented, type SegmentedOption } from '@/design/Segmented'
 import { ErrorState } from '@/design/States'
 import { useToast } from '@/design/Toast'
 import { AiProviders } from '@/features/ai/AiProviders'
+import { onPhone } from '@/features/companion/on-phone'
+import { PhoneTab } from '@/features/companion/PhoneTab'
 import { EmailSignIn } from '@/features/shared/EmailSignIn'
 import { useSharedStatus } from '@/features/shared/useSharedStatus'
 import { changed, useAction, useLive } from '@/lib/api'
@@ -30,13 +32,23 @@ import {
   type MascotColour,
 } from '@/mascot/options'
 
-const TABS = ['profile', 'subjects', 'ai', 'calendar', 'backups', 'appearance', 'about'] as const
+const TABS = [
+  'profile',
+  'subjects',
+  'ai',
+  'calendar',
+  'phone',
+  'backups',
+  'appearance',
+  'about',
+] as const
 type Tab = (typeof TABS)[number]
 const TAB_LABELS: Record<Tab, string> = {
   profile: 'Profile',
   subjects: 'Subjects',
   ai: 'AI',
   calendar: 'School calendar',
+  phone: 'Phone and iPad',
   backups: 'Backups and export',
   appearance: 'Appearance',
   about: 'About',
@@ -468,7 +480,7 @@ function AppearanceTab() {
           </ErrorState>
         ) : null}
       </Section>
-      <Section title="Keyboard shortcuts">
+      <Section title="Keyboard shortcuts" className="[.atlas-phone_&]:hidden">
         <Card>
           {globalShortcuts().map((shortcut) => (
             <Row key={shortcut.keys} label={shortcut.description}>
@@ -546,22 +558,26 @@ function AboutTab() {
 /** Settings: profile, subjects, AI, backups, appearance and about. */
 export function Settings() {
   const [params, setParams] = useSearchParams()
-  const tab = TABS.find((t) => t === params.get('tab')) ?? 'profile'
+  // On the phone itself, pairing phones makes no sense.
+  const tabs = onPhone() ? TABS.filter((t) => t !== 'phone') : TABS
+  const tab = tabs.find((t) => t === params.get('tab')) ?? 'profile'
   return (
-    <div className="flex h-full min-h-0">
+    <div className="flex h-full min-h-0 flex-col md:flex-row">
       <nav
         aria-label="Settings sections"
-        className="w-[200px] shrink-0 border-r border-line p-3 pt-7"
+        className="flex shrink-0 gap-1 overflow-x-auto border-b border-line p-3 md:block md:w-[200px] md:border-r md:border-b-0 md:pt-7"
       >
-        <h1 className="px-2 pb-3 text-[1.25rem] font-semibold tracking-[-0.02em]">Settings</h1>
-        {TABS.map((item) => (
+        <h1 className="hidden px-2 pb-3 text-[1.25rem] font-semibold tracking-[-0.02em] md:block">
+          Settings
+        </h1>
+        {tabs.map((item) => (
           <button
             key={item}
             type="button"
             aria-current={item === tab ? 'page' : undefined}
             onClick={() => setParams({ tab: item }, { replace: true })}
             className={cn(
-              'block h-8 w-full rounded-md px-2 text-left text-ink-2 hover:bg-hover',
+              'block h-8 shrink-0 rounded-md px-2 text-left whitespace-nowrap text-ink-2 hover:bg-hover md:w-full',
               item === tab && 'bg-hover font-medium text-ink',
             )}
           >
@@ -572,7 +588,7 @@ export function Settings() {
       <div className="min-w-0 flex-1 overflow-y-auto">
         <div
           className={cn(
-            'mx-auto px-8 pt-7 pb-12',
+            'mx-auto px-4 pt-5 pb-12 md:px-8 md:pt-7',
             tab === 'ai' ? 'max-w-[980px]' : 'max-w-[760px]',
           )}
         >
@@ -584,6 +600,7 @@ export function Settings() {
             </Section>
           ) : null}
           {tab === 'calendar' ? <CalendarTab /> : null}
+          {tab === 'phone' ? <PhoneTab /> : null}
           {tab === 'backups' ? <BackupsTab /> : null}
           {tab === 'appearance' ? <AppearanceTab /> : null}
           {tab === 'about' ? <AboutTab /> : null}
