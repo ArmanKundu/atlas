@@ -57,6 +57,20 @@ export function toRetrievalQuery(input: string): string {
     .join(' OR ')
 }
 
+/** Questions about what the course covers: "is X in the study design?", "do I need to know Y?". */
+export function isStudyDesignQuestion(input: string): boolean {
+  return /study design|syllabus|curriculum|examinable|assessable|on the course|in the course|dot ?point|key knowledge|key skills|(do|will) (i|we) need to (know|learn)|(is|are) .{1,60} (in|on|part of) (the )?(course|exam|methods|specialist|chemistry|biology|accounting|general)/i.test(
+    input,
+  )
+}
+
+/** Tells the tutor how to answer a study-design question from the imported study design. */
+export function studyDesignRule(found: number[]): string {
+  return found.length
+    ? `This is a question about what the course covers. Answer from the study design pages cited as ${found.map((n) => `[${n}]`).join(', ')}: say yes or no first, then quote the exact dot point (key knowledge or key skill) word for word in a quote block, and name its unit and area of study. If the pages do not cover it, say it does not appear in the imported study design rather than guessing.`
+    : "This is a question about what the course covers, but the student has not imported this subject's study design. Say so, suggest importing it in the Library (it is detected as a Study design), and give your best answer clearly marked as unchecked against the official document."
+}
+
 /** The part of a page around the first matching word, capped at `size` characters. */
 export function excerptAround(text: string, query: string, size = 1500): string {
   const words = query
@@ -383,6 +397,38 @@ export class AiService {
     }))
   }
 
+  /** Pages from the student's imported study designs that match the question. */
+  private retrieveStudyDesign(
+    question: string,
+    subjectId: string | null,
+    from: number,
+  ): ChatSource[] {
+    const match = toRetrievalQuery(
+      question.replace(
+        /study design|syllabus|curriculum|examinable|assessable|dot ?points?/gi,
+        ' ',
+      ),
+    )
+    if (!match) return []
+    const rows = this.db().all(
+      `SELECT p.source_id, p.number, p.text, s.title FROM pages_fts
+       JOIN pages p ON p.rowid = pages_fts.rowid JOIN sources s ON s.id = p.source_id
+       WHERE pages_fts MATCH ? AND s.deleted_at IS NULL AND s.kind = 'study_design'
+         AND (? IS NULL OR s.subject_id = ? OR s.subject_id IS NULL)
+       ORDER BY rank LIMIT 3`,
+      match,
+      subjectId,
+      subjectId,
+    )
+    return rows.map((row, index) => ({
+      n: from + index,
+      sourceId: String(row['source_id']),
+      title: String(row['title']),
+      page: Number(row['number']),
+      snippet: excerptAround(String(row['text']), question, 2200),
+    }))
+  }
+
   private studentContext(subjectId: string | null): string {
     const db = this.db()
     const meta = db.one("SELECT name, year_level, study_system FROM profile_meta WHERE id = 'me'")
@@ -416,7 +462,14 @@ export class AiService {
       .filter((m) => m.status === 'done' && m.contentMd.trim())
       .slice(-24)
       .map((m) => ({ role: m.role, content: m.contentMd }))
-    const sources = this.retrieve(content, subjectId)
+    const general = this.retrieve(content, subjectId)
+    const designQuestion = isStudyDesignQuestion(content)
+    const design = designQuestion ? this.retrieveStudyDesign(content, subjectId, 1) : []
+    // Study-design pages first, then the rest, without repeats, at most six in all.
+    const seen = new Set(design.map((d) => `${d.sourceId}:${d.page}`))
+    const sources = [...design, ...general.filter((g) => !seen.has(`${g.sourceId}:${g.page}`))]
+      .slice(0, 6)
+      .map((source, index) => ({ ...source, n: index + 1 }))
 
     const user = toChatMessage(
       db.insert('chat_messages', {
@@ -453,6 +506,7 @@ export class AiService {
       sources.length
         ? `Sources from the student's own library. Cite them as [n].\n\n${sources.map((s) => `[${s.n}] ${s.title}, page ${s.page}\n${s.snippet}`).join('\n\n')}`
         : "No matching pages were found in the student's library for this message.",
+      ...(designQuestion ? [studyDesignRule(design.map((_, i) => i + 1))] : []),
       ...(shared ? [shared] : []),
     ].join('\n\n')
 

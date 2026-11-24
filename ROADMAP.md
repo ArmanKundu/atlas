@@ -82,7 +82,7 @@ Phases follow `BUILD_PROMPT.md` §14; extra work the owner asked for is listed a
 - [x] Chemistry house style: energy profile diagrams, analogy, simulation and mind-map boxes
 - [x] **Explainer styles**, picked from a dropdown with thumbnails: live-tutor whiteboard (drawn as it speaks, captions word by word), 3D, cartoon, plain graphs and diagrams, and exam walkthrough (step by step, with where each mark is earned).
 - [x] **Point and ask.** Draw a box or circle around any part of a lesson ("laser pointer"), then ask about it; raise your hand to interrupt and talk; "Your turn" checks with "I'm not sure, show me".
-- [ ] **Exam walkthrough with a tutor character** who works through a paper with you and asks you questions.
+- [~] **Exam walkthrough with a tutor character** who works through a paper with you and asks you questions. Done (D-039): whole-paper walkthrough from the paper workspace, the tutor points at the marked-up page. Still to do: a full-body character, and the tutor pausing to ask you first.
 - [x] **A better chat**: visible thinking steps that fold into "Worked for 12s", source chips with previews, a voice composer with a live waveform, a calmer empty state.
 - [x] **App redesign**: the chat is home and docks beside any page (D-036). Next: the docked chat reads the page beside it.
 - [x] **iPhone and iPad without the App Store.** Settings → Phone and iPad: Atlas on the computer serves itself on the home Wi-Fi, paired by QR; add it to the home screen.
@@ -93,7 +93,7 @@ Phases follow `BUILD_PROMPT.md` §14; extra work the owner asked for is listed a
 ## Later (owner's requests)
 
 - [ ] **Full Compass connection.** You follow in-app steps and sign in to Compass yourself; Atlas then reads your calendar, learning tasks, results, resources, lesson plans and the newsfeed. Your own AI subscription can then answer "what's due this week", sort grades and set reminders. Possibly also as an MCP server.
-- [ ] **Study design answers.** Ask "is this in the Methods study design?" and get an answer from the official study design you imported, with the dot point quoted.
+- [~] **Study design answers.** Ask "is this in the Methods study design?" and get an answer from the official study design you imported, with the dot point quoted. Done in the chat: such questions pull the imported study design pages first and the tutor must quote the dot point, or say no study design is imported. Not yet tried with a real study design and a live AI.
 - [ ] **Exam formatting from the owner's crash course.**
 - [ ] **Business readiness.** Signed installers, licence key or one-off purchase, privacy policy, website.
 - [ ] **Official VCAA past papers.** Using the Internet Archive's copies of the VCAA site (around July 2026, if the live site is down), gather every exam, NHT exam, examiner report and study design, plus other resources, for Accounting, Mathematical Methods, Specialist Mathematics, General Mathematics, Chemistry and Biology. Store them in the shared library database so they show up in the Exam section. Check VCAA's terms on copying first. Exam files are never committed to this repo.

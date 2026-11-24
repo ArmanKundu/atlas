@@ -377,3 +377,13 @@ Focus mode (same entry): ⌘⇧F or the command palette hides the sidebar, top b
 shows only a small pill with the minutes focused and Exit. Esc leaves it when nothing else has the
 key (a dialog or a field). It is not remembered across launches on purpose: the app always opens
 with its navigation.
+
+## D-044 Study design answers in the chat (2026-11-25)
+
+A chat message that asks what the course covers ("is X in the study design", "do I need to know",
+"examinable", "dot point") also searches the pages of sources detected as a Study design, ahead of
+the usual library search; those pages lead the cited sources. The system prompt then tells the
+tutor to answer yes or no first, quote the dot point word for word with its unit and area of study,
+and say "not in the imported study design" rather than guess. With no study design imported it
+says so, points to the Library, and marks its answer as unchecked. Detection is a simple pattern
+(tested); no extra AI call.
