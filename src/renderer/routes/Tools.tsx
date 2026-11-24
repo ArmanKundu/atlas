@@ -6,6 +6,7 @@ import { useFeatures } from '@/features/access/useFeatures'
 import { PeriodicTable } from '@/features/chemistry/PeriodicTable'
 import { CalculatorView } from '@/features/calculator/CalculatorView'
 import { DrillsView } from '@/features/drills/DrillsView'
+import { FormulaSheet } from '@/features/maths/FormulaSheet'
 import { DataBook } from '@/features/chemistry/DataBook'
 import { EssayView } from '@/features/essay/EssayView'
 import { AccountingView } from '@/features/accounting/AccountingView'
@@ -134,6 +135,18 @@ export function DataBookRoute() {
         description="Constants, units, formulas, the electrochemical series with a cell builder, indicators and spectroscopy data."
       />
       <DataBook />
+    </Page>
+  )
+}
+
+export function FormulaSheetRoute() {
+  return (
+    <Page width="full" className="max-w-[1280px]">
+      <PageHeader
+        title="Formula sheet"
+        description="The standard results for Mathematical Methods and General Mathematics, set out the way you will use them."
+      />
+      <FormulaSheet />
     </Page>
   )
 }

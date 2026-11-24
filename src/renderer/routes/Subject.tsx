@@ -8,6 +8,7 @@ import {
   PenLine,
   Plus,
   Trash2,
+  Sigma,
   TrendingUp,
 } from 'lucide-react'
 import { SUBJECT_COLOURS, SUBJECT_KINDS, type Subject } from '@shared/models'
@@ -54,6 +55,8 @@ function toolsFor(subject: Subject): { to: string; label: string; icon: typeof A
       { to: '/periodic-table', label: 'Periodic table', icon: Atom },
       { to: '/data-book', label: 'Data book', icon: FlaskConical },
     )
+  if (subject.kind === 'maths' || /math/.test(name))
+    tools.push({ to: '/formulas', label: 'Formula sheet', icon: Sigma })
   if (subject.kind === 'maths' || subject.kind === 'science' || subject.kind === 'accounting')
     tools.push({ to: '/calculator', label: 'Calculator', icon: Calculator })
   tools.push({ to: '/results', label: 'Results', icon: TrendingUp })

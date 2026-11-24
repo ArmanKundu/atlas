@@ -16,6 +16,7 @@ import {
   NotebookPen,
   PenLine,
   Settings,
+  Sigma,
   ShieldCheck,
   Timer,
   TrendingUp,
@@ -136,6 +137,22 @@ export const NAV_SECONDARY: NavItem[] = [
 
 /** Places reached from inside another page (Exam builder lives in Exam); still in the palette. */
 export const NAV_NESTED: NavItem[] = [
+  {
+    to: '/formulas',
+    label: 'Formula sheet',
+    icon: Sigma,
+    keywords: [
+      'maths',
+      'methods',
+      'general',
+      'calculus',
+      'probability',
+      'derivative',
+      'integral',
+      'finance',
+      'matrices',
+    ],
+  },
   {
     to: '/data-book',
     label: 'Chemistry data book',

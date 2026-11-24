@@ -455,3 +455,12 @@ When a subject has both a below-average result and below-average hours, one plai
 the likeliest place for extra time to pay off. No line when nothing stands out, or with fewer
 than two marked subjects. Paired bars rather than a scatter plot: with six subjects at most, bars
 are easier to read and to compare.
+
+## D-051 Maths formula sheet (2026-11-25)
+
+A formula sheet page for Mathematical Methods (mensuration, calculus, probability) and General
+Mathematics (data analysis, recursion and finance, matrices, networks and geometry), each result
+set as display maths with KaTeX in a card with its name and any condition. Typed from standard
+mathematics, not copied from the official sheet; the page says to use VCAA's sheet in the exam. A
+test renders every formula with KaTeX so a typo can't ship. Reached from Maths subjects' Overview
+and the palette.
