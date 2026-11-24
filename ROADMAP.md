@@ -37,7 +37,7 @@ Phases follow `BUILD_PROMPT.md` §14; extra work the owner asked for is listed a
 - [~] **11. Today.** Ask box, progress, next exam, shortcuts. _Still to do: "study next" ranking._
 - [~] **12. Assistant.** 26 helpers, answers grounded in your files with sources. _Still to do: attachments, share as image, per-chat AI choice._
 - [~] **13. Exam builder.** Practice papers in the official layout, PDF export, maths and chemistry notation. _Still to do: .tex export, CAS checks, drawing from your question bank, the owner's crash course._
-- [ ] **14. Subject specifics.** Essay workspace (English), LaTeX answers and CAS check (Maths), data book (Chemistry), ledgers and statements (Accounting).
+- [~] **14. Subject specifics.** Essay workspace (English), LaTeX answers and CAS check (Maths), data book (Chemistry), ledgers and statements (Accounting). Done: Accounting workbook (general journal, ledger with running balances, trial balance, income statement and balance sheet) and a tools row on each subject's Overview. Still to do: essay workspace, LaTeX/CAS, full data book.
 - [~] **15. Packs and sharing.** Shared library for your group (Supabase, invite code, share, remix). _Still to do: export and import subject packs; large files over 50 MB._
 - [~] **16. Updates and releases.** Tag-triggered Mac and Windows installers on GitHub, README. In-app update bar with a data copy first. _Still to do: signing._
 - [~] **17. Compass.** Calendar sync from the iCal link. _Still to do: full Compass connection (below), local MCP server._

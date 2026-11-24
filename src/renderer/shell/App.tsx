@@ -24,6 +24,7 @@ import { TimerRoute } from '@/routes/Timer'
 import { Today } from '@/routes/Today'
 import { Shared } from '@/routes/Shared'
 import {
+  AccountingRoute,
   AssistantRoute,
   CalculatorRoute,
   DrillsRoute,
@@ -78,6 +79,11 @@ const router = createHashRouter([
         path: 'periodic-table',
         element: <PeriodicTableRoute />,
         handle: { crumb: 'Periodic table' },
+      },
+      {
+        path: 'accounting',
+        element: <AccountingRoute />,
+        handle: { crumb: 'Accounting workbook' },
       },
       { path: 'drills', element: <DrillsRoute />, handle: { crumb: 'Drills' } },
       { path: 'calculator', element: <CalculatorRoute />, handle: { crumb: 'Calculator' } },

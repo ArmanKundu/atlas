@@ -387,3 +387,17 @@ tutor to answer yes or no first, quote the dot point word for word with its unit
 and say "not in the imported study design" rather than guess. With no study design imported it
 says so, points to the Library, and marks its answer as unchecked. Detection is a simple pattern
 (tested); no extra AI call.
+
+## D-045 Accounting workbook (2026-11-25)
+
+Accounting students journal transactions (one debit, one credit, an amount) and Atlas posts them:
+general ledger with cross-references and running balances on each account's normal side, a trial
+balance (a balance on the wrong side, such as an overdraft, moves to the other column), an income
+statement and a classified balance sheet for a sole trader (equity = capital + profit − drawings).
+Contra accounts (Drawings, Accumulated depreciation) carry the opposite normal balance. Money is
+written the Accounting way: commas, no cents unless needed, negatives in brackets. The chart of
+accounts starts with twenty common accounts and can be added to. The workbook is UI memory in
+settings, not a DB entity: it is practice working, not study content, so it stays on this computer.
+The example month is invented. Each subject's Overview now shows a row of its tools (workbook,
+periodic table, calculator, results). The page is reached from there and the command palette, to
+keep the sidebar from growing.

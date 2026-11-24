@@ -1,5 +1,6 @@
 import {
   Atom,
+  BookOpenCheck,
   Calculator,
   CalendarDays,
   Clapperboard,
@@ -133,6 +134,19 @@ export const NAV_SECONDARY: NavItem[] = [
 
 /** Places reached from inside another page (Exam builder lives in Exam); still in the palette. */
 export const NAV_NESTED: NavItem[] = [
+  {
+    to: '/accounting',
+    label: 'Accounting workbook',
+    icon: BookOpenCheck,
+    keywords: [
+      'ledger',
+      'journal',
+      'trial balance',
+      'balance sheet',
+      'income statement',
+      'debit credit',
+    ],
+  },
   {
     to: '/exam-builder',
     label: 'Exam builder',

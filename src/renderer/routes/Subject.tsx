@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { Plus, Trash2 } from 'lucide-react'
+import { Atom, BookOpenCheck, Calculator, Plus, Trash2, TrendingUp } from 'lucide-react'
 import { SUBJECT_COLOURS, SUBJECT_KINDS, type Subject } from '@shared/models'
 import { Button, IconButton } from '@/design/Button'
 import { Field, Input, Select, SubjectDot } from '@/design/Form'
@@ -30,6 +30,20 @@ const KIND_LABELS: Record<(typeof SUBJECT_KINDS)[number], string> = {
   accounting: 'Accounting',
   language: 'Language',
   other: 'Other',
+}
+
+/** Tools that fit the subject, shown on its overview. */
+function toolsFor(subject: Subject): { to: string; label: string; icon: typeof Atom }[] {
+  const name = subject.name.toLowerCase()
+  const tools: { to: string; label: string; icon: typeof Atom }[] = []
+  if (subject.kind === 'accounting' || name.includes('accounting'))
+    tools.push({ to: '/accounting', label: 'Accounting workbook', icon: BookOpenCheck })
+  if (name.includes('chem'))
+    tools.push({ to: '/periodic-table', label: 'Periodic table', icon: Atom })
+  if (subject.kind === 'maths' || subject.kind === 'science' || subject.kind === 'accounting')
+    tools.push({ to: '/calculator', label: 'Calculator', icon: Calculator })
+  tools.push({ to: '/results', label: 'Results', icon: TrendingUp })
+  return tools
 }
 
 function Overview({ subject }: { subject: Subject }) {
@@ -69,6 +83,18 @@ function Overview({ subject }: { subject: Subject }) {
             <p className="text-ink-3">{label}</p>
             <p className="mt-1 text-[1.5rem] leading-7 font-semibold tabular-nums">{value}</p>
           </Card>
+        ))}
+      </div>
+
+      <div className="mb-8 flex flex-wrap gap-2">
+        {toolsFor(subject).map((tool) => (
+          <Button
+            key={tool.to}
+            icon={<tool.icon className="size-3.5" aria-hidden />}
+            onClick={() => void navigate(tool.to)}
+          >
+            {tool.label}
+          </Button>
         ))}
       </div>
 

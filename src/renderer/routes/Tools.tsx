@@ -5,6 +5,7 @@ import { useFeatures } from '@/features/access/useFeatures'
 import { PeriodicTable } from '@/features/chemistry/PeriodicTable'
 import { CalculatorView } from '@/features/calculator/CalculatorView'
 import { DrillsView } from '@/features/drills/DrillsView'
+import { AccountingView } from '@/features/accounting/AccountingView'
 import { ChatView } from '@/features/chat/ChatView'
 import { FlashcardsView } from '@/features/flashcards/FlashcardsView'
 import { LibraryView } from '@/features/library/LibraryView'
@@ -86,6 +87,18 @@ export function DrillsRoute() {
         description="Short practice that sticks: learn what each command term asks for, and explain topics in plain words to find the gaps."
       />
       <DrillsView />
+    </Page>
+  )
+}
+
+export function AccountingRoute() {
+  return (
+    <Page width="full" className="max-w-[1280px]">
+      <PageHeader
+        title="Accounting workbook"
+        description="Journal transactions and Atlas posts the ledger, the trial balance, the income statement and the balance sheet, so you can check your own working."
+      />
+      <AccountingView />
     </Page>
   )
 }
