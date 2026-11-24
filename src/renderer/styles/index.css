@@ -313,6 +313,184 @@
 }
 
 /*
+ * House style boxes (docs/house-style.md): a thick colour bar on the left, a rounded top-right
+ * corner, a thin border, a coloured pill label and a heading. Colours are sampled from good
+ * printed VCE booklets; fills are mixed with transparency so they work in every theme.
+ */
+.atlas-callout {
+  --tone: #212121;
+  --tone-ink: #fff;
+  margin: 1em 0;
+  border: 1px solid color-mix(in srgb, var(--tone) 22%, transparent);
+  border-left: 5px solid var(--tone);
+  border-radius: 3px 18px 3px 3px;
+  background: color-mix(in srgb, var(--tone) 5%, transparent);
+  padding: 0.75em 1em 0.85em;
+  break-inside: avoid;
+}
+.atlas-callout[data-tone='navy'] {
+  --tone: #0c3166;
+}
+.atlas-callout[data-tone='orange'] {
+  --tone: #f08300;
+}
+.atlas-callout[data-tone='blue'] {
+  --tone: #007aff;
+}
+.atlas-callout[data-tone='ink'] {
+  --tone: #212121;
+}
+.atlas-callout[data-tone='yellow'] {
+  --tone: #ffc000;
+  --tone-ink: #212121;
+}
+.atlas-callout[data-tone='green'] {
+  --tone: #419b6d;
+}
+.atlas-callout[data-tone='red'] {
+  --tone: #e5383b;
+}
+.atlas-callout[data-tone='purple'] {
+  --tone: #a266ab;
+}
+.atlas-callout[data-tone='pink'] {
+  --tone: #ff527f;
+}
+.atlas-callout[data-tone='solution'] {
+  --tone: #b93d3f;
+  border: 1.5px solid var(--tone);
+  border-radius: 12px;
+  background: transparent;
+}
+:root[data-theme='dark'] .atlas-callout[data-tone='navy'],
+:root[data-theme='dark'] .atlas-callout[data-tone='ink'] {
+  --tone: #8aa4cc;
+  --tone-ink: #0b1220;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .atlas-callout[data-tone='navy'],
+  :root:not([data-theme]) .atlas-callout[data-tone='ink'] {
+    --tone: #8aa4cc;
+    --tone-ink: #0b1220;
+  }
+}
+.atlas-callout-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35em 0.6em;
+  margin-bottom: 0.45em;
+}
+.atlas-callout-pill {
+  border-radius: 999px;
+  background: var(--tone);
+  color: var(--tone-ink);
+  padding: 0.1em 0.75em;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.atlas-callout[data-tone='solution'] .atlas-callout-pill {
+  background: transparent;
+  color: var(--tone);
+  padding: 0;
+  font-size: 0.8rem;
+}
+.atlas-callout-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--atlas-ink);
+}
+.atlas-callout-body > :first-child {
+  margin-top: 0;
+}
+.atlas-callout-body > :last-child {
+  margin-bottom: 0;
+}
+.atlas-prose .atlas-callout-body ul {
+  list-style: none;
+  padding-left: 1.1em;
+}
+.atlas-prose .atlas-callout-body ul > li::before {
+  content: '';
+  display: inline-block;
+  width: 0.42em;
+  height: 0.42em;
+  margin: 0 0.55em 0.12em -1em;
+  border-radius: 999px;
+  background: var(--tone);
+}
+.atlas-callout .katex-display {
+  color: color-mix(in srgb, #005cbf 85%, var(--atlas-ink));
+}
+.atlas-callout[data-tone='solution'] .katex-display {
+  color: inherit;
+}
+.atlas-prose .atlas-callout th {
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+}
+.atlas-prose table:not(.exam-paper table) {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--atlas-line);
+  border-radius: 10px;
+  width: max-content;
+  max-width: 100%;
+}
+.atlas-prose table:not(.exam-paper table) th,
+.atlas-prose table:not(.exam-paper table) td {
+  border: 0;
+  border-right: 1px solid var(--atlas-line);
+  border-bottom: 1px solid var(--atlas-line);
+  text-align: center;
+}
+.atlas-prose table:not(.exam-paper table) tr > :last-child {
+  border-right: 0;
+}
+.atlas-prose table:not(.exam-paper table) tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.atlas-graph {
+  margin: 1em auto;
+  max-width: 560px;
+  border: 2px solid var(--atlas-ink);
+  border-radius: 18px;
+  background: #fff;
+  padding: 0.6em 0.4em 0.2em;
+  break-inside: avoid;
+}
+.atlas-graph figcaption {
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: #212121;
+}
+.atlas-graph svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.atlas-graph .graph-tick {
+  font:
+    500 12px Inter,
+    system-ui,
+    sans-serif;
+  fill: #212121;
+}
+.atlas-graph .graph-axis {
+  font:
+    italic 600 14px 'Times New Roman',
+    serif;
+  fill: #212121;
+}
+.atlas-graph .graph-label {
+  font:
+    600 12px Inter,
+    system-ui,
+    sans-serif;
+}
+
+/*
  * Practice exam paper. Sizes are measured from a current written examination (A4):
  * 10.5pt Arial, 12.4mm margins, a 17.2mm strip on the outer edge, 8.5mm answer-line pitch.
  */
@@ -537,8 +715,17 @@
   margin-bottom: 10.5mm;
 }
 .exam-question-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3em;
   margin-bottom: 1.2mm;
   break-after: avoid;
+}
+.exam-heat {
+  display: inline-flex;
+  gap: 0.5mm;
+  margin-left: auto;
+  align-self: center;
 }
 .exam-part {
   display: grid;

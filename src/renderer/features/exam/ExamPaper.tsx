@@ -1,4 +1,6 @@
+import { Flame } from 'lucide-react'
 import { useMemo } from 'react'
+import type { Difficulty } from '@shared/house-style'
 import { answerSpace, parseExam, type ExamChunk } from '@shared/exam-format'
 import { Markdown } from '@/design/Markdown'
 
@@ -16,6 +18,25 @@ export interface ExamPaperProps {
 }
 
 const STRIP = '#3b3838'
+
+const HEAT: Record<Difficulty, { count: number; colour: string }> = {
+  easy: { count: 1, colour: '#419b6d' },
+  medium: { count: 2, colour: '#f08300' },
+  hard: { count: 3, colour: '#b93d3f' },
+}
+
+/** One to three flames on the right of a question heading: how hard the question is. */
+function Heat({ difficulty }: { difficulty: Difficulty }) {
+  const { count, colour } = HEAT[difficulty]
+  return (
+    <span className="exam-heat" title={`Difficulty: ${difficulty}`}>
+      {Array.from({ length: count }, (_, i) => (
+        <Flame key={i} className="size-[4mm]" style={{ color: colour, fill: colour }} aria-hidden />
+      ))}
+      <span className="sr-only">{difficulty}</span>
+    </span>
+  )
+}
 
 function duration(minutes: number): string {
   const h = Math.floor(minutes / 60)
@@ -299,6 +320,7 @@ export function ExamPaper({
                   {section.multipleChoice
                     ? null
                     : ` (${question.marks} mark${question.marks === 1 ? '' : 's'})`}
+                  {question.difficulty ? <Heat difficulty={question.difficulty} /> : null}
                 </p>
                 {question.chunks.map((chunk, c) => (
                   <Part key={c} chunk={chunk} kind={kind} />

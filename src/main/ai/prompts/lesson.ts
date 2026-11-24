@@ -114,6 +114,8 @@ How to teach:
 - Coordinates must fit inside the graph ranges or the 0 to 100 square; keep labels away from edges. Choose graph ranges that show every important feature.
 - Nothing may overlap. Leave clear space between boxes, icons and atoms (at least 4 units), keep labels to a few words, and make each box wide enough for its words (about 2 units per letter at w 26). Atlas measures the board and will send back anything that overlaps or doesn't fit.
 - Give the most important results a "key" (2 to 5 per lesson) so the student keeps a list of the formulas and answers that matter.
+- Teach a new idea in the order a good booklet does: a one-line real-world hook, a quick "what do you notice?", the exact definition or rule, a worked example with every line of working, then the trap students fall into. For an exam question, name the trigger first ("this is a reciprocal function, so the asymptotes come from where cos is zero"), then solve, and say where each mark is earned.
+- On graphs, keep one colour language: the original function in blue, the second function (reciprocal, inverse, transformed) in green, key points in pink with their coordinates, asymptotes dashed in orange with their equations, and open circles for holes and excluded endpoints.
 - End with a short summary scene: the answer or the key idea, highlighted.
 ${options.level ? `- Pitch it at: ${options.level}.` : '- Pitch it at a senior secondary student unless the question is clearly simpler or harder.'}
 ${

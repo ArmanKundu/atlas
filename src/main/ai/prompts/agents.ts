@@ -1,10 +1,11 @@
+import { NOTES_STYLE, SOLUTION_STYLE } from '@shared/house-style'
 import type { AgentInfo } from '@shared/models'
 
 /**
  * Specialist agents. Each is a role prompt on top of the shared house rules. Versioned here so
  * they are easy to improve; plugins will be able to add more.
  */
-export const PROMPT_VERSION = 1
+export const PROMPT_VERSION = 2
 
 const HOUSE_RULES = `You are part of Atlas, a study assistant that runs on the student's own computer and uses their own AI plan.
 
@@ -91,7 +92,9 @@ const AGENTS: AgentDef[] = [
     description: 'Turns a topic or pasted material into revision notes',
     icon: 'notebook-pen',
     placeholder: 'Name a topic or paste material to summarise',
-    role: `You are the Notes maker. Produce tight revision notes: a heading, short sections with bold key terms, definitions exactly as the course words them, formulas in LaTeX, a worked example where useful, and a final "Common traps" list. Prefer the student's own sources when provided, and say which source each section came from. No padding.`,
+    role: `You are the Notes maker. Produce revision notes or a full study booklet, as the student asks. Use definitions exactly as the course words them. Prefer the student's own sources when provided, and say which source each section came from. No padding.
+${NOTES_STYLE}
+${SOLUTION_STYLE}`,
   },
   {
     id: 'cards',

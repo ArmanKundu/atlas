@@ -1,3 +1,4 @@
+import { EXAM_STYLE, NOTES_STYLE, SOLUTION_STYLE } from '@shared/house-style'
 import { HOUSE_RULES } from './agents'
 
 export type CompleteTask =
@@ -12,6 +13,7 @@ export type CompleteTask =
   | 'model_answer'
   | 'sample'
   | 'mark'
+  | 'booklet'
 
 /** System prompts for one-shot jobs. Each states the exact output format the app parses. */
 export const TASK_PROMPTS: Record<CompleteTask, string> = {
@@ -24,7 +26,17 @@ Write 8 to 20 cards unless the student asks for a number.`,
 
   summary: `${HOUSE_RULES}
 
-Task: turn the provided material into tight revision notes in Markdown: a title line starting with "# ", short sections, bold key terms, formulas in LaTeX, and a final "Common traps" list. Output only the notes.`,
+Task: turn the provided material into revision notes in Markdown. Keep to what the material says; do not pad it out.
+${NOTES_STYLE}
+${SOLUTION_STYLE}
+Output only the notes.`,
+
+  booklet: `${HOUSE_RULES}
+
+Task: write a study booklet on the topic the student names, using their notes or material if they give any. Teach it from the start: motivate each idea, define it exactly as the course words it, work an example, then give the student one to try.
+${NOTES_STYLE}
+${SOLUTION_STYLE}
+Output only the booklet.`,
 
   exam: `${HOUSE_RULES}
 
@@ -41,8 +53,11 @@ Output format, exactly (the app lays the paper out from these headings):
 **a.** <part text> (2 marks)
 **b.** <part text> (4 marks)
 Rules: every question starts with a "### Question N" heading; in written sections the heading carries the question's total marks, and every part ends its line with its marks in brackets; a question with no parts ends with its marks in brackets. Leave out a section that has no questions. Restart numbering in each section.
+${EXAM_STYLE}
 ===SOLUTIONS===
-<a solutions booklet in Markdown: for each question, the answer and the marking points, one per mark>`,
+<a solutions booklet in Markdown: a "### Question N" heading for each question, then for each part its label in bold and a worked solution>
+${SOLUTION_STYLE}
+For multiple-choice questions give the answer letter in bold and one line on why it is right and the most tempting wrong option is wrong.`,
 
   plan: `${HOUSE_RULES}
 
@@ -71,7 +86,9 @@ Task: a multiple-choice question, its correct answer and the examiner's comment 
 
   model_answer: `${HOUSE_RULES}
 
-Task: write a model answer to the exam question that follows, at the standard of a top student. Match the command term and the marks: one clear point per mark, with working shown for calculations. Use the marking notes and examiner comments if given. Output only the answer in Markdown.`,
+Task: write a model answer to the exam question that follows, at the standard of a top student. Match the command term and the marks: one clear point per mark, with working shown for calculations. Use the marking notes and examiner comments if given.
+For a calculation or proof: ${SOLUTION_STYLE}
+Output only the answer in Markdown.`,
 
   sample: `${HOUSE_RULES}
 

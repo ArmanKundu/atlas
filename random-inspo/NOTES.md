@@ -183,3 +183,15 @@ How the visuals explain (from frames of Q1 intro and Part b):
 Ideas for Atlas: an "Exam walkthrough" lesson made of chapters (Understanding the question,
 then one per part) with a chapter rail to jump between them; the question pinned on the board;
 consistent colour per variable; take shapes off the diagram to build the working.
+
+## Printed VCE booklets and an interactive maths component library (2026-11-24)
+
+Studied every page of three professionally made booklets (class booklet, homework solutions,
+welcome workbook) and a component playground of interactive maths questions. Full write-up of the
+patterns, colours and measurements: `docs/house-style.md`. The short version: every idea sits in a
+labelled box with a colour bar and pill; concepts go context → exploration → definition → worked
+example → your turn → trap → takeaways; key results are centred display maths; graphs use one
+colour language (blue, green, pink points, dashed orange asymptotes, open circles); questions show
+marks and difficulty with ruled lines sized by marks; solutions open with a "Trigger" line and
+carry M/A marks. The component library adds rounded graph cards, open/closed points, clickable
+marked points, fraction inputs, drag-drop tokens and hint bubbles: ideas for interactive practice.

@@ -256,3 +256,19 @@ The owner wants AI that works on weak laptops with no account or limits, and a w
 - Lesson cards show a real still of the lesson: a hidden offscreen window draws one moment (the
   first 3D model, or a well-filled board), Atlas keeps it as a small JPEG in the profile's files
   folder, keyed by a hash of the lesson, and draws one lesson at a time.
+
+## D-035 A house style for generated notes, exams and solutions (2026-11-24)
+
+Generated notes and papers read like chat replies. Studied three professionally made VCE booklets
+page by page (176 pages) and an interactive maths component library, and wrote the patterns down
+in `docs/house-style.md` (layout only, no content). Atlas now follows them:
+
+- Notes, booklets and summaries use labelled boxes (`> [!definition] Heading`), rendered with a
+  colour bar, rounded corner and pill; key results as centred display maths; rounded tables.
+- A ` ```graph ` JSON block draws graphs: blue first curve, green second, pink labelled
+  points, dashed orange asymptotes, open circles, π ticks. The formula compiler learned sec, cosec,
+  cot and arcsin/arccos/arctan.
+- Exam questions carry a difficulty (flames) and maths parts get ruled lines, three per mark.
+  Solutions use Trigger / Solve with (1M)/(1A) marks in a red-outlined box.
+- Notes gain "Write a booklet with AI" (the note's title is the topic, its text the material).
+- The Explainer prompt follows the same teaching beats and graph colour language.

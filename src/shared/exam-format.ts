@@ -16,6 +16,8 @@ export interface ExamChunk {
 export interface ExamQuestion {
   heading: string
   marks: number
+  /** Easy, medium or hard, when the heading gives one like "[medium]". */
+  difficulty: Difficulty | null
   chunks: ExamChunk[]
 }
 
@@ -34,6 +36,8 @@ export interface ParsedExam {
   /** False when the text does not follow the conventions; show it as plain Markdown instead. */
   structured: boolean
 }
+
+import { readDifficulty, type Difficulty } from './house-style'
 
 const PART_LABEL = /^\s*(?:\*\*)?\(?([a-h]|[ivx]{1,4})[.)](?:\*\*)?\s+/
 
@@ -57,7 +61,8 @@ export function parseExam(markdown: string): ParsedExam {
 
   const closeQuestion = (): void => {
     if (!question || !section) return
-    const headingMarks = Number(MARKS_AT_END.exec(question.heading)?.[1] ?? 0)
+    const { heading: plainHeading, difficulty } = readDifficulty(question.heading)
+    const headingMarks = Number(MARKS_AT_END.exec(plainHeading)?.[1] ?? 0)
     const chunks: ExamChunk[] = []
     let buffer: string[] = []
     for (const line of question.lines) {
@@ -81,8 +86,9 @@ export function parseExam(markdown: string): ParsedExam {
       chunks.push(toChunk('', section.multipleChoice ? 0 : headingMarks))
     const marks = partMarks || headingMarks || (section.multipleChoice ? 1 : 0)
     section.questions.push({
-      heading: question.heading.replace(MARKS_AT_END, '').trim(),
+      heading: plainHeading.replace(MARKS_AT_END, '').trim(),
       marks,
+      difficulty,
       chunks,
     })
     section.marks += marks
@@ -135,8 +141,8 @@ export function answerSpace(
   kind: string,
 ): { type: 'lines' | 'blank'; count: number } {
   if (marks <= 0) return { type: 'lines', count: 0 }
-  // Measured from current papers: a short response gets its marks plus two lines.
-  if (kind === 'maths') return { type: 'blank', count: Math.min(16, Math.max(4, marks * 2 + 2)) }
+  // Maths gets ruled working lines, about three per mark, as good printed booklets give.
+  if (kind === 'maths') return { type: 'lines', count: Math.min(24, Math.max(4, marks * 3)) }
   if (kind === 'essay' || kind === 'language')
     return { type: 'lines', count: Math.min(60, Math.max(6, marks * 3)) }
   return { type: 'lines', count: Math.min(28, marks + 2) }

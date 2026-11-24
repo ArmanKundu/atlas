@@ -56,7 +56,7 @@ describe('answerSpace', () => {
   it('uses lines for sciences, more lines for essays and blank working for maths', () => {
     expect(answerSpace(3, 'science')).toEqual({ type: 'lines', count: 5 })
     expect(answerSpace(10, 'essay')).toEqual({ type: 'lines', count: 30 })
-    expect(answerSpace(2, 'maths')).toEqual({ type: 'blank', count: 6 })
+    expect(answerSpace(2, 'maths')).toEqual({ type: 'lines', count: 6 })
     expect(answerSpace(0, 'science').count).toBe(0)
   })
 })

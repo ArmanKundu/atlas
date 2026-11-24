@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Markdown } from '@/design/Markdown'
 import type { Space } from '@shared/community'
 import {
   Bold,
@@ -58,6 +59,46 @@ function Swatch({ name, value }: { name: string; value: string }) {
 }
 
 /** Living reference for the design system: tokens, type, controls, states and the mascot. */
+/** An original sample of the house style for generated notes (docs/house-style.md). */
+const HOUSE_SAMPLE =
+  String.raw`## A. Reciprocal functions
+
+> [!context] Why flip a function?
+> A ramp rises 1 m for every $\cot\theta$ metres along. Steeper ramps make $\theta$ bigger and $\cot\theta$ smaller.
+
+> [!definition] The secant function
+> The secant of $x$ is the reciprocal of its cosine.
+> $$\sec x = \frac{1}{\cos x}, \quad \cos x \neq 0$$
+
+| Function | Period | Asymptotes |
+| --- | --- | --- |
+| $y = \sec x$ | $2\pi$ | $x = \frac{\pi}{2} + k\pi$ |
+| $y = \operatorname{cosec} x$ | $2\pi$ | $x = k\pi$ |
+
+` +
+  '```graph\n' +
+  String.raw`{"title": "y = cos(x) and y = sec(x)", "x": [-4.7, 4.7], "y": [-4, 4], "piTicks": true,
+ "curves": [{"fn": "cos(x)", "label": "y = cos(x)"}, {"fn": "sec(x)", "label": "y = sec(x)", "second": true}],
+ "points": [{"x": 0, "y": 1, "label": "(0, 1)"}, {"x": 3.1416, "y": -1, "label": "(π, -1)"}],
+ "asymptotes": [{"x": -1.5708, "label": "x = -π/2"}, {"x": 1.5708, "label": "x = π/2"}]}` +
+  '\n```\n' +
+  String.raw`
+> [!misconception] $\sec x$ is not $\cos^{-1} x$
+> The reciprocal flips the output; the inverse swaps input and output.
+
+> [!example] Find the exact value of $\sec\frac{\pi}{3}$.
+
+> [!solution]
+> **Trigger:** secant is one over cosine, and $\cos\frac{\pi}{3}$ is an exact value.
+>
+> **Solve:**
+> $$\begin{aligned}\sec\tfrac{\pi}{3} &= \frac{1}{\cos\frac{\pi}{3}} && \text{(1M)}\\ &= \frac{1}{\frac{1}{2}} = 2 && \text{(1A)}\end{aligned}$$
+
+> [!takeaways]
+> - Reciprocal graphs have asymptotes where the original is zero.
+> - Where the original is $\pm 1$, the reciprocal touches it.
+`
+
 export function DesignSystem() {
   const toast = useToast()
   const [mood, setMood] = useState<MascotMood>('idle')
@@ -282,6 +323,15 @@ export function DesignSystem() {
               </Button>
             </div>
           </div>
+        </div>
+      </Section>
+
+      <Section
+        title="Notes house style"
+        description="Labelled boxes, display maths, tables, graphs and Trigger/Solve solutions."
+      >
+        <div className="max-w-3xl">
+          <Markdown>{HOUSE_SAMPLE}</Markdown>
         </div>
       </Section>
 

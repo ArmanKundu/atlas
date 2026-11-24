@@ -395,6 +395,13 @@ const FUNCS: Record<string, (v: number) => number> = {
   ln: Math.log,
   log: Math.log10,
   floor: Math.floor,
+  sec: (v) => 1 / Math.cos(v),
+  cosec: (v) => 1 / Math.sin(v),
+  csc: (v) => 1 / Math.sin(v),
+  cot: (v) => 1 / Math.tan(v),
+  arcsin: Math.asin,
+  arccos: Math.acos,
+  arctan: Math.atan,
 }
 const CONSTS: Record<string, number> = { pi: Math.PI, e: Math.E }
 

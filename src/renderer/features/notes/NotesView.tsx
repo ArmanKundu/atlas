@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Columns2, Eye, Layers, Pencil, Pin, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { BookOpen, Columns2, Eye, Layers, Pencil, Pin, Plus, Sparkles, Trash2 } from 'lucide-react'
 import type { Note, Source } from '@shared/models'
 import { Button, IconButton } from '@/design/Button'
 import { Dialog } from '@/design/Dialog'
@@ -67,6 +67,22 @@ function Editor({ note }: { note: Note }) {
     toast({ title: `Made ${parsed.length} flashcards` })
   })
 
+  // A full booklet on the note's title, built on whatever the note already says.
+  const writeBooklet = useAction(async () => {
+    const result = await call('ai:complete', {
+      task: 'booklet',
+      prompt: body.trim() ? `Topic: ${title}\n\nMy notes so far:\n\n${body}` : `Topic: ${title}`,
+      subjectId: note.subjectId,
+    })
+    const booklet = result.text.trim()
+    const next = body.trim() ? `${body.trimEnd()}\n\n---\n\n${booklet}` : booklet
+    setBody(next)
+    setMode('read')
+    latest.current = { title, body: next }
+    queueSave()
+    toast({ title: 'Booklet written' })
+  })
+
   return (
     <div className="flex h-full min-w-0 flex-1 flex-col">
       <div className="flex items-center gap-2 border-b border-line px-4 py-2">
@@ -98,6 +114,20 @@ function Editor({ note }: { note: Note }) {
           <Pin className="size-4" aria-hidden />
         </IconButton>
         <IconButton
+          label={
+            writeBooklet.pending
+              ? 'Writing a booklet…'
+              : 'Write a booklet on this topic with AI (uses the title and your notes)'
+          }
+          disabled={writeBooklet.pending || !title.trim() || title === 'Untitled note'}
+          onClick={() => void writeBooklet.run()}
+        >
+          <BookOpen
+            className={writeBooklet.pending ? 'size-4 animate-pulse' : 'size-4'}
+            aria-hidden
+          />
+        </IconButton>
+        <IconButton
           label={makeCards.pending ? 'Making flashcards…' : 'Make flashcards with AI'}
           disabled={makeCards.pending || !body.trim()}
           onClick={() => void makeCards.run()}
@@ -108,9 +138,9 @@ function Editor({ note }: { note: Note }) {
           <Trash2 className="size-4" aria-hidden />
         </IconButton>
       </div>
-      {makeCards.error ? (
+      {makeCards.error || writeBooklet.error ? (
         <p role="alert" className="px-4 pt-2 text-danger">
-          {makeCards.error}
+          {makeCards.error ?? writeBooklet.error}
         </p>
       ) : null}
       <div className="flex min-h-0 flex-1">

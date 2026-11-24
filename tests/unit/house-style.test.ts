@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest'
+import { parseExam } from '@shared/exam-format'
+import { parseGraphSpec, readCallout, readDifficulty } from '@shared/house-style'
+import { compileFormula } from '@shared/whiteboard'
+
+describe('readCallout', () => {
+  it('reads a box kind and heading', () => {
+    expect(readCallout('[!definition] Reciprocal functions')).toEqual({
+      kind: 'definition',
+      title: 'Reciprocal functions',
+    })
+    expect(readCallout('[!Your-Turn]')).toEqual({ kind: 'yourturn', title: '' })
+    expect(readCallout('[!warning] Careful')?.kind).toBe('misconception')
+  })
+  it('leaves plain quotes and unknown kinds alone', () => {
+    expect(readCallout('A quote from the text')).toBeNull()
+    expect(readCallout('[!banana] Hi')).toBeNull()
+  })
+})
+
+describe('parseGraphSpec', () => {
+  it('fills defaults and rejects bad JSON', () => {
+    const spec = parseGraphSpec('{"curves": [{"fn": "sec(x)"}], "asymptotes": [{"x": 1.57}]}')
+    expect(spec?.x).toEqual([-5, 5])
+    expect(spec?.asymptotes).toHaveLength(1)
+    expect(parseGraphSpec('not json')).toBeNull()
+  })
+  it('draws reciprocal trigonometric functions', () => {
+    expect(compileFormula('sec(x)')?.(0)).toBeCloseTo(1)
+    expect(compileFormula('cosec(x)')?.(Math.PI / 2)).toBeCloseTo(1)
+    expect(compileFormula('cot(x)')?.(Math.PI / 4)).toBeCloseTo(1)
+  })
+})
+
+describe('difficulty', () => {
+  it('is read from a question heading and kept out of the marks', () => {
+    expect(readDifficulty('Question 2 (4 marks) [hard]')).toEqual({
+      heading: 'Question 2 (4 marks)',
+      difficulty: 'hard',
+    })
+    const exam = parseExam(
+      '# T\n## Section B - Extended response\n### Question 1 (3 marks) [medium]\n**a.** Find x. (1 mark)\n**b.** Sketch it. (2 marks)',
+    )
+    const q = exam.sections[0]?.questions[0]
+    expect(q?.difficulty).toBe('medium')
+    expect(q?.heading).toBe('Question 1')
+    expect(q?.marks).toBe(3)
+  })
+})
