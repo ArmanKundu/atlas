@@ -372,3 +372,8 @@ Leitner box per term (a miss goes back to box 0 and comes up eight times as ofte
 settings. "Explain it simply" is the Feynman technique: the student explains a topic in plain words
 and a new `feynman` AI task returns what is right, the gaps, jargon to unpack, a follow-up question
 and a score out of 5. Mistake replay already lives in Questions → Mistakes; the page links to it.
+
+Focus mode (same entry): ⌘⇧F or the command palette hides the sidebar, top bar and docked chat and
+shows only a small pill with the minutes focused and Exit. Esc leaves it when nothing else has the
+key (a dialog or a field). It is not remembered across launches on purpose: the app always opens
+with its navigation.

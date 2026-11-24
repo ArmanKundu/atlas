@@ -25,6 +25,7 @@ export function globalShortcuts(): ShortcutInfo[] {
   return [
     { keys: modKey('K'), description: 'Search everything and run commands' },
     { keys: modKey('\\'), description: 'Show or hide the sidebar' },
+    { keys: modKey('⇧F'), description: 'Focus mode: just the page' },
     { keys: modKey(','), description: 'Open Settings' },
     { keys: modKey('1'), description: 'Go to Today' },
     { keys: modKey('J'), description: 'Open the assistant' },

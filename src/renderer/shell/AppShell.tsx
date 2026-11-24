@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
-import { Bug, Lightbulb, Monitor, Moon, Palette, PanelLeft, Sun } from 'lucide-react'
+import { Bug, Focus, Lightbulb, Monitor, Moon, Palette, PanelLeft, Sun } from 'lucide-react'
 import type { FeedbackKind } from '@shared/community'
 import type { Theme } from '@shared/ipc'
 import { CHANGELOG } from '@shared/changelog'
@@ -16,6 +16,7 @@ import { isModOnly, modKey } from '@/lib/keys'
 import { useNarrow } from '@/lib/narrow'
 import { useSetting } from '@/lib/settings'
 import { CommandPalette } from './CommandPalette'
+import { FocusPill } from './FocusPill'
 import { useRegisterCommands, type Command } from './commands'
 import { NAV_ALL } from './nav'
 import { RouteBoundary } from './RouteBoundary'
@@ -73,6 +74,8 @@ export function AppShell() {
     else void setPrefs({ sidebarCollapsed: !collapsed }).catch(() => undefined)
   }, [narrow, collapsed, setPrefs])
   const openPalette = useCallback(() => setPaletteOpen(true), [])
+  // Focus mode: just the page, no sidebar, top bar or docked chat.
+  const [focus, setFocus] = useState(false)
 
   const commands = useMemo<Command[]>(
     () => [
@@ -103,6 +106,15 @@ export function AppShell() {
         run: () => void setPrefs({ theme }).catch(() => undefined),
       })),
       {
+        id: 'view:focus',
+        title: focus ? 'Leave focus mode' : 'Focus mode',
+        group: 'View',
+        icon: Focus,
+        keywords: ['distraction free', 'zen', 'full screen', 'hide sidebar', 'concentrate'],
+        shortcut: modKey('⇧F'),
+        run: () => setFocus((on) => !on),
+      },
+      {
         id: 'go:/design',
         title: 'Open the design system',
         group: 'Appearance',
@@ -127,7 +139,7 @@ export function AppShell() {
         run: () => openFeedback('idea'),
       },
     ],
-    [navigate, collapsed, toggleSidebar, setPrefs, openFeedback],
+    [navigate, collapsed, focus, toggleSidebar, setPrefs, openFeedback],
   )
   useRegisterCommands('shell', commands)
 
@@ -146,6 +158,14 @@ export function AppShell() {
   // Global shortcuts. One listener for the whole shell.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
+      const mod = event.metaKey || event.ctrlKey
+      if (mod && event.shiftKey && !event.altKey && event.key.toLowerCase() === 'f') {
+        event.preventDefault()
+        setFocus((on) => !on)
+        return
+      }
+      // Esc leaves focus mode, unless it is closing something else (a dialog, a field).
+      if (event.key === 'Escape' && event.target === document.body) setFocus(false)
       if (!isModOnly(event)) return
       const key = event.key.toLowerCase()
       if (key === 'k') setPaletteOpen((open) => !open)
@@ -162,7 +182,8 @@ export function AppShell() {
 
   return (
     <div className="flex h-full">
-      {narrow ? (
+      {focus ? <FocusPill onExit={() => setFocus(false)} /> : null}
+      {focus ? null : narrow ? (
         drawer ? (
           <div className="fixed inset-0 z-40 flex">
             <div className="h-full shadow-pop">
@@ -180,19 +201,21 @@ export function AppShell() {
         <Sidebar collapsed={collapsed} onOpenPalette={openPalette} />
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar
-          narrow={narrow}
-          sidebarCollapsed={narrow ? !drawer : collapsed}
-          onToggleSidebar={toggleSidebar}
-          onOpenPalette={openPalette}
-          onOpenWhatsNew={() => setWhatsNew('list')}
-          onOpenFeedback={openFeedback}
-          chatDocked={docked && canDock}
-          onToggleChat={canDock ? toggleChat : null}
-        />
+        {focus ? null : (
+          <TopBar
+            narrow={narrow}
+            sidebarCollapsed={narrow ? !drawer : collapsed}
+            onToggleSidebar={toggleSidebar}
+            onOpenPalette={openPalette}
+            onOpenWhatsNew={() => setWhatsNew('list')}
+            onOpenFeedback={openFeedback}
+            chatDocked={docked && canDock}
+            onToggleChat={canDock ? toggleChat : null}
+          />
+        )}
         <UpdateBanner />
         <div className="flex min-h-0 flex-1">
-          {docked && canDock ? (
+          {docked && canDock && !focus ? (
             <aside
               aria-label="Chat"
               className="flex w-[380px] shrink-0 flex-col border-r border-line bg-surface"
