@@ -403,7 +403,9 @@ export const ipcContract = {
       models3d: z.boolean().default(true),
       checks: z.boolean().default(true),
       /** Files on disk: uploads, pasted screenshots. */
-      files: z.array(z.string().max(2000)).max(8).default([]),
+      files: z.array(z.string().max(2000)).max(10).default([]),
+      /** How many of the student's question pages are on the board for the tutor to mark up. */
+      sheetPages: z.number().int().min(0).max(8).default(0),
       /** Library files and questions to explain. */
       sourceIds: z.array(id).max(8).default([]),
       questionIds: z.array(id).max(8).default([]),

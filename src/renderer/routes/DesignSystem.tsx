@@ -28,7 +28,7 @@ import { Segmented } from '@/design/Segmented'
 import { EmptyState, ErrorState, SkeletonList } from '@/design/States'
 import { useToast } from '@/design/Toast'
 import { Player } from '@/features/explainer/Player'
-import { SAMPLE_LESSONS } from '@/features/explainer/samples'
+import { markedSample, SAMPLE_LESSONS } from '@/features/explainer/samples'
 import { ShareDialog } from '@/features/shared/ShareDialog'
 import { BoardCard } from '@/features/whiteboard/BoardCard'
 import { PYTHAGORAS_BOARD, SAMPLE_BOARD } from '@/features/whiteboard/sample'
@@ -361,6 +361,7 @@ export function DesignSystem() {
         description="Lessons drawn in time with the voice. Atlas computes the graphs. The first one shows Ask, Talk and Point: circle part of the board and the question arrives with what is written there."
       >
         <div className="grid max-w-5xl grid-cols-2 gap-4">
+          <MarkedSample onAsk={(q) => toast({ title: 'The tutor would answer', description: q })} />
           {SAMPLE_LESSONS.map((lesson, i) => (
             <Player
               key={lesson.title}
@@ -403,6 +404,12 @@ function BoardSample() {
       ) : null}
     </div>
   )
+}
+
+/** A walkthrough that marks up a (made-up) question page, with a slider to play with. */
+function MarkedSample({ onAsk }: { onAsk: (q: string) => void }) {
+  const [lesson] = useState(markedSample)
+  return lesson ? <Player lesson={lesson} autoPlay={false} onAsk={onAsk} /> : null
 }
 
 const SAMPLE_SPACE: Space = {

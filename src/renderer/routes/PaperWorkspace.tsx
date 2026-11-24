@@ -440,6 +440,21 @@ export function PaperWorkspace() {
             <ChevronRight className="size-4" />
           </IconButton>
         </Tooltip>
+        {paper.paperSourceId ? (
+          <Tooltip label="A lesson that goes through every question, marking up the paper">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                void navigate(
+                  `/explain?paper=${paper.paperSourceId}&title=${encodeURIComponent(paper.title)}`,
+                )
+              }
+            >
+              Walk me through the paper
+            </Button>
+          </Tooltip>
+        ) : null}
         <Button
           variant="secondary"
           size="sm"

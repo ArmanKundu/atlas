@@ -17,7 +17,7 @@ import {
   X,
   Share2,
 } from 'lucide-react'
-import { parseLesson, type Lesson } from '@shared/lesson'
+import { parseLesson, withoutSheet, type Lesson, type LessonSheet } from '@shared/lesson'
 import type { LessonLook } from '@shared/lesson-looks'
 import type { LessonRow, Question, Source, Subject } from '@shared/models'
 import { Menu } from '@/design/Menu'
@@ -32,6 +32,7 @@ import { shareLesson } from '@/features/explainer/share'
 import { MicButton } from '@/features/voice/MicButton'
 import { LookPicker } from '@/features/explainer/LookPicker'
 import { useLessonStream, type LessonRequest } from '@/features/explainer/useLessonStream'
+import { prepareSheets, sheetBlob, type SheetInput } from '@/features/explainer/sheet-image'
 import { Locked } from '@/features/access/Locked'
 import { useFeatures } from '@/features/access/useFeatures'
 import { db, useLive } from '@/lib/api'
@@ -41,7 +42,7 @@ import { useSetting } from '@/lib/settings'
 
 /** Something attached to the question: an upload or screenshot, a library file, an exam question. */
 type Attachment =
-  | { kind: 'file'; path: string; name: string; preview?: string }
+  | { kind: 'file'; path: string; name: string; preview?: string; blob?: Blob; pdf?: boolean }
   | { kind: 'source'; id: string; name: string }
   | { kind: 'question'; id: string; name: string; detail: string }
 
@@ -146,7 +147,8 @@ export function Explain() {
         })
         .then((row) => {
           setOpened((o) => (o ? o : { key: streamKey, lesson, rowId: row.id }))
-          if (!autoShare || request.followUp) return
+          // Never share a lesson that shows the student's own pages.
+          if (!autoShare || request.followUp || lesson.sheets?.length) return
           setShareNote('Sharing to the library…')
           void shareLesson({
             lessonId: row.id,
@@ -187,6 +189,9 @@ export function Explain() {
         path,
         name: file.name || 'Screenshot',
         preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined,
+        // Images and PDFs go on the board so the tutor can mark them up.
+        blob: file.type.startsWith('image/') || /\.pdf$/i.test(file.name) ? file : undefined,
+        pdf: /\.pdf$/i.test(file.name) || file.type === 'application/pdf',
       })
     }
     setAttachments((list) => {
@@ -212,6 +217,70 @@ export function Explain() {
     look: features.models3d || look !== '3d' ? look : 'auto',
   })
 
+  /** The attached question as pages for the board: photos, PDF pages, a question's own box. */
+  const sheetInputs = async (list: Attachment[]): Promise<SheetInput[]> => {
+    const inputs: SheetInput[] = []
+    for (const a of list) {
+      try {
+        if (a.kind === 'file' && a.blob) {
+          inputs.push(
+            a.pdf
+              ? { kind: 'pdf', bytes: new Uint8Array(await a.blob.arrayBuffer()) }
+              : { kind: 'image', blob: a.blob },
+          )
+        } else if (a.kind === 'source') {
+          // Only PDFs open as pages; anything else is skipped below.
+          const bytes = await call('library:fileBytes', { sourceId: a.id })
+          if (new TextDecoder().decode(bytes.slice(0, 5)) === '%PDF-')
+            inputs.push({ kind: 'pdf', bytes })
+        } else if (a.kind === 'question') {
+          const q = await db.get('questions', a.id)
+          const region = q?.regions[0]
+          if (q?.sourceId && region) {
+            // Every box of the question on that page, as one crop.
+            const same = q.regions.filter((r) => r.page === region.page)
+            const x = Math.min(...same.map((r) => r.x))
+            const y = Math.min(...same.map((r) => r.y))
+            const crop = {
+              page: region.page,
+              x,
+              y,
+              w: Math.max(...same.map((r) => r.x + r.w)) - x,
+              h: Math.max(...same.map((r) => r.y + r.h)) - y,
+            }
+            const bytes = await call('library:fileBytes', { sourceId: q.sourceId })
+            inputs.push({ kind: 'pdf', bytes, crop })
+          }
+        }
+      } catch {
+        // Not a page Atlas can show: the AI still gets the file itself.
+      }
+    }
+    return inputs
+  }
+
+  /** Pages ready for the board, and their gridded copies saved for the AI to look at. */
+  const sheetsFor = async (
+    inputs: SheetInput[],
+  ): Promise<{ sheets: LessonSheet[]; files: string[] } | null> => {
+    if (inputs.length === 0) return null
+    try {
+      const prepared = await prepareSheets(inputs)
+      if (prepared.length === 0) return null
+      const files: string[] = []
+      for (const [i, p] of prepared.entries())
+        files.push(
+          await call('files:stashBytes', {
+            bytes: p.gridded,
+            name: `page-${Date.now()}-${i + 1}.jpg`,
+          }),
+        )
+      return { sheets: prepared.map((p) => p.sheet), files }
+    } catch {
+      return null
+    }
+  }
+
   const begin = (next: LessonRequest): void => {
     setError(null)
     setOpened(null)
@@ -220,7 +289,22 @@ export function Explain() {
     setResumeAt(0)
     setStreamKey(`s-${Date.now()}`)
     lastRequest.current = next
-    void stream.start(next)
+    const list = attachments
+    void (async () => {
+      const pages = next.followUp ? null : await sheetsFor(await sheetInputs(list))
+      if (!pages) return stream.start(next)
+      // A photo is replaced by its gridded copy; a PDF stays too, for its text.
+      const photos = new Set(
+        list.flatMap((a) => (a.kind === 'file' && a.blob && !a.pdf ? [a.path] : [])),
+      )
+      const ready: LessonRequest = {
+        ...next,
+        files: [...next.files.filter((f) => !photos.has(f)), ...pages.files].slice(-10),
+        sheetPages: pages.sheets.length,
+      }
+      lastRequest.current = ready
+      return stream.start(ready, pages.sheets)
+    })()
   }
 
   const submit = (text = draft): void => {
@@ -241,7 +325,7 @@ export function Explain() {
     // In a conversation the next question builds on whatever is on the board now.
     const context = answering && streamLesson ? streamLesson : base
     const next = request(question.trim(), {
-      lesson: JSON.stringify(context),
+      lesson: JSON.stringify(withoutSheet(context)),
       scene: answering ? Math.min(at, context.scenes.length - 1) : at,
     })
     setError(null)
@@ -249,7 +333,16 @@ export function Explain() {
     setResumeAt(0)
     setStreamKey(`s-${Date.now()}`)
     lastRequest.current = next
-    void stream.start(next)
+    const sheets = context.sheets ?? null
+    void (async () => {
+      // The tutor can mark the same pages when answering, so it sees them again.
+      const pages = sheets?.length
+        ? await sheetsFor(sheets.map((sh) => ({ kind: 'image' as const, blob: sheetBlob(sh) })))
+        : null
+      const ready = pages ? { ...next, files: pages.files, sheetPages: pages.sheets.length } : next
+      lastRequest.current = ready
+      return stream.start(ready, sheets)
+    })()
   }
 
   const backToParent = (): void => {
@@ -291,6 +384,15 @@ export function Explain() {
 
   // Opened from a link (a saved remix): /explain?lesson=<id>.
   // "Walk me through it" from a question: attach it and switch on the walkthrough.
+  // "Walk me through the paper": the whole paper's pages go on the board, question by question.
+  const wantedPaper = params.get('paper')
+  if (wantedPaper && handledLink !== `p:${wantedPaper}`) {
+    setHandledLink(`p:${wantedPaper}`)
+    setLook('walkthrough')
+    setOpened(null)
+    setAttachments([{ kind: 'source', id: wantedPaper, name: params.get('title') || 'Exam paper' }])
+    setDraft('Walk me through this whole paper, question by question.')
+  }
   const wantedQuestion = params.get('question')
   if (wantedQuestion && handledLink !== `q:${wantedQuestion}`) {
     setHandledLink(`q:${wantedQuestion}`)

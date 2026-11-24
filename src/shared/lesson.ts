@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { compileFormula } from './whiteboard'
+import { compileExpression, compileFormula } from './whiteboard'
 
 /**
  * A visual lesson (the Explainer): a run of scenes, each with narration, working written on the
@@ -30,6 +30,9 @@ const pt = z.tuple([num, num])
 const color = z.enum(LESSON_COLORS).catch('blue')
 const id = z.string().max(40).optional().catch(undefined)
 const words = (max: number) => z.string().max(max).catch('')
+
+/** One-letter slider names that never clash with x, y, e or a function name. */
+export const SLIDER_NAME = /^[abcdkmnpqrstuvwz]$/
 
 export const LessonItemSchema = z.discriminatedUnion('t', [
   /** A line of plain writing in the working column. */
@@ -186,6 +189,45 @@ export const LessonItemSchema = z.discriminatedUnion('t', [
     shells: z.array(z.coerce.number().int().min(0).max(32)).max(7).default([]),
     size: num.default(30),
     c: color.default('blue'),
+  }),
+  /**
+   * A hand-drawn mark on the student's own question page (the sheet): circle, box, underline,
+   * highlight, arrow (from the first corner to the second), tick, cross or bracket. "at" is
+   * [x0, y0, x1, y1] in percent of the page, with (0, 0) at the top left.
+   */
+  z.object({
+    t: z.literal('mark'),
+    id,
+    shape: z
+      .enum(['circle', 'box', 'underline', 'highlight', 'arrow', 'tick', 'cross', 'bracket'])
+      .catch('circle'),
+    at: z.tuple([num, num, num, num]),
+    /** Which page of the student's sheets (1 is the first). */
+    page: z.coerce.number().int().min(1).max(40).catch(1).default(1),
+    c: color.default('red'),
+    note: words(90).default(''),
+  }),
+  /** Zooms the sheet in on part of the page ([x0, y0, x1, y1] in percent); the whole page is [0, 0, 100, 100]. */
+  z.object({
+    t: z.literal('zoom'),
+    id,
+    at: z.tuple([num, num, num, num]),
+    page: z.coerce.number().int().min(1).max(40).catch(1).default(1),
+  }),
+  /**
+   * A slider the student can drag to change a number in the curves on the board ("what if a was
+   * 3?"). Its one-letter name can be used in any curve's fn, e.g. "a*x^2 + b".
+   */
+  z.object({
+    t: z.literal('slider'),
+    id,
+    name: z.string().regex(SLIDER_NAME),
+    min: num,
+    max: num,
+    step: num.default(0.1),
+    value: num,
+    label: words(40).default(''),
+    c: color.default('orange'),
   }),
   /** Draws attention to something already on the board. */
   z.object({ t: z.literal('focus'), id: z.string().max(40) }),
@@ -409,6 +451,23 @@ export interface LessonScene {
   directions: LessonDirections
   /** Wipes only the working column, keeping the diagram or 3D model. */
   clearText: boolean
+  /** true brings the student's question page onto the board, false puts it away. */
+  sheet: boolean | null
+  /** How the tutor character looks in this scene. */
+  mood: TutorMood | null
+}
+
+export const TUTOR_MOODS = ['idle', 'thinking', 'happy', 'celebrating', 'concerned'] as const
+export type TutorMood = (typeof TUTOR_MOODS)[number]
+
+/**
+ * The student's own question page, shown on the board so the tutor can mark it up. Atlas adds it
+ * (the AI never writes it): a JPEG data URL and its size in pixels.
+ */
+export interface LessonSheet {
+  src: string
+  w: number
+  h: number
 }
 
 export interface Lesson {
@@ -418,6 +477,8 @@ export interface Lesson {
   /** The question being explained, pinned across the top of the board. */
   question: string
   scenes: LessonScene[]
+  /** The student's question pages (a photo, a screenshot or a PDF's pages), in order. */
+  sheets?: LessonSheet[]
 }
 
 const SceneSchema = z.object({
@@ -440,6 +501,17 @@ const SceneSchema = z.object({
     .catch([])
     .default([]),
   glow: ids,
+  sheet: z.boolean().nullable().optional().catch(null),
+  mood: z.enum(TUTOR_MOODS).nullable().optional().catch(null),
+})
+
+const SheetSchema = z.object({
+  src: z
+    .string()
+    .max(6_000_000)
+    .regex(/^data:image\/(jpeg|png|webp);base64,/),
+  w: z.number().positive().max(20_000),
+  h: z.number().positive().max(20_000),
 })
 
 const LessonSchema = z.object({
@@ -448,6 +520,7 @@ const LessonSchema = z.object({
   theme: z.enum(LESSON_THEMES).catch('board').default('board'),
   question: words(600).catch('').default(''),
   scenes: z.array(z.unknown()).max(80),
+  sheets: z.array(SheetSchema).max(40).optional().catch(undefined),
 })
 
 function toScene(raw: unknown): LessonScene | null {
@@ -471,6 +544,7 @@ function toScene(raw: unknown): LessonScene | null {
     : null
   const check = s.data.check
   if (!s.data.say && items.length === 0 && !model) return null
+  const marks = items.some((it) => it.t === 'mark' || it.t === 'zoom')
   return {
     title: s.data.title,
     say: s.data.say,
@@ -485,6 +559,8 @@ function toScene(raw: unknown): LessonScene | null {
     chapter: s.data.chapter,
     key: s.data.key,
     clearText: s.data.clearText,
+    sheet: marks ? true : (s.data.sheet ?? null),
+    mood: s.data.mood ?? null,
     directions: {
       shot: s.data.shot ?? null,
       show: s.data.show,
@@ -506,7 +582,30 @@ function fromRaw(raw: unknown): Lesson | null {
     theme: lesson.data.theme,
     question: lesson.data.question,
     scenes,
+    ...(lesson.data.sheets?.length ? { sheets: lesson.data.sheets } : {}),
   }
+}
+
+/** The lesson without its page image, for sending back to the AI or sharing. */
+export function withoutSheet(lesson: Lesson): Lesson {
+  const { sheets: _sheets, ...rest } = lesson
+  return rest
+}
+
+/**
+ * Compiles y = fn(x) with the board's slider values, so a curve can use "a" and "b". Only the
+ * slider names that appear in `values` count as variables.
+ */
+export function compileWithSliders(
+  fn: string,
+  values: Record<string, number>,
+): ((x: number) => number) | null {
+  const names = Object.keys(values).filter((n) => SLIDER_NAME.test(n))
+  if (names.length === 0) return compileFormula(fn)
+  const run = compileExpression(fn, ['x', ...names])
+  if (!run) return null
+  const rest = names.map((n) => values[n] ?? 0)
+  return (x) => run([x, ...rest])
 }
 
 /**

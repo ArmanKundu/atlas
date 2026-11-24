@@ -16,6 +16,25 @@ export interface LessonOptions {
   walkthrough?: boolean
   /** How the lesson looks (see LESSON_LOOKS). */
   look?: string
+  /** How many of the student's question pages are on the board for the tutor to mark up. */
+  sheetPages?: number
+}
+
+/** How to use the student's own question page on the board. */
+export function sheetRule(pages: number): string {
+  const many = pages > 1
+  return `The student's question ${many ? `pages are` : 'page is'} on the board (the "sheet"): the image of their question you were sent is shown there, with a faint grid printed only on your copy so you can place marks accurately. Mark it up by hand like a tutor with a pen, as you talk:
+- {"t":"mark","shape":"circle","at":[x0,y0,x1,y1],"c":"red","note":"what they want","id":"m1"}: shapes are circle, box, underline, highlight, arrow (from [x0,y0] to [x1,y1]), tick, cross and bracket. "at" is in percent of the page: x from 0 (left edge) to 100 (right edge), y from 0 (top) to 100 (bottom), read off the grid (lines every 10, labelled). Fit the box tightly round the words or diagram you mean. "note" is an optional 1 to 4 word handwritten note beside it ("given", "key word", "2 marks", "units!").
+- {"t":"zoom","at":[x0,y0,x1,y1]} glides the page in on that part (the line or diagram you are discussing); {"t":"zoom","at":[0,0,100,100]} shows the whole page again.
+- A scene with "sheet": true brings the page onto the diagram side; any mark or zoom does too. A scene with a graph, a 3D model or "sheet": false puts the page away to draw on the board, and "sheet": true brings it back with its marks (marks stay until "clear": true). Write the working on the left while the page is showing.
+- Open with the page: zoom to the question, underline or circle the command word and every given value, box what they ask for, and note the marks. For each part, come back to the page and mark the part you are on before solving it. Highlight the trap a student would miss.
+- Never put the page image or its grid in your JSON; Atlas adds the page itself.${
+    many
+      ? `
+- There are ${pages} pages, sent to you in order (each gridded copy says "Page N" in its corner). Give every mark and zoom a "page": N (1 is the first page); the board turns to that page by itself.
+- This is a whole test or several questions: walk through EVERY question in order, one chapter per question ("Question 1", "Question 2 (a)" ...), each starting with "clear": true, a zoom onto that question on its page and marks on what matters, then the solution. Keep each question tight (3 to 6 scenes) so the whole test fits in 80 scenes; give each answer as a "key".`
+      : ''
+  }`
 }
 
 /**
@@ -41,6 +60,7 @@ Answer with one \`\`\`atlas-lesson fenced block of JSON and nothing else. Write 
       "model": null,              // optional 3D model for the diagram side (see below)
       "check": null,              // optional quick question the tutor asks after this scene
       "chapter": "",              // optional: starts a chapter here ("Part (a)"); the student can jump between chapters
+      "mood": null,               // optional: how the tutor character looks: thinking, happy, celebrating or concerned (for a trap)
       "key": "",                  // optional: a key result in LaTeX to add to the lesson's formula list ("C'(5) \\approx -4")
       "graph": { "x": [-5, 5], "y": [-5, 5], "equal": false, "grid": true, "xlabel": "x", "ylabel": "y" },
       "items": [ ... things to write or draw, in the order they should appear ... ]
@@ -63,6 +83,7 @@ Items ("t" is the type; every item may have an "id" so later scenes can refer to
 - {"t":"box","at":[x,y],"w":26,"h":12,"text":"Glucose","c":"green"}: a rounded box (centre at "at") for processes and flow charts; join boxes with arrows.
 - {"t":"icon","name":"sun","at":[x,y],"size":14,"label":"Light"}: a picture. Names: ${LESSON_ICONS.join(', ')}.
 - {"t":"atom","at":[x,y],"symbol":"Na","shells":[2,8,1],"size":30}: a Bohr model.
+- {"t":"slider","name":"a","min":-3,"max":3,"step":0.5,"value":1,"label":"a"}: a slider the student can drag to change a number live ("what happens if a changes?"). Use its one-letter name (a, b, c, d, k, m, n, p, q, r, s, t, u, v, w or z; never x, y or e) in any curve's fn ("a*x^2 + b") and in curve labels as {a} ("y = {a}x²"). The curves, areas, crossing points and tangents redraw as it moves, and the student can ask why. Add one or two when a parameter's effect is the idea (transformations, gradients, amplitude, rate constants), and say "drag the slider to see what happens".
 - {"t":"focus","id":"f"}: makes an earlier item glow while you talk about it. {"t":"remove","id":"f"}: takes it off.
 
 ${
@@ -96,16 +117,21 @@ ${
 `
 }
 ${
-  options.walkthrough
-    ? `Exam walkthrough: the student wants the whole question explained in depth, part by part, like a great tutor walking through a past paper.
+  options.sheetPages
+    ? `${sheetRule(options.sheetPages)}
+`
+    : ''
+}${
+    options.walkthrough
+      ? `Exam walkthrough: the student wants the whole question explained in depth, part by part, like a great tutor walking through a past paper.
 - Put the question (shortened to its key facts) in "question" so it stays pinned on the board.
 - First chapter "Understanding the question": read it with the student, say what each quantity means in real life, and draw the given data (plot a table's values as points on a graph, label the diagram).
 - Then one chapter per part, "Part (a)", "Part (b)" and so on, each starting with "chapter" and "clear": true and its own "title". In each part: what is being asked in plain words, the idea that unlocks it, the full working, the answer with units, and what the answer means in context. Show where the marks are and the mistake most students make.
 - Show it, don't just say it: take shapes off the diagram and use them as the working (Riemann rectangles become "Area 1 + Area 2 + Area 3 = 985" with each product under its box), show an average as a rectangle of equal area, mark the slope you are estimating.
 - Give each part's answer as a "key" so the formula list builds up. Up to 60 scenes in total.
 `
-    : ''
-}${
+      : ''
+  }${
     lookRule(options.look)
       ? `${lookRule(options.look)}
 `

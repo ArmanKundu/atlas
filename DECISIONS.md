@@ -313,3 +313,19 @@ and phone browsers allow the microphone only on https pages, so on the phone you
 keyboard's dictation; reaching Atlas away from home (and so the mic) waits for a private network
 such as Tailscale. No App Store app: that needs a paid developer account and review, and the
 phone would still need the computer for AI sign-ins and the library.
+
+## D-039 Marking up the student's own question, whole-paper walkthroughs, a pointing tutor, sliders (2026-11-25)
+
+A photo, screenshot or PDF attached in the Explainer becomes "sheets" on the board (up to 8
+pages, rendered in the renderer with pdf.js). The AI gets a copy of each page with a faint
+labelled 10% grid and places hand-drawn marks (circle, box, underline, highlight, arrow, tick,
+cross, bracket, with short handwritten notes) and zooms in page percent; Atlas draws them stroke by
+stroke on the clean page. A question from the bank shows its own box from the paper. Several pages
+switch the prompt to a whole-test walkthrough, one chapter per question, and the board turns to
+the page being marked. Exam papers gained "Walk me through the paper". Lessons that show the
+student's pages are never auto-shared. The tutor (the mascot) now walks to whatever is being drawn
+and points at it with a stick, standing beside the page rather than on it; scenes can set its
+mood. Lessons can add sliders: one-letter parameters used in curves, which redraw live as the
+student drags, with "Why does it change?" sending the change to the tutor. Point-and-ask now has a
+microphone. Not done: a full-body animated character like Unlock's (the mascot is a head), and
+sliders for 3D models.

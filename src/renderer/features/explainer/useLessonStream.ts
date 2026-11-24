@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import { parseLesson, parseLessonPartial, type Lesson } from '@shared/lesson'
+import { parseLesson, parseLessonPartial, type Lesson, type LessonSheet } from '@shared/lesson'
 import type { LessonLook } from '@shared/lesson-looks'
 import { call, errorMessage, subscribe } from '@/lib/ipc'
 
@@ -21,6 +21,8 @@ export interface LessonRequest {
   walkthrough?: boolean
   /** How the lesson looks: whiteboard, 3D, cartoon or exam walkthrough. */
   look?: LessonLook
+  /** How many question pages are on the board (their gridded copies are in `files`). */
+  sheetPages?: number
 }
 
 export type StreamState =
@@ -40,9 +42,14 @@ const store = {
   current: null as string | null,
   text: '',
   onDone: null as OnDone | null,
+  /** The student's question pages, added to the lesson as it arrives (the AI never writes them). */
+  sheets: null as LessonSheet[] | null,
   listeners: new Set<() => void>(),
   wired: false,
 }
+
+const withSheets = (lesson: Lesson | null): Lesson | null =>
+  lesson && store.sheets?.length ? { ...lesson, sheets: store.sheets } : lesson
 
 function setState(next: StreamState): void {
   store.state = next
@@ -57,14 +64,14 @@ function wire(): void {
     store.text += chunk
     setState({
       status: 'writing',
-      lesson: parseLessonPartial(store.text),
+      lesson: withSheets(parseLessonPartial(store.text)),
       chars: store.text.length,
     })
   })
   subscribe('explainer:done', ({ requestId, text: full, provider, error }) => {
     if (requestId !== store.current) return
     store.current = null
-    const lesson = parseLesson(full) ?? parseLessonPartial(full)
+    const lesson = withSheets(parseLesson(full) ?? parseLessonPartial(full))
     if (error) setState({ status: 'error', message: error, lesson })
     else if (!lesson)
       setState({
@@ -101,8 +108,9 @@ export function useLessonStream(onDone?: OnDone) {
   const state = useSyncExternalStore(listen, snapshot)
 
   const start = useCallback(
-    async (request: LessonRequest) => {
+    async (request: LessonRequest, sheets: LessonSheet[] | null = null) => {
       wire()
+      store.sheets = sheets
       const requestId = `lesson-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
       store.current = requestId
       store.text = ''

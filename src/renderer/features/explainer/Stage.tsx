@@ -66,7 +66,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import {
-  compileFormula,
+  compileWithSliders,
   crossings,
   derivative,
   nice,
@@ -77,8 +77,13 @@ import {
   type LessonItem,
   type LessonModel,
   type LessonTheme,
+  type TutorMood,
 } from '@shared/lesson'
+import type { MascotMood } from '@/mascot/options'
 import { Model3D, type ModelCue } from './Model3D'
+import { SheetView } from './Sheet'
+import { markCentre, placeSheet, type SheetZoom } from './sheet-layout'
+import { Tutor } from './Tutor'
 import { LabelPlacer, textWidth, type Anchor, type Box } from '@shared/label-layout'
 
 export const STAGE_W = 1600
@@ -230,9 +235,18 @@ interface BoardState {
   /** Seconds since the scene that brought in the model began, and what each scene since asks. */
   modelT: number
   cues: ModelCue[]
+  /** The student's question page on the diagram side, with its marks and zoom. */
+  sheetOn: boolean
+  /** Which page (0-based) is showing. */
+  page: number
+  marks: Placed[]
+  zoom: SheetZoom | null
+  sliders: Placed[]
+  mood: TutorMood | null
 }
 
 const LEFT_TYPES = new Set(['text', 'math'])
+const SHEET_TYPES = new Set(['mark', 'zoom'])
 
 /**
  * Everything on the board at `scene`, `t` seconds in. Items stay from earlier scenes until a
@@ -256,9 +270,18 @@ function boardAt(lesson: Lesson, scene: number, t: number, seconds: number[]): B
   }
   const stretch = lesson.scenes.slice(start, end)
   const hasLeft = stretch.some((s) => s.items.some((it) => LEFT_TYPES.has(it.t)))
+  const hasSheet = !!lesson.sheets?.length
+  const pageCount = lesson.sheets?.length ?? 0
+  let page = 0
   const hasDiagram = stretch.some(
-    (s) => s.graph || s.model || s.items.some((it) => !LEFT_TYPES.has(it.t)),
+    (s) =>
+      s.graph ||
+      s.model ||
+      (hasSheet && s.sheet) ||
+      s.items.some((it) => !LEFT_TYPES.has(it.t) && it.t !== 'slider' && !SHEET_TYPES.has(it.t)),
   )
+  let sheetOn = false
+  let zoom: SheetZoom | null = null
   let model: LessonModel | null = null
   let modelP = 1
   let modelT = 0
@@ -272,6 +295,8 @@ function boardAt(lesson: Lesson, scene: number, t: number, seconds: number[]): B
     if (!s) continue
     if (s.title) title = s.title
     if (s.graph) graph = s.graph
+    if (s.sheet === true) sheetOn = true
+    else if (s.sheet === false || s.graph || s.model) sheetOn = false
     if (s.clearText && i > start)
       for (const other of placed) if (LEFT_TYPES.has(other.item.t)) other.p = -1
     if (s.model) {
@@ -303,21 +328,46 @@ function boardAt(lesson: Lesson, scene: number, t: number, seconds: number[]): B
           for (const other of placed) if (other.item.id === item.id) other.focus = true
         return
       }
+      if ((item.t === 'zoom' || item.t === 'mark') && pageCount) {
+        if (i < scene || p > 0) {
+          const next = Math.min(pageCount, item.page) - 1
+          // A new page starts from the whole page, not from the last page's zoom.
+          if (next !== page) zoom = null
+          page = next
+        }
+      }
+      if (item.t === 'zoom') {
+        if (i === scene && p <= 0) return
+        const from: SheetZoom['from'] = zoom ? zoom.to : [0, 0, 100, 100]
+        zoom = { from, to: item.at, p }
+        return
+      }
       if (i === scene && p <= 0) return
       placed.push({ item, p, focus: false, key: `${i}-${k}` })
     })
   }
   const live = placed.filter((x) => x.p >= 0)
+  const showSheet = hasSheet && sheetOn
   return {
     title,
     graph,
     left: live.filter((x) => LEFT_TYPES.has(x.item.t)),
-    diagram: live.filter((x) => !LEFT_TYPES.has(x.item.t)),
+    diagram: live.filter(
+      (x) => !LEFT_TYPES.has(x.item.t) && !SHEET_TYPES.has(x.item.t) && x.item.t !== 'slider',
+    ),
     split: hasLeft && hasDiagram,
     model,
     modelP,
     modelT,
     cues,
+    sheetOn: showSheet,
+    page,
+    marks: showSheet
+      ? live.filter((x) => x.item.t === 'mark' && Math.min(pageCount, x.item.page) - 1 === page)
+      : [],
+    zoom: showSheet ? zoom : null,
+    sliders: live.filter((x) => x.item.t === 'slider'),
+    mood: lesson.scenes[scene]?.mood ?? null,
   }
 }
 
@@ -491,11 +541,17 @@ export function Stage({
   caption,
   models3d = true,
   still = false,
+  tutor,
+  onAsk,
 }: {
   lesson: Lesson
   scene: number
   t: number
   seconds: number[]
+  /** The tutor character on the board, who moves to and points at what is being explained. */
+  tutor?: { talking: boolean; withVoice: boolean; mood: MascotMood; note: string | null } | null
+  /** Ask the tutor about the board (sliders offer "why does it change like that?"). */
+  onAsk?: (question: string) => void
   caption?: string | null
   /** Show 3D models; when off, a small note stands in their place. */
   models3d?: boolean
@@ -514,8 +570,26 @@ export function Stage({
     return () => ro.disconnect()
   }, [])
 
+  // Slider values the student has dragged to, per lesson; untouched sliders use their own value.
+  const [dragged, setDragged] = useState<{ lesson: Lesson; values: Record<string, number> }>({
+    lesson,
+    values: {},
+  })
+  const values = dragged.lesson === lesson ? dragged.values : {}
+  const setSlider = (name: string, v: number): void =>
+    setDragged({ lesson, values: { ...values, [name]: v } })
+
   const theme = THEMES[lesson.theme]
   const board = boardAt(lesson, scene, t, seconds)
+  const sliderValues: Record<string, number> = {}
+  for (const { item } of board.sliders)
+    if (item.t === 'slider') sliderValues[item.name] = values[item.name] ?? item.value
+  const compileFormula = (fn: string): ((x: number) => number) | null =>
+    compileWithSliders(fn, sliderValues)
+  const fill = (text: string): string =>
+    text.replace(/\{([a-z])\}/g, (all, n: string) =>
+      n in sliderValues ? nice(sliderValues[n] ?? 0) : all,
+    )
   // An exam walkthrough keeps the question pinned in a strip across the top.
   const strip = lesson.question ? 62 : 0
   const top = (board.title ? 130 : 70) + strip
@@ -538,7 +612,7 @@ export function Stage({
   if (board.left.length && board.split)
     placer.reserve({ x: leftX - 20, y: top, w: leftW + 30, h: STAGE_H - top })
   if (caption) placer.reserve({ x: 0, y: STAGE_H - bottomRoom, w: STAGE_W, h: bottomRoom })
-  if (board.model) placer.reserve(frame)
+  if (board.model || board.sheetOn) placer.reserve(frame)
 
   const curves = new Map<string, (x: number) => number>()
   for (const { item } of board.diagram) {
@@ -804,7 +878,7 @@ export function Stage({
               {...(item.dash ? { strokeDasharray: '1 0' } : {})}
             />
             {Number.isFinite(ly) && ly <= m.ymax && ly >= m.ymin
-              ? label(`${key}l`, m.px(lx), m.py(ly) - 16, item.label, col(item.c), p, 'end')
+              ? label(`${key}l`, m.px(lx), m.py(ly) - 16, fill(item.label), col(item.c), p, 'end')
               : null}
           </g>,
         )
@@ -1246,6 +1320,40 @@ export function Stage({
   const scroll = Math.max(0, used - columnRoom)
   const writing = board.left.some(({ p }) => p > 0 && p < 1)
 
+  // The tutor walks over to what is being explained and points at it: the mark being drawn on
+  // the student's page, or the pen while it draws the diagram. Otherwise it waits in the corner.
+  let target: [number, number] | null = null
+  const sheet = board.sheetOn ? lesson.sheets?.[board.page] : undefined
+  if (sheet) {
+    const place = placeSheet(sheet, frame, board.zoom)
+    const active = [...board.marks]
+      .reverse()
+      .find((x) => x.p < 1 || x.focus || x.key.startsWith(`${scene}-`))
+    if (active && active.item.t === 'mark') target = markCentre(active.item, place, frame)
+  } else if (pen && !writing) target = [pen.x, pen.y]
+  // The tutor is drawn at a fixed size on the board, so it scales with the player like everything else.
+  const TUTOR_K = 2
+  const tutorSize = 72 * TUTOR_K
+  const onPage = !!sheet && !!target
+  const tutorAt: [number, number] = target
+    ? onPage
+      ? // Beside the page, never on it, pointing in with its stick.
+        [
+          Math.max(20, frame.x - tutorSize - 20),
+          Math.max(20, Math.min(STAGE_H - tutorSize - 40, target[1] - tutorSize / 2)),
+        ]
+      : [
+          Math.max(
+            20,
+            Math.min(
+              STAGE_W - tutorSize - 460,
+              target[0] > STAGE_W * 0.45 ? target[0] - tutorSize - 150 : target[0] + 150,
+            ),
+          ),
+          Math.max(20, Math.min(STAGE_H - tutorSize - 40, target[1] - tutorSize / 2)),
+        ]
+    : [24, STAGE_H - tutorSize - (caption ? 150 : 70)]
+
   return (
     <div
       ref={box}
@@ -1256,6 +1364,18 @@ export function Stage({
         className="absolute top-0 left-0 origin-top-left"
         style={{ width: STAGE_W, height: STAGE_H, transform: `scale(${scale})` }}
       >
+        {sheet ? (
+          <SheetView
+            key={board.page}
+            sheet={sheet}
+            label={(lesson.sheets?.length ?? 0) > 1 ? `Page ${board.page + 1}` : null}
+            frame={frame}
+            marks={board.marks.flatMap((x) =>
+              x.item.t === 'mark' ? [{ item: x.item, p: x.p, focus: x.focus, key: x.key }] : [],
+            )}
+            zoom={board.zoom}
+          />
+        ) : null}
         <svg
           width={STAGE_W}
           height={STAGE_H}
@@ -1447,6 +1567,120 @@ export function Stage({
               width={frame.w}
               height={frame.h + 20}
             />
+          </div>
+        ) : null}
+        {board.sliders.length ? (
+          <div
+            data-interactive
+            className="absolute flex flex-col gap-3 rounded-2xl p-4 shadow-pop"
+            style={{
+              left: Math.min(STAGE_W - 540, frame.x + frame.w + 10 - 520),
+              top: Math.max(16, frame.y - 70),
+              width: 520,
+              background: lesson.theme === 'paper' ? 'rgba(255,255,255,0.94)' : 'rgba(0,0,0,0.55)',
+              color: lesson.theme === 'paper' ? '#1d1d1f' : '#fff',
+              border: '1px solid rgba(127,127,127,0.25)',
+              fontSize: 26,
+            }}
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            {board.sliders.map(({ item, key }) => {
+              if (item.t !== 'slider') return null
+              const v = values[item.name] ?? item.value
+              const moved = Math.abs(v - item.value) > 1e-9
+              const name = item.label || item.name
+              return (
+                <div key={key}>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span style={{ fontFamily: theme.font }}>
+                      {name} = <b style={{ color: col(item.c) }}>{nice(v)}</b>
+                    </span>
+                    {moved && onAsk && !still ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onAsk(
+                            `I moved ${name} from ${nice(item.value)} to ${nice(v)}. What changes on the board, and why?`,
+                          )
+                        }
+                        className="rounded-full bg-white px-3 py-1 text-[#1d1d1f]"
+                        style={{ fontSize: 20 }}
+                      >
+                        Why does it change?
+                      </button>
+                    ) : null}
+                  </div>
+                  {still ? null : (
+                    <input
+                      type="range"
+                      aria-label={`Change ${name}`}
+                      min={Math.min(item.min, item.max)}
+                      max={Math.max(item.min, item.max)}
+                      step={item.step > 0 ? item.step : 0.1}
+                      value={v}
+                      onChange={(e) => setSlider(item.name, Number(e.target.value))}
+                      className="mt-2 w-full"
+                      style={{ accentColor: col(item.c), height: 28 }}
+                    />
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        ) : null}
+        {tutor ? (
+          <div
+            className="pointer-events-none absolute"
+            style={{
+              left: tutorAt[0],
+              top: tutorAt[1],
+              transition: still ? undefined : 'left 0.7s ease, top 0.7s ease',
+            }}
+          >
+            {target ? (
+              <svg
+                className="absolute overflow-visible"
+                style={{ left: 0, top: 0 }}
+                width={1}
+                height={1}
+              >
+                {(() => {
+                  const sx = target[0] > tutorAt[0] ? tutorSize * 0.95 : tutorSize * 0.05
+                  const sy = tutorSize * 0.55
+                  const ex = target[0] - tutorAt[0]
+                  const ey = target[1] - tutorAt[1]
+                  const len = Math.hypot(ex - sx, ey - sy) || 1
+                  const stop = Math.max(0, len - 26) / len
+                  const tx = sx + (ex - sx) * stop
+                  const ty = sy + (ey - sy) * stop
+                  return (
+                    <>
+                      <line
+                        x1={sx}
+                        y1={sy}
+                        x2={tx}
+                        y2={ty}
+                        stroke="#c98a4b"
+                        strokeWidth={9}
+                        strokeLinecap="round"
+                      />
+                      <circle cx={tx} cy={ty} r={9} fill="#ff3b30" />
+                    </>
+                  )
+                })()}
+              </svg>
+            ) : null}
+            <div style={{ transform: `scale(${TUTOR_K})`, transformOrigin: '0 0' }}>
+              <Tutor
+                talking={tutor.talking}
+                withVoice={tutor.withVoice}
+                mood={tutor.mood === 'idle' && board.mood ? board.mood : tutor.mood}
+                // While it points at the page, only say something that needs saying.
+                note={target && tutor.note?.startsWith('Paused') ? null : tutor.note}
+                flip={!!target && target[0] < tutorAt[0]}
+              />
+            </div>
           </div>
         ) : null}
         {caption ? (

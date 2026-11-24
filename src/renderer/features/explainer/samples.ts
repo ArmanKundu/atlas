@@ -218,3 +218,101 @@ const WALK = {
 export const SAMPLE_LESSONS: Lesson[] = [AREA, PLANE, SODIUM, WALK]
   .map((raw) => parseLesson(JSON.stringify(raw)))
   .filter((l): l is Lesson => l !== null)
+
+/** A made-up question page, drawn at runtime, for the marked-up sample. */
+function samplePage(): { src: string; w: number; h: number } | null {
+  if (typeof document === 'undefined') return null
+  const c = document.createElement('canvas')
+  c.width = 1100
+  c.height = 700
+  const ctx = c.getContext('2d')
+  if (!ctx) return null
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, c.width, c.height)
+  ctx.fillStyle = '#111'
+  ctx.font = 'bold 34px Georgia, serif'
+  ctx.fillText('Question 3', 70, 90)
+  ctx.font = '30px Georgia, serif'
+  ctx.fillText('(4 marks)', 860, 90)
+  const lines = [
+    'The graph of f(x) = x² is dilated by a factor of 2',
+    'from the x-axis and then translated 1 unit to the right.',
+    '',
+    'a.  Write down the rule of the new graph.            2 marks',
+    '',
+    'b.  State the coordinates of its turning point.      2 marks',
+  ]
+  lines.forEach((line, i) => ctx.fillText(line, 70, 170 + i * 56))
+  ctx.strokeStyle = '#999'
+  ctx.setLineDash([6, 8])
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath()
+    ctx.moveTo(70, 560 + i * 44)
+    ctx.lineTo(1030, 560 + i * 44)
+    ctx.stroke()
+  }
+  return { src: c.toDataURL('image/jpeg', 0.9), w: c.width, h: c.height }
+}
+
+const MARKED = {
+  title: 'Walkthrough: transforming a parabola',
+  subject: 'Mathematical Methods',
+  theme: 'paper',
+  scenes: [
+    {
+      chapter: 'Understanding the question',
+      title: 'Read it with me',
+      say: 'Let us read the question together. First, the starting graph: f of x equals x squared.',
+      items: [
+        { t: 'zoom', at: [4, 18, 62, 36] },
+        { t: 'mark', shape: 'underline', at: [27, 21, 40, 25], c: 'blue', note: 'start here' },
+        { t: 'text', text: 'Start: y = x²', c: 'blue' },
+      ],
+    },
+    {
+      say: 'Two things happen to it. A dilation by a factor of two from the x-axis, then a move one unit to the right.',
+      mood: 'thinking',
+      items: [
+        { t: 'mark', shape: 'circle', at: [56, 21, 91, 26], c: 'orange', note: 'stretch ×2' },
+        { t: 'mark', shape: 'highlight', at: [37, 29, 85, 34], c: 'green' },
+        { t: 'text', text: 'Dilate ×2 from the x-axis', c: 'orange' },
+        { t: 'text', text: 'Then 1 right', c: 'green' },
+      ],
+    },
+    {
+      say: 'Part a is worth two marks: one for each change, written in the right order.',
+      items: [
+        { t: 'zoom', at: [0, 0, 100, 100] },
+        { t: 'mark', shape: 'box', at: [6, 40, 52, 45], c: 'red', note: '2 marks' },
+      ],
+    },
+    {
+      chapter: 'Part a',
+      title: 'Build the rule',
+      say: 'Now let us see it. Drag the slider and watch the graph stretch.',
+      clear: true,
+      graph: { x: [-3, 4], y: [-1, 9], xlabel: 'x', ylabel: 'y' },
+      items: [
+        { t: 'slider', name: 'a', min: 0.5, max: 3, step: 0.5, value: 2, label: 'stretch a' },
+        { t: 'curve', id: 'f', fn: 'x^2', c: 'grey', dash: true, label: 'y = x²' },
+        { t: 'curve', id: 'g', fn: 'a*(x-1)^2', c: 'blue', label: 'y = {a}(x − 1)²' },
+        { t: 'math', tex: 'y = 2(x-1)^2', c: 'blue' },
+      ],
+    },
+    {
+      chapter: 'Part b',
+      say: 'Shifting right by one moves the turning point from the origin to one, zero.',
+      mood: 'happy',
+      items: [
+        { t: 'point', at: [1, 0], label: '(1, 0)', c: 'red' },
+        { t: 'math', tex: '\\text{Turning point } (1, 0)', c: 'red' },
+      ],
+    },
+  ],
+}
+
+/** The marked-up walkthrough sample, with its page; null outside a browser. */
+export function markedSample(): Lesson | null {
+  const page = samplePage()
+  return page ? parseLesson(JSON.stringify({ ...MARKED, sheets: [page] })) : null
+}

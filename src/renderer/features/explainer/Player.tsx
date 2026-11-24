@@ -26,7 +26,6 @@ import { errorMessage } from '@/lib/ipc'
 import { clip, lessonAudio, setVoiceGroup } from './audio'
 import { PointAsk } from './PointAsk'
 import { Stage } from './Stage'
-import { Tutor } from './Tutor'
 
 const clock = (s: number): string =>
   `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
@@ -450,6 +449,17 @@ export function Player({
           seconds={seconds}
           caption={captions ? subtitleAt(say, t, seconds[scene] ?? 6) : null}
           models3d={models3d}
+          onAsk={onAsk ? sendQuestion : undefined}
+          tutor={
+            tutor
+              ? {
+                  talking: (playing && !waiting) || lineTalking || busy,
+                  withVoice: speak && !busy,
+                  mood: busy ? 'thinking' : mood,
+                  note: tutorNote,
+                }
+              : null
+          }
         />
         {pointing && onAsk ? (
           <PointAsk board={board} onAsk={sendQuestion} onClose={() => setPointing(false)} />
@@ -457,16 +467,6 @@ export function Player({
         {waiting ? (
           <div className="absolute top-4 right-4 flex items-center gap-2 rounded-full bg-black/60 px-3 py-1.5 text-2xs text-white">
             <Loader2 className="size-3.5 animate-spin" aria-hidden /> Writing the next scene…
-          </div>
-        ) : null}
-        {tutor ? (
-          <div className="absolute bottom-[12%] left-4">
-            <Tutor
-              talking={(playing && !waiting) || lineTalking || busy}
-              withVoice={speak && !busy}
-              mood={busy ? 'thinking' : mood}
-              note={tutorNote}
-            />
           </div>
         ) : null}
         {check && checking !== null ? (

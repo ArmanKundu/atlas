@@ -13,12 +13,15 @@ export function Tutor({
   withVoice,
   mood = 'idle',
   note,
+  flip = false,
 }: {
   talking: boolean
   withVoice: boolean
   mood?: MascotMood
   /** A short line in a speech bubble ("Ask me anything"). */
   note?: string | null
+  /** Faces left, towards something it is pointing at on that side. */
+  flip?: boolean
 }) {
   const mouth = useMotionValue(0)
 
@@ -43,7 +46,10 @@ export function Tutor({
 
   return (
     <div className="pointer-events-none flex items-end gap-2">
-      <div className="rounded-full bg-white/90 p-1 shadow-pop ring-1 ring-black/10">
+      <div
+        className="rounded-full bg-white/90 p-1 shadow-pop ring-1 ring-black/10"
+        style={{ transform: flip ? 'scaleX(-1)' : undefined, transition: 'transform 0.3s ease' }}
+      >
         <Mascot size={64} mood={mood} interactive={false} mouth={mouth} label="Your tutor" />
       </div>
       {note ? (

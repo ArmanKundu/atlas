@@ -87,6 +87,7 @@ Phases follow `BUILD_PROMPT.md` §14; extra work the owner asked for is listed a
 - [x] **App redesign**: the chat is home and docks beside any page (D-036). Next: the docked chat reads the page beside it.
 - [x] **iPhone and iPad without the App Store.** Settings → Phone and iPad: Atlas on the computer serves itself on the home Wi-Fi, paired by QR; add it to the home screen.
 - [ ] **Phone: speak and reach it away from home.** The phone mic needs a secure (https) page; an optional private network such as Tailscale would give both. Nothing goes through a server of ours.
+- [x] **Explain my question, marked up.** The tutor circles, underlines and notes on the student's own photo or PDF, walks through a whole paper question by question, points at what it explains, and lessons can have sliders to drag ("what if a was 3?").
 - [ ] **AR (later).** Look at a 3D model on your desk and walk around it: on iPhone with Apple's built-in AR Quick Look (a USDZ file, no app needed), on Android with WebXR; then ask questions and talk to the tutor while it is in the room.
 
 ## Later (owner's requests)

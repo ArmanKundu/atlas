@@ -1,5 +1,6 @@
 import { useRef, useState, type RefObject } from 'react'
 import { ArrowUp, X } from 'lucide-react'
+import { MicButton } from '@/features/voice/MicButton'
 
 interface Pt {
   x: number
@@ -129,7 +130,7 @@ export function PointAsk({
       onPointerUp={() => drawing && finish()}
     >
       <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-black/70 px-3 py-1.5 text-2xs text-white">
-        Circle the part you want to ask about
+        Circle the part you want to ask about, then type or talk
       </div>
       <svg className="pointer-events-none absolute inset-0 h-full w-full">
         <defs>
@@ -191,10 +192,11 @@ export function PointAsk({
               autoFocus
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Or type your question"
+              placeholder="Type or tap the mic and ask"
               aria-label="Question about the circled part"
               className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-3"
             />
+            <MicButton onText={(text) => send(text)} className="size-7" />
             <button
               type="submit"
               aria-label="Ask"
