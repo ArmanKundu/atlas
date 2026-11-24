@@ -1,5 +1,6 @@
 import {
   Atom,
+  Calculator,
   CalendarDays,
   Clapperboard,
   FileText,
@@ -90,6 +91,12 @@ export const NAV_SECONDARY: NavItem[] = [
     label: 'Flashcards',
     icon: Layers,
     keywords: ['cards', 'review', 'spaced repetition'],
+  },
+  {
+    to: '/calculator',
+    label: 'Calculator',
+    icon: Calculator,
+    keywords: ['scientific', 'graphing', 'grapher', 'plot', 'maths', 'sin', 'log', 'constants'],
   },
   {
     to: '/periodic-table',

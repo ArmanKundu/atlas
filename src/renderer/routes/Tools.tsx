@@ -3,6 +3,7 @@ import { EmptyState } from '@/design/States'
 import { Locked } from '@/features/access/Locked'
 import { useFeatures } from '@/features/access/useFeatures'
 import { PeriodicTable } from '@/features/chemistry/PeriodicTable'
+import { CalculatorView } from '@/features/calculator/CalculatorView'
 import { ChatView } from '@/features/chat/ChatView'
 import { FlashcardsView } from '@/features/flashcards/FlashcardsView'
 import { LibraryView } from '@/features/library/LibraryView'
@@ -60,6 +61,18 @@ export function PeriodicTableRoute() {
         description="Every element, coloured by family or by a trend. Pick one for its electron configuration, shells and properties."
       />
       <PeriodicTable />
+    </Page>
+  )
+}
+
+export function CalculatorRoute() {
+  return (
+    <Page>
+      <PageHeader
+        title="Calculator"
+        description="A scientific calculator with the data book constants, and a grapher for up to four functions."
+      />
+      <CalculatorView />
     </Page>
   )
 }

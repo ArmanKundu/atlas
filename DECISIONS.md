@@ -351,3 +351,14 @@ the VCE way, in shell order (… 3d⁶ 4s²). The table colours by family, elect
 block; the selected element sits large in the gap above the transition metals, and below it a shell
 diagram (electrons circling slowly, still under reduced motion) and "Ask about it" into the chat.
 Data is typed in, not fetched: no network. 3D atoms and molecules and more trends are still to come.
+
+## D-042 Calculator: scientific and a simple grapher (2026-11-25)
+
+A Calculator page with its own small parser (`src/shared/calculator.ts`, tested), separate from the
+whiteboard formula parser because a calculator needs degrees, `!`, `%`, nCr/nPr, two-argument
+`log(x, base)`, "Ans", a leading operator carrying on from the last answer, and scientific notation
+(`6.02E23`). Nothing typed runs as code. Exact zeros for sin 180° and friends; tan 90° is an error.
+Constants are the VCE Chemistry data book's (NA, R, F, Vm at SLC, Kw, c of water). History, angle
+mode and the grapher's functions are kept as UI memory. The grapher reuses the house `GraphBlock`
+(up to four functions, radians). `useSetting` now keeps a change made before its first read
+finishes instead of overwriting it with the stored value.

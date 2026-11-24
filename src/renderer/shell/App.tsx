@@ -25,6 +25,7 @@ import { Today } from '@/routes/Today'
 import { Shared } from '@/routes/Shared'
 import {
   AssistantRoute,
+  CalculatorRoute,
   FlashcardsRoute,
   LibraryRoute,
   NotesRoute,
@@ -77,6 +78,7 @@ const router = createHashRouter([
         element: <PeriodicTableRoute />,
         handle: { crumb: 'Periodic table' },
       },
+      { path: 'calculator', element: <CalculatorRoute />, handle: { crumb: 'Calculator' } },
       { path: 'results', element: <ResultsRoute />, handle: { crumb: 'Results' } },
       { path: 'timer', element: <TimerRoute />, handle: { crumb: 'Timer' } },
       { path: 'exam-builder', element: <ExamBuilder />, handle: { crumb: 'Exam builder' } },

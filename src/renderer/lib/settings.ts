@@ -15,9 +15,20 @@ export function useSetting<T>(key: string, fallback: T): [T, (next: T) => void, 
     let cancelled = false
     void call('settings:get', { key })
       .then((value) => {
-        if (!cancelled) setState({ key, value: (value ?? fallback) as T, loaded: true })
+        // A change made before the first read finished wins over the stored value.
+        if (!cancelled)
+          setState((prev) =>
+            prev.key === key && prev.loaded
+              ? prev
+              : { key, value: (value ?? fallback) as T, loaded: true },
+          )
       })
-      .catch(() => !cancelled && setState({ key, value: fallback, loaded: true }))
+      .catch(() => {
+        if (!cancelled)
+          setState((prev) =>
+            prev.key === key && prev.loaded ? prev : { key, value: fallback, loaded: true },
+          )
+      })
     return () => {
       cancelled = true
     }

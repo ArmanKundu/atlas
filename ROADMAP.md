@@ -20,7 +20,7 @@ Phases follow `BUILD_PROMPT.md` §14; extra work the owner asked for is listed a
 - [x] **Phone scanner like Genius Scan:** automatic page edges and crop, straightened pages, page-by-page capture, filters, better design; scans can go straight to the shared library.
 - [~] **Whiteboard for maths, chemistry and biology:** live "drafting" view while the AI works, accurate shapes (squares, right angles, labels outside lines), diagrams for each subject. _Shapes and the drafting view are done; not yet tried with a live AI stream._
 - [x] **Test the packaged app,** not only the development build. _macOS Intel build tested (setup, PDF import and reading, scanner). Apple silicon and Windows builds are made but not run here._
-- [ ] **Later: subject tools.** Graphing calculator (Maths), scientific calculator, data booklet and periodic table (Chemistry). The owner will send inspiration.
+- [~] **Later: subject tools.** Graphing calculator (Maths), scientific calculator, data booklet and periodic table (Chemistry). The owner will send inspiration. Done: Calculator page (scientific with data-book constants, DEG/RAD, history; grapher for four functions) and the Periodic table. Still to do: the full data booklet, a CAS-style grapher (intersections, tables).
 
 ## Phases
 
