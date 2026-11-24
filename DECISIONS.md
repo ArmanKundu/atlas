@@ -362,3 +362,13 @@ Constants are the VCE Chemistry data book's (NA, R, F, Vm at SLC, Kw, c of water
 mode and the grapher's functions are kept as UI memory. The grapher reuses the house `GraphBlock`
 (up to four functions, radians). `useSetting` now keeps a change made before its first read
 finishes instead of overwriting it with the stored value.
+
+## D-043 Drills: command terms and "explain it simply" (2026-11-25)
+
+A Drills page. The command-term drill uses the existing command-term definitions: four options per
+question, distractors drawn from the terms students mix up (describe/explain/outline…), and a
+Leitner box per term (a miss goes back to box 0 and comes up eight times as often as a known term).
+"find" and "write" are left out as too close to "determine" and "state". Progress is UI memory in
+settings. "Explain it simply" is the Feynman technique: the student explains a topic in plain words
+and a new `feynman` AI task returns what is right, the gaps, jargon to unpack, a follow-up question
+and a score out of 5. Mistake replay already lives in Questions → Mistakes; the page links to it.

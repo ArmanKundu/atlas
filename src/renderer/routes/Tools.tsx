@@ -4,6 +4,7 @@ import { Locked } from '@/features/access/Locked'
 import { useFeatures } from '@/features/access/useFeatures'
 import { PeriodicTable } from '@/features/chemistry/PeriodicTable'
 import { CalculatorView } from '@/features/calculator/CalculatorView'
+import { DrillsView } from '@/features/drills/DrillsView'
 import { ChatView } from '@/features/chat/ChatView'
 import { FlashcardsView } from '@/features/flashcards/FlashcardsView'
 import { LibraryView } from '@/features/library/LibraryView'
@@ -73,6 +74,18 @@ export function CalculatorRoute() {
         description="A scientific calculator with the data book constants, and a grapher for up to four functions."
       />
       <CalculatorView />
+    </Page>
+  )
+}
+
+export function DrillsRoute() {
+  return (
+    <Page>
+      <PageHeader
+        title="Drills"
+        description="Short practice that sticks: learn what each command term asks for, and explain topics in plain words to find the gaps."
+      />
+      <DrillsView />
     </Page>
   )
 }

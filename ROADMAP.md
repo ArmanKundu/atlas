@@ -47,7 +47,7 @@ Phases follow `BUILD_PROMPT.md` §14; extra work the owner asked for is listed a
 - [x] **21. Results.** Grade tracker with what-if: weighted marks per subject, what-if sliders on what is left, a goal and the average needed.
 - [ ] **22. Media studio.** Diagrams and images, then narrated videos with subtitles.
 - [ ] **23. Plugins.** Manifest, permissions, install from GitHub, three examples.
-- [ ] **24. Focus and learning science.** Focus mode, error-log replay, command-term drills, Feynman mode.
+- [~] **24. Focus and learning science.** Focus mode, error-log replay, command-term drills, Feynman mode. Done: Drills page (spaced command-term drill, "Explain it simply" Feynman check with the AI, link to mistake replay). Still to do: a focus mode.
 - [ ] **25. Polish.** Empty states, shortcuts, reduced motion, dark mode audit, full test pass.
 
 ## Exam system (Operon clone)

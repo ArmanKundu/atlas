@@ -3,6 +3,7 @@ import {
   Calculator,
   CalendarDays,
   Clapperboard,
+  Dumbbell,
   FileText,
   GraduationCap,
   House,
@@ -91,6 +92,18 @@ export const NAV_SECONDARY: NavItem[] = [
     label: 'Flashcards',
     icon: Layers,
     keywords: ['cards', 'review', 'spaced repetition'],
+  },
+  {
+    to: '/drills',
+    label: 'Drills',
+    icon: Dumbbell,
+    keywords: [
+      'command terms',
+      'feynman',
+      'explain simply',
+      'practice',
+      'describe explain evaluate',
+    ],
   },
   {
     to: '/calculator',

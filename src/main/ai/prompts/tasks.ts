@@ -14,6 +14,7 @@ export type CompleteTask =
   | 'sample'
   | 'mark'
   | 'booklet'
+  | 'feynman'
 
 /** System prompts for one-shot jobs. Each states the exact output format the app parses. */
 export const TASK_PROMPTS: Record<CompleteTask, string> = {
@@ -100,6 +101,20 @@ Task: mark the student's answer to the exam question that follows, against the m
 Output format, exactly:
 Score: <n>/<max>
 Then a Markdown list of what earned marks and what lost them, quoting the student's words, and one line starting "Next time:" with the single most useful fix.`,
+
+  feynman: `${HOUSE_RULES}
+
+Task: the student is using the Feynman technique. They name a topic and explain it in their own plain words, as if to a younger student. Check their explanation like a kind, sharp teacher.
+Output Markdown in exactly these sections:
+### What you got right
+One to three short bullet points.
+### Gaps and mistakes
+Bullet points for anything wrong, missing or vague, most important first. Quote the student's words where they slip. Say "None — that's solid." if there are none.
+### Jargon to unpack
+Terms they used without explaining, each with a one-line plain meaning. Leave the section out if there are none.
+### Try again with
+One question that would push their explanation further.
+Finish with a line "Score: <n>/5" for how clearly and correctly they explained it.`,
 
   title: `Write a title of at most six words for a conversation that starts with the message below. Output only the title, with no quotes and no full stop.`,
 }
