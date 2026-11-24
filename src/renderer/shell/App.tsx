@@ -29,6 +29,7 @@ import {
   LibraryRoute,
   NotesRoute,
   NotFound,
+  PeriodicTableRoute,
   ResultsRoute,
 } from '@/routes/Tools'
 import { Viewer } from '@/routes/Viewer'
@@ -71,6 +72,11 @@ const router = createHashRouter([
       { path: 'questions', element: <Questions />, handle: { crumb: 'Questions' } },
       { path: 'flashcards', element: <FlashcardsRoute />, handle: { crumb: 'Flashcards' } },
       { path: 'planner', element: <Planner />, handle: { crumb: 'Planner' } },
+      {
+        path: 'periodic-table',
+        element: <PeriodicTableRoute />,
+        handle: { crumb: 'Periodic table' },
+      },
       { path: 'results', element: <ResultsRoute />, handle: { crumb: 'Results' } },
       { path: 'timer', element: <TimerRoute />, handle: { crumb: 'Timer' } },
       { path: 'exam-builder', element: <ExamBuilder />, handle: { crumb: 'Exam builder' } },

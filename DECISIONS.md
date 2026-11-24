@@ -340,3 +340,14 @@ current average when none is set), and the average needed on what is left to rea
 "locked in" and "out of reach" cases. Goals and what-ifs are UI memory in the settings table, not
 data. No official VCAA weightings are built in: they differ per subject and school, so the student
 types their own.
+
+## D-041 Chemistry explorer: the periodic table (2026-11-25)
+
+A Periodic table page (`/periodic-table`) built from `src/shared/elements.ts`: 118 elements with
+standard atomic mass, Pauling electronegativity, family and state at 25 °C; the table position is
+computed from the atomic number, and configurations follow the Aufbau order with the known
+exceptions (Cr, Cu, Mo, Ag, Pd, Au, Pt, some lanthanides and actinides). Configurations are written
+the VCE way, in shell order (… 3d⁶ 4s²). The table colours by family, electronegativity, state or
+block; the selected element sits large in the gap above the transition metals, and below it a shell
+diagram (electrons circling slowly, still under reduced motion) and "Ask about it" into the chat.
+Data is typed in, not fetched: no network. 3D atoms and molecules and more trends are still to come.

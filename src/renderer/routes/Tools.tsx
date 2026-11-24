@@ -2,6 +2,7 @@ import { Page, PageHeader } from '@/design/Page'
 import { EmptyState } from '@/design/States'
 import { Locked } from '@/features/access/Locked'
 import { useFeatures } from '@/features/access/useFeatures'
+import { PeriodicTable } from '@/features/chemistry/PeriodicTable'
 import { ChatView } from '@/features/chat/ChatView'
 import { FlashcardsView } from '@/features/flashcards/FlashcardsView'
 import { LibraryView } from '@/features/library/LibraryView'
@@ -47,6 +48,18 @@ export function ResultsRoute() {
         description="Your marks so far, weighted per subject. Slide a what-if score on anything still to come, or set a goal to see the average you need."
       />
       <ResultsView />
+    </Page>
+  )
+}
+
+export function PeriodicTableRoute() {
+  return (
+    <Page width="full" className="max-w-[1280px]">
+      <PageHeader
+        title="Periodic table"
+        description="Every element, coloured by family or by a trend. Pick one for its electron configuration, shells and properties."
+      />
+      <PeriodicTable />
     </Page>
   )
 }
