@@ -23,7 +23,14 @@ import { SubjectRoute } from '@/routes/Subject'
 import { TimerRoute } from '@/routes/Timer'
 import { Today } from '@/routes/Today'
 import { Shared } from '@/routes/Shared'
-import { AssistantRoute, FlashcardsRoute, LibraryRoute, NotesRoute, NotFound } from '@/routes/Tools'
+import {
+  AssistantRoute,
+  FlashcardsRoute,
+  LibraryRoute,
+  NotesRoute,
+  NotFound,
+  ResultsRoute,
+} from '@/routes/Tools'
 import { Viewer } from '@/routes/Viewer'
 import { AppShell } from './AppShell'
 
@@ -64,6 +71,7 @@ const router = createHashRouter([
       { path: 'questions', element: <Questions />, handle: { crumb: 'Questions' } },
       { path: 'flashcards', element: <FlashcardsRoute />, handle: { crumb: 'Flashcards' } },
       { path: 'planner', element: <Planner />, handle: { crumb: 'Planner' } },
+      { path: 'results', element: <ResultsRoute />, handle: { crumb: 'Results' } },
       { path: 'timer', element: <TimerRoute />, handle: { crumb: 'Timer' } },
       { path: 'exam-builder', element: <ExamBuilder />, handle: { crumb: 'Exam builder' } },
       { path: 'settings', element: <Settings />, handle: { crumb: 'Settings' } },

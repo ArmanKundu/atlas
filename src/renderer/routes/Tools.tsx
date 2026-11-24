@@ -6,6 +6,7 @@ import { ChatView } from '@/features/chat/ChatView'
 import { FlashcardsView } from '@/features/flashcards/FlashcardsView'
 import { LibraryView } from '@/features/library/LibraryView'
 import { NotesView } from '@/features/notes/NotesView'
+import { ResultsView } from '@/features/results/ResultsView'
 
 export function AssistantRoute() {
   const features = useFeatures()
@@ -34,6 +35,18 @@ export function FlashcardsRoute() {
     <Page>
       <PageHeader title="Flashcards" description="Spaced repetition across all your subjects." />
       <FlashcardsView />
+    </Page>
+  )
+}
+
+export function ResultsRoute() {
+  return (
+    <Page>
+      <PageHeader
+        title="Results"
+        description="Your marks so far, weighted per subject. Slide a what-if score on anything still to come, or set a goal to see the average you need."
+      />
+      <ResultsView />
     </Page>
   )
 }

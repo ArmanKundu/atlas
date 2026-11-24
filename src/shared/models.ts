@@ -176,6 +176,8 @@ export const AssessmentInput = z.object({
   topics: z.array(z.string()).default([]),
   score: optNum,
   max: optNum,
+  /** Share of the subject's final result (any unit; the tracker normalises). */
+  weight: optNum,
   feedbackMd: optText(),
   source: z.enum(['manual', 'compass']).default('manual'),
 })

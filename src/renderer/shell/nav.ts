@@ -12,6 +12,7 @@ import {
   Settings,
   ShieldCheck,
   Timer,
+  TrendingUp,
   Users,
   type LucideIcon,
 } from 'lucide-react'
@@ -88,6 +89,12 @@ export const NAV_SECONDARY: NavItem[] = [
     label: 'Flashcards',
     icon: Layers,
     keywords: ['cards', 'review', 'spaced repetition'],
+  },
+  {
+    to: '/results',
+    label: 'Results',
+    icon: TrendingUp,
+    keywords: ['grades', 'marks', 'sac', 'scores', 'what if', 'study score', 'goal', 'tracker'],
   },
   {
     to: '/timer',

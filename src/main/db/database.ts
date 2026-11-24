@@ -3,6 +3,7 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import {
   buildDdl,
   columnDdl,
+  ASSESSMENT_COLS_V5,
   LESSONS_V4,
   PAPERS_V3,
   QUESTION_COLS_V3,
@@ -69,6 +70,13 @@ ${Object.entries(QUESTION_COLS_V3)
     version: 4,
     name: 'explainer lessons',
     sql: buildDdl({ lessons: LESSONS_V4 }),
+  },
+  {
+    version: 5,
+    name: 'assessment weights',
+    sql: Object.entries(ASSESSMENT_COLS_V5)
+      .map(([name, type]) => `ALTER TABLE assessments ADD COLUMN ${columnDdl(name, type)};`)
+      .join('\n'),
   },
 ]
 

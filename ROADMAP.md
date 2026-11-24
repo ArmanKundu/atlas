@@ -44,7 +44,7 @@ Phases follow `BUILD_PROMPT.md` §14; extra work the owner asked for is listed a
 - [~] **18. Planner.** Calendar, to-dos, school events. _Still to do: notifications, exam mode in the planner, auto-plan._
 - [ ] **19. Annotations and marking.** Annotate PDFs and notes; submit a written paper; auto-crop answers; AI marking overlay; paper history.
 - [ ] **20. Assistant that acts.** Tools with approval (make flashcards, start a timer, plan a week), memory, daily briefing, weekly review.
-- [ ] **21. Results.** Grade tracker with what-if.
+- [x] **21. Results.** Grade tracker with what-if: weighted marks per subject, what-if sliders on what is left, a goal and the average needed.
 - [ ] **22. Media studio.** Diagrams and images, then narrated videos with subtitles.
 - [ ] **23. Plugins.** Manifest, permissions, install from GitHub, three examples.
 - [ ] **24. Focus and learning science.** Focus mode, error-log replay, command-term drills, Feynman mode.

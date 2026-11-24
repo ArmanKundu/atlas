@@ -1,0 +1,100 @@
+/**
+ * The grade tracker's maths: a weighted result from the marks so far, what it becomes with
+ * "what if" scores on the ones still to come, and the average needed on those to reach a goal.
+ *
+ * Weights are shares of the subject's final result (any unit: they are normalised). An
+ * assessment without a weight counts as weight 1, so a plain list of tests still averages.
+ */
+
+export interface GradeItem {
+  id: string
+  score: number | null
+  max: number | null
+  weight: number | null
+}
+
+export interface GradeSummary {
+  /** Weighted percentage of the marked items, or null when none are marked yet. */
+  current: number | null
+  /** With the what-if scores filled in for the unmarked items (marked items as they are). */
+  projected: number | null
+  /** Share of the total weight already marked, 0–1. */
+  done: number
+  /** Average percentage needed on the unmarked items to reach `goal`, or null without a goal. */
+  needed: number | null
+  /** The goal is out of reach even with full marks on everything left. */
+  outOfReach: boolean
+  /** The goal is already secured even with zero on everything left. */
+  secured: boolean
+}
+
+const weightOf = (item: GradeItem): number =>
+  item.weight !== null && Number.isFinite(item.weight) && item.weight > 0 ? item.weight : 1
+
+/** The item's mark as a percentage, or null if it is not marked yet. */
+export function percentOf(item: GradeItem): number | null {
+  if (item.score === null || item.max === null || !(item.max > 0)) return null
+  return Math.max(0, Math.min(100, (item.score / item.max) * 100))
+}
+
+const round = (n: number): number => Math.round(n * 10) / 10
+
+/**
+ * `whatIf` holds a percentage for some unmarked items; any unmarked item without one is
+ * projected at the current average (or 0 if nothing is marked yet).
+ */
+export function summarise(
+  items: GradeItem[],
+  whatIf: Record<string, number> = {},
+  goal: number | null = null,
+): GradeSummary {
+  let total = 0
+  let markedWeight = 0
+  let markedPoints = 0
+  for (const item of items) {
+    const w = weightOf(item)
+    total += w
+    const pct = percentOf(item)
+    if (pct !== null) {
+      markedWeight += w
+      markedPoints += w * pct
+    }
+  }
+  const current = markedWeight > 0 ? markedPoints / markedWeight : null
+  const remaining = total - markedWeight
+  let projectedPoints = markedPoints
+  for (const item of items) {
+    if (percentOf(item) !== null) continue
+    const guess = whatIf[item.id] ?? current ?? 0
+    projectedPoints += weightOf(item) * Math.max(0, Math.min(100, guess))
+  }
+  const projected =
+    total > 0 && (markedWeight > 0 || items.some((i) => whatIf[i.id] !== undefined))
+      ? projectedPoints / total
+      : null
+
+  let needed: number | null = null
+  let outOfReach = false
+  let secured = false
+  if (goal !== null && total > 0) {
+    const gap = goal * total - markedPoints
+    if (remaining <= 0) {
+      needed = null
+      secured = current !== null && current >= goal
+      outOfReach = !secured
+    } else {
+      const raw = gap / remaining
+      needed = round(Math.max(0, raw))
+      outOfReach = raw > 100
+      secured = raw <= 0
+    }
+  }
+  return {
+    current: current === null ? null : round(current),
+    projected: projected === null ? null : round(projected),
+    done: total > 0 ? markedWeight / total : 0,
+    needed,
+    outOfReach,
+    secured,
+  }
+}

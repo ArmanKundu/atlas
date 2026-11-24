@@ -329,3 +329,14 @@ mood. Lessons can add sliders: one-letter parameters used in curves, which redra
 student drags, with "Why does it change?" sending the change to the tutor. Point-and-ask now has a
 microphone. Not done: a full-body animated character like Unlock's (the mascot is a head), and
 sliders for 3D models.
+
+## D-040 Results: a grade tracker with what-if (2026-11-25)
+
+The existing `assessments` table gains a `weight` column (migration 5): the assessment's share of
+the subject's final result, in any unit (the tracker normalises). A missing weight counts as 1, so a
+plain list of tests still averages. The maths lives in `src/shared/results.ts` (tested): the
+weighted mark so far, a projection that uses a what-if percentage for each unmarked item (or the
+current average when none is set), and the average needed on what is left to reach a goal, with
+"locked in" and "out of reach" cases. Goals and what-ifs are UI memory in the settings table, not
+data. No official VCAA weightings are built in: they differ per subject and school, so the student
+types their own.
