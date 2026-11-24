@@ -192,6 +192,8 @@ export const MistakeInput = z.object({
   fix: optText(5000),
   status: z.enum(['open', 'fixed']).default('open'),
   reviewDue: ts.nullable().default(null),
+  /** Spaced reviews answered right in a row (3, 7, then 21 days apart). */
+  reviewCount: optNum,
 })
 
 /** A box on a source page, as fractions of the page (0 to 1) so it survives any zoom. */

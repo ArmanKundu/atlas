@@ -424,3 +424,16 @@ when values differ. Two interactive pieces: clicking two half-equations builds a
 (higher E° is reduced at the cathode, E°cell = E°cathode − E°anode), and entering the pH at
 equivalence highlights indicators whose range is within 0.5 of it. Reached from the Chemistry
 Overview, the Periodic table header and the palette.
+
+## D-048 Spaced review of mistakes, and "Study next" on Today (2026-11-25)
+
+Mistakes get a review count (migration v6, `mistakes.review_count`). A logged mistake is due after
+3 days as before; when it is due the Mistakes tab offers "Got it right" and "Still wrong". Right
+moves it to 7 days, then 21; right a third time marks it fixed. Wrong resets it to tomorrow.
+"Fixed" stays for mistakes not yet due.
+
+Today gains a "Study next" card: up to four suggestions, ranked by a simple tested score. Due
+mistakes rank highest, then SACs and exams in the next 14 days (sooner is higher), then subjects
+with an exam within 60 days (sooner, and less studied this week, is higher), then due flashcards,
+then subjects with little study this week. Each row says why and links to the place to do it. The
+card is hidden when there is nothing to suggest.

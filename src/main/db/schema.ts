@@ -418,12 +418,16 @@ export const QUESTION_COLS_V3 = {
 /** v5 addition to assessments: its share of the subject's final result, for the grade tracker. */
 export const ASSESSMENT_COLS_V5 = { weight: 'real' } as const satisfies Record<string, ColumnType>
 
+/** v6 addition to mistakes: how many spaced reviews in a row were answered right. */
+export const MISTAKE_COLS_V6 = { review_count: 'int' } as const satisfies Record<string, ColumnType>
+
 /**
  * The current shape of every table: v1 plus later migrations.
  * v2 adds `questions.regions`, the boxes drawn around a question on its source's pages.
  * v3 adds `papers` and more question fields for the paper workspace.
  * v4 adds `lessons`, the Explainer's videos.
  * v5 adds `assessments.weight`.
+ * v6 adds `mistakes.review_count`.
  */
 export const TABLES: Record<string, TableDef> = {
   ...SCHEMA_V1,
@@ -434,6 +438,10 @@ export const TABLES: Record<string, TableDef> = {
   assessments: {
     ...SCHEMA_V1.assessments,
     cols: { ...SCHEMA_V1.assessments.cols, ...ASSESSMENT_COLS_V5 },
+  },
+  mistakes: {
+    ...SCHEMA_V1.mistakes,
+    cols: { ...SCHEMA_V1.mistakes.cols, ...MISTAKE_COLS_V6 },
   },
   papers: PAPERS_V3,
   lessons: LESSONS_V4,

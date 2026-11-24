@@ -4,6 +4,7 @@ import {
   buildDdl,
   columnDdl,
   ASSESSMENT_COLS_V5,
+  MISTAKE_COLS_V6,
   LESSONS_V4,
   PAPERS_V3,
   QUESTION_COLS_V3,
@@ -76,6 +77,13 @@ ${Object.entries(QUESTION_COLS_V3)
     name: 'assessment weights',
     sql: Object.entries(ASSESSMENT_COLS_V5)
       .map(([name, type]) => `ALTER TABLE assessments ADD COLUMN ${columnDdl(name, type)};`)
+      .join('\n'),
+  },
+  {
+    version: 6,
+    name: 'mistake review count',
+    sql: Object.entries(MISTAKE_COLS_V6)
+      .map(([name, type]) => `ALTER TABLE mistakes ADD COLUMN ${columnDdl(name, type)};`)
       .join('\n'),
   },
 ]

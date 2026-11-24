@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Check, FileText, Play, RotateCcw } from 'lucide-react'
 import type { Attempt, Mistake, Question, Source } from '@shared/models'
+import { dueLabel, reviewOutcome } from '@shared/review'
 import { Button } from '@/design/Button'
 import { Badge, Select, SubjectDot } from '@/design/Form'
 import { Markdown } from '@/design/Markdown'
@@ -349,7 +350,14 @@ export function Questions() {
                           {question ? questionTitle(question) : 'Question removed'}
                         </span>
                         <Badge tone="danger">{MISTAKE_LABELS[mistake.type]}</Badge>
-                        {due ? <Badge tone="blue">Due for review</Badge> : null}
+                        {due ? (
+                          <Badge tone="blue">Due for review</Badge>
+                        ) : (
+                          <span className="text-2xs text-ink-3">
+                            Review {dueLabel(mistake.reviewDue, now)}
+                            {mistake.reviewCount ? ` · ${mistake.reviewCount} of 3 right` : ''}
+                          </span>
+                        )}
                       </div>
                       {mistake.note ? <p className="mt-1 text-ink-2">{mistake.note}</p> : null}
                       {question ? (
@@ -370,18 +378,56 @@ export function Questions() {
                           Try again
                         </Button>
                       ) : null}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        icon={<Check className="size-3.5" />}
-                        onClick={() =>
-                          void db
-                            .update('mistakes', mistake.id, { status: 'fixed' })
-                            .then(() => toast({ title: 'Marked as fixed' }))
-                        }
-                      >
-                        Fixed
-                      </Button>
+                      {due ? (
+                        <>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            icon={<Check className="size-3.5" />}
+                            onClick={() => {
+                              const next = reviewOutcome(mistake.reviewCount, true, Date.now())
+                              void db.update('mistakes', mistake.id, next).then(() =>
+                                toast({
+                                  title:
+                                    next.status === 'fixed'
+                                      ? 'Fixed: right three reviews in a row'
+                                      : `Nice. Next review ${dueLabel(next.reviewDue, Date.now())}`,
+                                }),
+                              )
+                            }}
+                          >
+                            Got it right
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                              void db
+                                .update(
+                                  'mistakes',
+                                  mistake.id,
+                                  reviewOutcome(mistake.reviewCount, false, Date.now()),
+                                )
+                                .then(() => toast({ title: 'It comes back tomorrow' }))
+                            }
+                          >
+                            Still wrong
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={<Check className="size-3.5" />}
+                          onClick={() =>
+                            void db
+                              .update('mistakes', mistake.id, { status: 'fixed' })
+                              .then(() => toast({ title: 'Marked as fixed' }))
+                          }
+                        >
+                          Fixed
+                        </Button>
+                      )}
                     </div>
                   </li>
                 )

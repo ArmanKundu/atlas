@@ -22,6 +22,7 @@ import { greetingFor } from '@/lib/greeting'
 import { call } from '@/lib/ipc'
 import { useNow } from '@/lib/now'
 import { Mascot } from '@/mascot/Mascot'
+import { studyNext } from '@shared/study-next'
 import type { MascotAccessory, MascotColour } from '@/mascot/options'
 
 const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
@@ -116,6 +117,7 @@ export function Today() {
   const notes = useLive(['notes'], () =>
     db.list('notes', { orderBy: 'updatedAt', desc: true, limit: 3 }),
   )
+  const mistakes = useLive(['mistakes'], () => db.list('mistakes', { where: { status: 'open' } }))
   const agents = useLive([], () => call('ai:agents'))
   const config = useLive(['ai'], () => call('ai:config'))
   const aiReady = Boolean(config.data?.defaultProvider)
@@ -141,6 +143,20 @@ export function Today() {
     )
     .sort((a, b) => a.date - b.date)[0]
   const counts = stats.data?.counts
+  const next = studyNext({
+    now,
+    dueCards: stats.data?.dueCards ?? 0,
+    dueMistakes: (mistakes.data ?? []).filter((m) => m.reviewDue !== null && m.reviewDue <= now)
+      .length,
+    subjects,
+    weekBySubject: stats.data?.weekBySubject ?? {},
+    events: (events.data ?? []).map((e) => ({
+      title: e.title,
+      kind: e.kind,
+      startsAt: e.startsAt,
+      subjectId: e.subjectId,
+    })),
+  })
   const quick = QUICK_HELPERS.flatMap((id) => agents.data?.find((a) => a.id === id) ?? [])
   const placeholder =
     agents.data?.find((a) => a.id === helper)?.placeholder ?? 'Ask anything you are studying'
@@ -327,6 +343,40 @@ export function Today() {
           hint="due for review"
         />
       </div>
+
+      {next.length ? (
+        <Card className="mb-4">
+          <p className="border-b border-line px-4 py-2.5 font-semibold">Study next</p>
+          <ol>
+            {next.map((item, i) => {
+              const subject = subjects.find((x) => x.id === item.subjectId)
+              return (
+                <li key={item.id} className="border-b border-line last:border-b-0">
+                  <Link
+                    to={item.to}
+                    className="group flex items-center gap-3 px-4 py-2.5 hover:bg-sunken"
+                  >
+                    <span className="w-4 text-ink-3 tabular-nums">{i + 1}</span>
+                    {subject ? (
+                      <SubjectDot colour={subject.colour} />
+                    ) : (
+                      <span className="size-2 shrink-0" aria-hidden />
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-ink">{item.title}</span>
+                      <span className="block truncate text-ink-3">{item.reason}</span>
+                    </span>
+                    <ArrowRight
+                      className="size-3.5 text-ink-3 opacity-0 transition-opacity group-hover:opacity-100"
+                      aria-hidden
+                    />
+                  </Link>
+                </li>
+              )
+            })}
+          </ol>
+        </Card>
+      ) : null}
 
       <div className="mb-4 grid grid-cols-3 gap-4">
         <Stat
