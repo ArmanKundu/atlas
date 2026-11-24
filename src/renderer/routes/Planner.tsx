@@ -1,9 +1,18 @@
 import { useMemo, useState } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, Plus, Trash2, WandSparkles } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Repeat,
+  Trash2,
+  WandSparkles,
+} from 'lucide-react'
 import { autoPlan } from '@shared/auto-plan'
 import { EVENT_KINDS, type CalendarEvent, type Todo } from '@shared/models'
 import { Button, IconButton } from '@/design/Button'
 import { Dialog } from '@/design/Dialog'
+import { WeeklyClasses } from '@/features/planner/WeeklyClasses'
 import { Field, Input, Select, Textarea } from '@/design/Form'
 import { useToast } from '@/design/Toast'
 import { db, useAction, useLive } from '@/lib/api'
@@ -57,6 +66,7 @@ const nowMs = (): number => Date.now()
 export function Planner() {
   const subjects = useSubjects()
   const toast = useToast()
+  const [weeklyOpen, setWeeklyOpen] = useState(false)
   const [weekStart, setWeekStart] = useState(() => startOfWeek(Date.now()))
   const [draft, setDraft] = useState<Draft | null>(null)
   const [newTodo, setNewTodo] = useState<Record<string, string>>({})
@@ -201,6 +211,12 @@ export function Planner() {
             onClick={() => void planWeek.run()}
           >
             {planWeek.pending ? 'Planning…' : plannedAhead.length ? 'Replan week' : 'Plan my week'}
+          </Button>
+          <Button
+            icon={<Repeat className="size-3.5" aria-hidden />}
+            onClick={() => setWeeklyOpen(true)}
+          >
+            Weekly classes
           </Button>
           <Button onClick={() => setWeekStart(startOfWeek(Date.now()))}>Today</Button>
           <IconButton label="Previous week" onClick={() => setWeekStart(new Date(from - 7 * DAY))}>
@@ -440,6 +456,7 @@ export function Planner() {
         </div>
       </div>
 
+      <WeeklyClasses open={weeklyOpen} onOpenChange={setWeeklyOpen} />
       <Dialog
         open={draft !== null}
         onOpenChange={(open) => !open && setDraft(null)}

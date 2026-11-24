@@ -507,3 +507,13 @@ latest answers. If Compass has signed you out, it says so and asks you to reconn
 the data stay in the profile folder, never in the repo. Turning the answers into the calendar,
 grades table, lesson plans and news is the next step, built against the real map from a first
 sign-in. Compass has no official student API, so this can break when Compass changes its site.
+
+## D-056 Weekly classes (2026-11-25)
+
+The Planner has a Weekly classes button for tutoring and anything else on the same day and time
+each week between two dates. When the time changes next term you add a second row with its own
+dates, which keeps the model simple (no rules like "every second week"). Saving writes each week's
+class into the calendar as a normal lesson event marked `weekly:<id>:<date>`, so the Planner,
+Today, reminders and Plan my week all see it with no special code. Editing or removing a class
+only replaces or removes the weeks still to come; past weeks stay as a record. Classes are kept in
+the profile's settings, never in the repo.
