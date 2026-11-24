@@ -482,3 +482,13 @@ skipping anything already booked. Subjects get blocks by need: a nearer exam or 
 so far this week, both mean more. The same subject never runs twice in a row on one day. Blocks are
 marked as auto-planned, so "Replan week" and "Clear plan" only touch those that have not happened
 yet, never study blocks you added yourself. The logic is in `src/shared/auto-plan.ts` with tests.
+
+## D-054 Reminders (2026-11-25)
+
+Atlas sends a system notification ten minutes before a study block, lesson or other timed event,
+the day before something is due, and both the day before and an hour before a SAC or exam.
+All-day and finished events get none. The main process checks every 30 seconds and only fires
+reminders that fell due since the last check, capped at five minutes back, so waking the laptop
+never releases a pile of old ones. Clicking a notification opens the Planner. There is an on/off
+switch under Settings, Calendar. Atlas has to be open for reminders to arrive. The rules are in
+`src/shared/reminders.ts` with tests.

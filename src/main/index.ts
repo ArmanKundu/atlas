@@ -16,6 +16,7 @@ import { APP_NAME, APP_SCHEME } from '@shared/constants'
 import { extractText } from './extract-text'
 import { AiService } from './ai/service'
 import { CalendarSync } from './calendar/sync'
+import { Reminders } from './reminders'
 import { SecretStore } from './ai/secrets'
 import { broadcast, registerAppHandlers } from './ipc/handlers/app'
 import { registerDataHandlers } from './ipc/handlers/data'
@@ -159,6 +160,7 @@ async function main(): Promise<void> {
       shell.showItemInFolder(path)
   })
   updater.start()
+  new Reminders(profiles, log).start()
 
   const videos = new VideoExporter({
     devServerUrl,

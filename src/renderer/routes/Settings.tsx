@@ -22,6 +22,7 @@ import { changed, useAction, useLive } from '@/lib/api'
 import { useAppState } from '@/lib/app-state'
 import { cn } from '@/lib/cn'
 import { call } from '@/lib/ipc'
+import { useSetting } from '@/lib/settings'
 import { globalShortcuts } from '@/lib/keys'
 import { Mascot, MascotTile } from '@/mascot/Mascot'
 import {
@@ -439,7 +440,32 @@ function CalendarTab() {
           </ErrorState>
         ) : null}
       </Section>
+      <RemindersSection />
     </>
+  )
+}
+
+function RemindersSection() {
+  const [enabled, setEnabled] = useSetting('reminders.enabled', true)
+  return (
+    <Section title="Reminders">
+      <Card>
+        <Row
+          label="Notifications"
+          hint="Ten minutes before a study block or lesson, and the day before and an hour before a SAC or exam. Atlas needs to be open."
+        >
+          <Segmented
+            label="Notifications"
+            value={enabled ? 'on' : 'off'}
+            onChange={(value) => setEnabled(value === 'on')}
+            options={[
+              { value: 'on', label: 'On' },
+              { value: 'off', label: 'Off' },
+            ]}
+          />
+        </Row>
+      </Card>
+    </Section>
   )
 }
 
