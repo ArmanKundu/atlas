@@ -1,6 +1,15 @@
 import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { Atom, BookOpenCheck, Calculator, PenLine, Plus, Trash2, TrendingUp } from 'lucide-react'
+import {
+  Atom,
+  BookOpenCheck,
+  Calculator,
+  FlaskConical,
+  PenLine,
+  Plus,
+  Trash2,
+  TrendingUp,
+} from 'lucide-react'
 import { SUBJECT_COLOURS, SUBJECT_KINDS, type Subject } from '@shared/models'
 import { Button, IconButton } from '@/design/Button'
 import { Field, Input, Select, SubjectDot } from '@/design/Form'
@@ -41,7 +50,10 @@ function toolsFor(subject: Subject): { to: string; label: string; icon: typeof A
   if (subject.kind === 'essay' || /english|literature/.test(name))
     tools.push({ to: '/essay', label: 'Essay workspace', icon: PenLine })
   if (name.includes('chem'))
-    tools.push({ to: '/periodic-table', label: 'Periodic table', icon: Atom })
+    tools.push(
+      { to: '/periodic-table', label: 'Periodic table', icon: Atom },
+      { to: '/data-book', label: 'Data book', icon: FlaskConical },
+    )
   if (subject.kind === 'maths' || subject.kind === 'science' || subject.kind === 'accounting')
     tools.push({ to: '/calculator', label: 'Calculator', icon: Calculator })
   tools.push({ to: '/results', label: 'Results', icon: TrendingUp })

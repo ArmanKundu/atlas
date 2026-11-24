@@ -20,7 +20,7 @@ Phases follow `BUILD_PROMPT.md` §14; extra work the owner asked for is listed a
 - [x] **Phone scanner like Genius Scan:** automatic page edges and crop, straightened pages, page-by-page capture, filters, better design; scans can go straight to the shared library.
 - [~] **Whiteboard for maths, chemistry and biology:** live "drafting" view while the AI works, accurate shapes (squares, right angles, labels outside lines), diagrams for each subject. _Shapes and the drafting view are done; not yet tried with a live AI stream._
 - [x] **Test the packaged app,** not only the development build. _macOS Intel build tested (setup, PDF import and reading, scanner). Apple silicon and Windows builds are made but not run here._
-- [~] **Later: subject tools.** Graphing calculator (Maths), scientific calculator, data booklet and periodic table (Chemistry). The owner will send inspiration. Done: Calculator page (scientific with data-book constants, DEG/RAD, history; grapher for four functions) and the Periodic table. Still to do: the full data booklet, a CAS-style grapher (intersections, tables).
+- [~] **Later: subject tools.** Graphing calculator (Maths), scientific calculator, data booklet and periodic table (Chemistry). The owner will send inspiration. Done: Calculator page (scientific with data-book constants, DEG/RAD, history; grapher for four functions) and the Periodic table. Data book done (D-047). Still to do: a CAS-style grapher (intersections, tables).
 
 ## Phases
 
@@ -37,7 +37,7 @@ Phases follow `BUILD_PROMPT.md` §14; extra work the owner asked for is listed a
 - [~] **11. Today.** Ask box, progress, next exam, shortcuts. _Still to do: "study next" ranking._
 - [~] **12. Assistant.** 26 helpers, answers grounded in your files with sources. _Still to do: attachments, share as image, per-chat AI choice._
 - [~] **13. Exam builder.** Practice papers in the official layout, PDF export, maths and chemistry notation. _Still to do: .tex export, CAS checks, drawing from your question bank, the owner's crash course._
-- [~] **14. Subject specifics.** Essay workspace (English), LaTeX answers and CAS check (Maths), data book (Chemistry), ledgers and statements (Accounting). Done: Accounting workbook (general journal, ledger with running balances, trial balance, income statement and balance sheet), the English essay workspace (plan, timed write, quick checks, tutor feedback) and a tools row on each subject's Overview. Still to do: LaTeX/CAS, full data book.
+- [~] **14. Subject specifics.** Essay workspace (English), LaTeX answers and CAS check (Maths), data book (Chemistry), ledgers and statements (Accounting). Done: Accounting workbook (general journal, ledger with running balances, trial balance, income statement and balance sheet), the English essay workspace (plan, timed write, quick checks, tutor feedback) the Chemistry data book (constants, units, formulas, electrochemical series with a cell builder, indicators, IR and NMR data) and a tools row on each subject's Overview. Still to do: LaTeX/CAS.
 - [~] **15. Packs and sharing.** Shared library for your group (Supabase, invite code, share, remix). _Still to do: export and import subject packs; large files over 50 MB._
 - [~] **16. Updates and releases.** Tag-triggered Mac and Windows installers on GitHub, README. In-app update bar with a data copy first. _Still to do: signing._
 - [~] **17. Compass.** Calendar sync from the iCal link. _Still to do: full Compass connection (below), local MCP server._

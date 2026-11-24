@@ -414,3 +414,13 @@ against the VCE criteria for that kind of piece and returns strengths, improveme
 one paragraph lifted, a next step and a score out of 10; the last feedback is kept with the essay.
 Essays live in settings on this computer (students' own drafts, never shared), saved 0.6 s after
 typing stops. Reached from the English Overview and the command palette.
+
+## D-047 Chemistry data book (2026-11-25)
+
+A data book page with five sections: constants and units, the electrochemical series, formulas,
+indicators and spectroscopy (IR, ¹H and ¹³C NMR ranges). Values are standard textbook data at 25 °C,
+typed in by hand (no copying from a VCAA data book); the page says to use the exam's own data book
+when values differ. Two interactive pieces: clicking two half-equations builds a galvanic cell
+(higher E° is reduced at the cathode, E°cell = E°cathode − E°anode), and entering the pH at
+equivalence highlights indicators whose range is within 0.5 of it. Reached from the Chemistry
+Overview, the Periodic table header and the palette.

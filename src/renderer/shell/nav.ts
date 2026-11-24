@@ -6,6 +6,7 @@ import {
   Clapperboard,
   Dumbbell,
   FileText,
+  FlaskConical,
   GraduationCap,
   House,
   Layers,
@@ -135,6 +136,21 @@ export const NAV_SECONDARY: NavItem[] = [
 
 /** Places reached from inside another page (Exam builder lives in Exam); still in the palette. */
 export const NAV_NESTED: NavItem[] = [
+  {
+    to: '/data-book',
+    label: 'Chemistry data book',
+    icon: FlaskConical,
+    keywords: [
+      'electrochemical series',
+      'constants',
+      'formulas',
+      'indicators',
+      'nmr',
+      'infrared',
+      'reduction potential',
+      'cell',
+    ],
+  },
   {
     to: '/essay',
     label: 'Essay workspace',

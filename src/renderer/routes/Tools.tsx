@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { Page, PageHeader } from '@/design/Page'
 import { EmptyState } from '@/design/States'
 import { Locked } from '@/features/access/Locked'
@@ -5,6 +6,7 @@ import { useFeatures } from '@/features/access/useFeatures'
 import { PeriodicTable } from '@/features/chemistry/PeriodicTable'
 import { CalculatorView } from '@/features/calculator/CalculatorView'
 import { DrillsView } from '@/features/drills/DrillsView'
+import { DataBook } from '@/features/chemistry/DataBook'
 import { EssayView } from '@/features/essay/EssayView'
 import { AccountingView } from '@/features/accounting/AccountingView'
 import { ChatView } from '@/features/chat/ChatView'
@@ -62,6 +64,14 @@ export function PeriodicTableRoute() {
       <PageHeader
         title="Periodic table"
         description="Every element, coloured by family or by a trend. Pick one for its electron configuration, shells and properties."
+        actions={
+          <Link
+            to="/data-book"
+            className="rounded-md px-2.5 py-1.5 text-ink-2 hover:bg-hover hover:text-ink"
+          >
+            Data book
+          </Link>
+        }
       />
       <PeriodicTable />
     </Page>
@@ -112,6 +122,18 @@ export function EssayRoute() {
         description="Plan your contention and paragraphs, write against the clock, then check your piece and get feedback against the VCE criteria."
       />
       <EssayView />
+    </Page>
+  )
+}
+
+export function DataBookRoute() {
+  return (
+    <Page width="full" className="max-w-[1280px]">
+      <PageHeader
+        title="Chemistry data book"
+        description="Constants, units, formulas, the electrochemical series with a cell builder, indicators and spectroscopy data."
+      />
+      <DataBook />
     </Page>
   )
 }

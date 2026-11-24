@@ -26,6 +26,7 @@ import { Shared } from '@/routes/Shared'
 import {
   AccountingRoute,
   EssayRoute,
+  DataBookRoute,
   AssistantRoute,
   CalculatorRoute,
   DrillsRoute,
@@ -86,6 +87,7 @@ const router = createHashRouter([
         element: <AccountingRoute />,
         handle: { crumb: 'Accounting workbook' },
       },
+      { path: 'data-book', element: <DataBookRoute />, handle: { crumb: 'Data book' } },
       { path: 'essay', element: <EssayRoute />, handle: { crumb: 'Essay workspace' } },
       { path: 'drills', element: <DrillsRoute />, handle: { crumb: 'Drills' } },
       { path: 'calculator', element: <CalculatorRoute />, handle: { crumb: 'Calculator' } },
