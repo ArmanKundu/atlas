@@ -437,3 +437,12 @@ mistakes rank highest, then SACs and exams in the next 14 days (sooner is higher
 with an exam within 60 days (sooner, and less studied this week, is higher), then due flashcards,
 then subjects with little study this week. Each row says why and links to the place to do it. The
 card is hidden when there is nothing to suggest.
+
+## D-049 Scanned work goes straight into the review loop (2026-11-25)
+
+Each scan that arrives in the scan dialog now has "Find my mistakes" instead of sending the student
+to the chat. Atlas waits up to a minute for the page text, sends it to a new `scan_mistakes` AI
+task that returns a JSON list (question, mistake type, what went wrong, the fix), and logs each as
+a mistake due for review in three days, filed in the scan's subject. The reply is parsed
+tolerantly and bad entries are dropped (tested). If the pages have no readable text, it falls back
+to the tutor chat, which can look at the images. Mistakes then show in Today's "Study next" when due.

@@ -34,7 +34,7 @@ Phases follow `BUILD_PROMPT.md` §14; extra work the owner asked for is listed a
 - [~] **8. Practice.** Questions page, practice sessions (weakest first), self-marking, mistakes log. _Spaced review of mistakes done (D-048). Still to do: mastery per topic._
 - [~] **9. Flashcards and notes.** Spaced repetition, Markdown notes with maths. _Still to do: formula sheet and data book view._
 - [~] **10. Timer and stats.** Focus timer, streaks, study goal. _Still to do: menu-bar timer, hours-vs-results chart._
-- [~] **11. Today.** Ask box, progress, next exam, shortcuts. _"Study next" ranking done (D-048)._
+- [x] **11. Today.** Ask box, progress, next exam, shortcuts. _"Study next" ranking done (D-048)._
 - [~] **12. Assistant.** 26 helpers, answers grounded in your files with sources. _Still to do: attachments, share as image, per-chat AI choice._
 - [~] **13. Exam builder.** Practice papers in the official layout, PDF export, maths and chemistry notation. _Still to do: .tex export, CAS checks, drawing from your question bank, the owner's crash course._
 - [~] **14. Subject specifics.** Essay workspace (English), LaTeX answers and CAS check (Maths), data book (Chemistry), ledgers and statements (Accounting). Done: Accounting workbook (general journal, ledger with running balances, trial balance, income statement and balance sheet), the English essay workspace (plan, timed write, quick checks, tutor feedback) the Chemistry data book (constants, units, formulas, electrochemical series with a cell builder, indicators, IR and NMR data) and a tools row on each subject's Overview. Still to do: LaTeX/CAS.
@@ -73,7 +73,7 @@ Phases follow `BUILD_PROMPT.md` §14; extra work the owner asked for is listed a
 - [x] Whiteboard explainer with an on-device voice (Kokoro)
 - [x] Atlas built-in AI (Qwen3 via node-llama-cpp)
 - [x] Scan with your phone (QR, PDF or photos, Check my work)
-- [ ] Scanner: mistakes found in a scan go straight into the review loop and study plan without asking in chat
+- [~] Scanner: mistakes found in a scan go straight into the review loop and study plan without asking in chat. _Done (D-049): "Find my mistakes" logs them for spaced review. Not yet tried with a live AI and phone._
 
 ## Next (owner's requests, 24 Nov)
 

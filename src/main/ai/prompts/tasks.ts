@@ -16,6 +16,7 @@ export type CompleteTask =
   | 'booklet'
   | 'feynman'
   | 'essay'
+  | 'scan_mistakes'
 
 /** System prompts for one-shot jobs. Each states the exact output format the app parses. */
 export const TASK_PROMPTS: Record<CompleteTask, string> = {
@@ -132,6 +133,13 @@ Take the weakest sentence or two and show a stronger version, with one line on w
 ### Next draft
 One line starting "Focus on:" with the single change that would lift the mark most.
 Finish with a line "Score: <n>/10".`,
+
+  scan_mistakes: `${HOUSE_RULES}
+
+Task: the text below is the student's own worked answers, scanned from paper (it may include the questions, and may have OCR errors). Mark it as a careful teacher and list every answer that is wrong or loses marks. Ignore OCR noise; do not invent questions that are not there. If you cannot tell what an answer was, leave it out.
+Output ONLY a JSON array, no commentary and no code fence, in this exact shape:
+[{"question": "question number or a few words naming it", "type": "concept|careless|command_term|working|knowledge_gap|time", "note": "what went wrong, in one sentence", "fix": "what to do next time, in one sentence"}]
+Output [] if everything is right.`,
 
   title: `Write a title of at most six words for a conversation that starts with the message below. Output only the title, with no quotes and no full stop.`,
 }

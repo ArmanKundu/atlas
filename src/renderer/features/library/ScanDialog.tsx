@@ -12,16 +12,22 @@ import {
 } from 'lucide-react'
 import { canWrite } from '@shared/community'
 import { groupSubjectFor } from '@shared/group-subjects'
+import { mistakeNote, parseScanMistakes } from '@shared/scan-mistakes'
 import type { ScanSession } from '@shared/scanner'
 import { Button } from '@/design/Button'
 import { Dialog } from '@/design/Dialog'
 import { Select } from '@/design/Form'
 import { ErrorState } from '@/design/States'
 import { useToast } from '@/design/Toast'
-import { changed } from '@/lib/api'
+import { changed, db } from '@/lib/api'
 import { useSubjects } from '@/lib/app-state'
 import { call, subscribe } from '@/lib/ipc'
 import { processImportQueue } from './ingest'
+
+/** A mistake found in a scan first comes back for review in three days. */
+function firstReviewDate(): number {
+  return Date.now() + 3 * 86_400_000
+}
 
 interface Received {
   id: string
@@ -133,6 +139,62 @@ export function ScanDialog({
       }),
     [toast],
   )
+
+  const [finding, setFinding] = useState<string | null>(null)
+  const [found, setFound] = useState<Record<string, number>>({})
+
+  /** Reads the scanned pages, asks the tutor for the wrong answers and logs them as mistakes. */
+  const findMistakes = async (item: Received): Promise<void> => {
+    setFinding(item.id)
+    setError(null)
+    try {
+      // Text recognition runs in the background after a scan arrives; wait for it briefly.
+      let text = ''
+      for (let i = 0; i < 20 && text.trim().length < 40; i++) {
+        if (i > 0) await new Promise((r) => setTimeout(r, 3000))
+        const pages = await call('library:pages', { sourceId: item.id })
+        text = pages.map((p) => `--- Page ${p.number} ---\n${p.text}`).join('\n\n')
+      }
+      if (text.trim().length < 40) {
+        toast({
+          title: 'No readable text yet',
+          description: 'Opening the tutor instead, who can look at the pages.',
+        })
+        check(item)
+        return
+      }
+      const res = await call('ai:complete', {
+        task: 'scan_mistakes',
+        prompt: `Scan: ${item.title}\n\n${text.slice(0, 60_000)}`,
+        subjectId: folder || null,
+      })
+      const mistakes = parseScanMistakes(res.text)
+      const due = firstReviewDate()
+      for (const m of mistakes)
+        await db.create('mistakes', {
+          subjectId: folder || null,
+          type: m.type,
+          note: mistakeNote(m, item.title),
+          fix: m.fix || null,
+          status: 'open',
+          reviewDue: due,
+        })
+      setFound((f) => ({ ...f, [item.id]: mistakes.length }))
+      toast({
+        title: mistakes.length
+          ? `${mistakes.length} mistake${mistakes.length === 1 ? '' : 's'} added to your review list`
+          : 'No mistakes found',
+        description: mistakes.length
+          ? 'They come back for review in 3 days, in Questions → Mistakes.'
+          : 'Everything the tutor could read looks right.',
+        tone: 'success',
+      })
+    } catch (cause) {
+      setError(`Couldn't check the scan: ${cause instanceof Error ? cause.message : String(cause)}`)
+    } finally {
+      setFinding(null)
+    }
+  }
 
   const check = (item: Received): void => {
     onOpenChange(false)
@@ -265,14 +327,29 @@ export function ScanDialog({
               >
                 {sharedIds.has(item.id) ? 'Shared' : sharing === item.id ? 'Sharing…' : 'Share'}
               </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                icon={<Sparkles className="size-3.5" aria-hidden />}
-                onClick={() => check(item)}
-              >
-                Check my work
-              </Button>
+              {found[item.id] !== undefined ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    onOpenChange(false)
+                    void navigate('/questions?tab=mistakes')
+                  }}
+                >
+                  {found[item.id]} to review
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  title="The tutor marks the page and logs what you got wrong for spaced review."
+                  disabled={finding !== null}
+                  icon={<Sparkles className="size-3.5" aria-hidden />}
+                  onClick={() => void findMistakes(item)}
+                >
+                  {finding === item.id ? 'Checking…' : 'Find my mistakes'}
+                </Button>
+              )}
             </motion.div>
           ))}
         </div>
