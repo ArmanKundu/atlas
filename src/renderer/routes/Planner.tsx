@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Plus, Trash2, WandSparkles } from 'lucide-react'
+import { autoPlan } from '@shared/auto-plan'
 import { EVENT_KINDS, type CalendarEvent, type Todo } from '@shared/models'
 import { Button, IconButton } from '@/design/Button'
 import { Dialog } from '@/design/Dialog'
 import { Field, Input, Select, Textarea } from '@/design/Form'
+import { useToast } from '@/design/Toast'
 import { db, useAction, useLive } from '@/lib/api'
 import { useSubjects } from '@/lib/app-state'
 import { cn } from '@/lib/cn'
+import { call } from '@/lib/ipc'
 
 const HOUR_START = 7
 const HOUR_END = 22
@@ -47,8 +50,13 @@ interface Draft {
 }
 
 /** Week planner (reference 4): a to-do column and a week grid that events and study blocks sit on. */
+/** Marks blocks made by "Plan my week", so replanning never removes study blocks you added. */
+const AUTO_PLAN_NOTE = 'Auto-planned by Atlas'
+const nowMs = (): number => Date.now()
+
 export function Planner() {
   const subjects = useSubjects()
+  const toast = useToast()
   const [weekStart, setWeekStart] = useState(() => startOfWeek(Date.now()))
   const [draft, setDraft] = useState<Draft | null>(null)
   const [newTodo, setNewTodo] = useState<Record<string, string>>({})
@@ -80,6 +88,64 @@ export function Planner() {
     if (draft.id) await db.update('calendarEvents', draft.id, values)
     else await db.create('calendarEvents', values)
     setDraft(null)
+  })
+
+  // Auto-planned blocks still to come this week; "Plan my week" replaces these, never your own.
+  const plannedAhead = weekEvents.filter(
+    (e) =>
+      e.source === 'planner' &&
+      e.kind === 'study_block' &&
+      e.notes === AUTO_PLAN_NOTE &&
+      !e.done &&
+      e.startsAt > nowMs(),
+  )
+  const planWeek = useAction(async () => {
+    const now = nowMs()
+    const stats = await call('stats:summary')
+    const all = events.data ?? []
+    for (const e of plannedAhead) await db.remove('calendarEvents', e.id)
+    const removed = new Set(plannedAhead.map((e) => e.id))
+    const blocks = autoPlan({
+      weekStart: from,
+      now,
+      subjects: subjects.map((subject) => {
+        const dates = [
+          ...subject.examDates.map((x) => x.date),
+          ...all
+            .filter((e) => e.subjectId === subject.id && (e.kind === 'sac' || e.kind === 'exam'))
+            .map((e) => e.startsAt),
+        ].filter((d) => d >= now)
+        return {
+          id: subject.id,
+          name: subject.name,
+          nextAssessment: dates.length ? Math.min(...dates) : null,
+          weekSeconds: stats.weekBySubject[subject.id] ?? 0,
+        }
+      }),
+      busy: all.filter((e) => !removed.has(e.id) && !e.allDay),
+    })
+    for (const b of blocks)
+      await db.create('calendarEvents', {
+        title: b.title,
+        kind: 'study_block',
+        subjectId: b.subjectId,
+        startsAt: b.startsAt,
+        endsAt: b.endsAt,
+        notes: AUTO_PLAN_NOTE,
+        source: 'planner',
+      })
+    toast({
+      title: blocks.length
+        ? `Planned ${blocks.length} study block${blocks.length === 1 ? '' : 's'}`
+        : 'No free time left this week',
+      description: blocks.length
+        ? 'More time goes to subjects with an assessment soon or little study so far.'
+        : undefined,
+      tone: blocks.length ? 'success' : undefined,
+    })
+  })
+  const clearPlan = useAction(async () => {
+    for (const e of plannedAhead) await db.remove('calendarEvents', e.id)
   })
 
   const openNew = (start: number, minutes = 60, title = '', kind: Draft['kind'] = 'event'): void =>
@@ -119,6 +185,23 @@ export function Planner() {
           </h1>
         </div>
         <div className="flex items-center gap-1.5">
+          {plannedAhead.length ? (
+            <Button
+              variant="ghost"
+              disabled={clearPlan.pending}
+              onClick={() => void clearPlan.run()}
+            >
+              Clear plan
+            </Button>
+          ) : null}
+          <Button
+            disabled={planWeek.pending || subjects.length === 0}
+            title={subjects.length ? undefined : 'Add a subject first'}
+            icon={<WandSparkles className="size-3.5" aria-hidden />}
+            onClick={() => void planWeek.run()}
+          >
+            {planWeek.pending ? 'Planning…' : plannedAhead.length ? 'Replan week' : 'Plan my week'}
+          </Button>
           <Button onClick={() => setWeekStart(startOfWeek(Date.now()))}>Today</Button>
           <IconButton label="Previous week" onClick={() => setWeekStart(new Date(from - 7 * DAY))}>
             <ChevronLeft className="size-4" aria-hidden />

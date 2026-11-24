@@ -41,7 +41,7 @@ Phases follow `BUILD_PROMPT.md` §14; extra work the owner asked for is listed a
 - [~] **15. Packs and sharing.** Shared library for your group (Supabase, invite code, share, remix). _Still to do: export and import subject packs; large files over 50 MB._
 - [~] **16. Updates and releases.** Tag-triggered Mac and Windows installers on GitHub, README. In-app update bar with a data copy first. _Still to do: signing._
 - [~] **17. Compass.** Calendar sync from the iCal link. _Still to do: full Compass connection (below), local MCP server._
-- [~] **18. Planner.** Calendar, to-dos, school events. _Still to do: notifications, exam mode in the planner, auto-plan._
+- [~] **18. Planner.** Calendar, to-dos, school events. "Plan my week" auto-plans study blocks by need. _Still to do: notifications, exam mode in the planner._
 - [ ] **19. Annotations and marking.** Annotate PDFs and notes; submit a written paper; auto-crop answers; AI marking overlay; paper history.
 - [ ] **20. Assistant that acts.** Tools with approval (make flashcards, start a timer, plan a week), memory, daily briefing, weekly review.
 - [x] **21. Results.** Grade tracker with what-if: weighted marks per subject, what-if sliders on what is left, a goal and the average needed.

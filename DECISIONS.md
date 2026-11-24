@@ -473,3 +473,12 @@ Mastered needs at least three questions done and an average of 80% or more; unde
 Hovering shows how many questions are done and the average. Topics with no tagged questions show
 nothing, so a new subject stays clean. Also fixed in passing: some new pages used a `warning`
 colour class that does not exist (the token is `warn`), so amber highlights were invisible.
+
+## D-053 Plan my week (2026-11-25)
+
+The Planner has a "Plan my week" button. It fills free time in the rest of the shown week with
+45-minute study blocks: two on weekday evenings (4 to 8 pm) and three on weekends (10 am to 5 pm),
+skipping anything already booked. Subjects get blocks by need: a nearer exam or SAC, and less study
+so far this week, both mean more. The same subject never runs twice in a row on one day. Blocks are
+marked as auto-planned, so "Replan week" and "Clear plan" only touch those that have not happened
+yet, never study blocks you added yourself. The logic is in `src/shared/auto-plan.ts` with tests.
