@@ -13,6 +13,7 @@ import {
   Library,
   MessageCircle,
   NotebookPen,
+  PenLine,
   Settings,
   ShieldCheck,
   Timer,
@@ -134,6 +135,20 @@ export const NAV_SECONDARY: NavItem[] = [
 
 /** Places reached from inside another page (Exam builder lives in Exam); still in the palette. */
 export const NAV_NESTED: NavItem[] = [
+  {
+    to: '/essay',
+    label: 'Essay workspace',
+    icon: PenLine,
+    keywords: [
+      'english',
+      'essay',
+      'text response',
+      'argument analysis',
+      'comparative',
+      'writing',
+      'contention',
+    ],
+  },
   {
     to: '/accounting',
     label: 'Accounting workbook',

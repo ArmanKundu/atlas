@@ -401,3 +401,16 @@ settings, not a DB entity: it is practice working, not study content, so it stay
 The example month is invented. Each subject's Overview now shows a row of its tools (workbook,
 periodic table, calculator, results). The page is reached from there and the command palette, to
 keep the sidebar from growing.
+
+## D-046 Essay workspace (2026-11-25)
+
+English gets a three-step workspace: Plan (title, kind of piece, prompt, contention, up to five
+body paragraphs with point and evidence), Write (the draft beside the plan, word count and an
+optional 20/40/60/90-minute clock) and Feedback. Feedback first runs quick checks with no AI:
+length, paragraph count, number of quotes, average sentence length, first person (not for creative
+pieces) and lower-case words used four or more times (names are skipped). They are worded as
+signals, not marks. "Get feedback" sends the plan and draft to a new `essay` AI task that marks
+against the VCE criteria for that kind of piece and returns strengths, improvements with quotes,
+one paragraph lifted, a next step and a score out of 10; the last feedback is kept with the essay.
+Essays live in settings on this computer (students' own drafts, never shared), saved 0.6 s after
+typing stops. Reached from the English Overview and the command palette.

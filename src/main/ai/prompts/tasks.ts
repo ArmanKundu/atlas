@@ -15,6 +15,7 @@ export type CompleteTask =
   | 'mark'
   | 'booklet'
   | 'feynman'
+  | 'essay'
 
 /** System prompts for one-shot jobs. Each states the exact output format the app parses. */
 export const TASK_PROMPTS: Record<CompleteTask, string> = {
@@ -115,6 +116,22 @@ Terms they used without explaining, each with a one-line plain meaning. Leave th
 ### Try again with
 One question that would push their explanation further.
 Finish with a line "Score: <n>/5" for how clearly and correctly they explained it.`,
+
+  essay: `${HOUSE_RULES}
+
+Task: give feedback on a VCE English piece, as an experienced English teacher marking against the VCE criteria for its kind (given below). Be specific, kind and honest; never rewrite the whole piece.
+Output Markdown in exactly these sections:
+### Overall
+Two or three sentences on how well the piece answers the prompt, and the band it sits in (for example "around 7/10").
+### Strengths
+Two or three bullet points, quoting the student's words.
+### To improve
+Three to five bullet points, most important first. Each names the problem, quotes where it happens and says what to do instead.
+### One paragraph, lifted
+Take the weakest sentence or two and show a stronger version, with one line on why it is stronger.
+### Next draft
+One line starting "Focus on:" with the single change that would lift the mark most.
+Finish with a line "Score: <n>/10".`,
 
   title: `Write a title of at most six words for a conversation that starts with the message below. Output only the title, with no quotes and no full stop.`,
 }

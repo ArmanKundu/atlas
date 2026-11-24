@@ -458,6 +458,7 @@ export const ipcContract = {
         'mark',
         'booklet',
         'feynman',
+        'essay',
       ]),
       prompt: z.string().min(1).max(400_000),
       subjectId: id.nullable().optional(),

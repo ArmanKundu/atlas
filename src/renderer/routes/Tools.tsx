@@ -5,6 +5,7 @@ import { useFeatures } from '@/features/access/useFeatures'
 import { PeriodicTable } from '@/features/chemistry/PeriodicTable'
 import { CalculatorView } from '@/features/calculator/CalculatorView'
 import { DrillsView } from '@/features/drills/DrillsView'
+import { EssayView } from '@/features/essay/EssayView'
 import { AccountingView } from '@/features/accounting/AccountingView'
 import { ChatView } from '@/features/chat/ChatView'
 import { FlashcardsView } from '@/features/flashcards/FlashcardsView'
@@ -99,6 +100,18 @@ export function AccountingRoute() {
         description="Journal transactions and Atlas posts the ledger, the trial balance, the income statement and the balance sheet, so you can check your own working."
       />
       <AccountingView />
+    </Page>
+  )
+}
+
+export function EssayRoute() {
+  return (
+    <Page width="full" className="max-w-[1180px]">
+      <PageHeader
+        title="Essay workspace"
+        description="Plan your contention and paragraphs, write against the clock, then check your piece and get feedback against the VCE criteria."
+      />
+      <EssayView />
     </Page>
   )
 }
