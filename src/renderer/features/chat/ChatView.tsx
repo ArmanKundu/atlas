@@ -1,8 +1,20 @@
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { ArrowUp, Copy, Layers, NotebookPen, Plus, Square, Trash2, Wand2 } from 'lucide-react'
+import {
+  ArrowUp,
+  BookOpen,
+  Check,
+  ChevronDown,
+  Copy,
+  Layers,
+  NotebookPen,
+  Plus,
+  Square,
+  Trash2,
+  Wand2,
+} from 'lucide-react'
 import { AUTO_HELPER, pickHelper } from '@shared/helper-pick'
-import type { AgentInfo, Chat, ChatMessage } from '@shared/models'
+import type { AgentInfo, Chat, ChatMessage, ChatSource } from '@shared/models'
 import { Button, IconButton } from '@/design/Button'
 import { Badge } from '@/design/Form'
 import { Markdown } from '@/design/Markdown'
@@ -10,9 +22,13 @@ import { ErrorState } from '@/design/States'
 import { useToast } from '@/design/Toast'
 import { changed, db, useAction, useLive } from '@/lib/api'
 import { cn } from '@/lib/cn'
+import { useAppState } from '@/lib/app-state'
+import { greetingFor } from '@/lib/greeting'
 import { call, subscribe } from '@/lib/ipc'
+import { useNow } from '@/lib/now'
 import { Buddy } from '@/mascot/Buddy'
 import { providerName } from '@/features/ai/names'
+import { MicButton } from '@/features/voice/MicButton'
 import { agentIcon } from './agents'
 import { HelperPicker } from './HelperPicker'
 import { ShareActionCard } from '@/features/shared/ShareActionCard'
@@ -41,6 +57,90 @@ function parseCards(text: string): { front: string; back: string }[] {
       ? [{ front: card.front, back: card.back }]
       : []
   })
+}
+
+/** When each reply in this session finished, for "Worked for 12s". */
+const finishedAt = new Map<string, number>()
+
+function seconds(ms: number): string {
+  const s = Math.max(1, Math.round(ms / 1000))
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`
+}
+
+/** "Thinking" with a running clock while the first words are on their way. */
+function Thinking({ since }: { since: number }) {
+  const now = useNow(250)
+  return (
+    <p className="flex items-center gap-2 text-ink-3">
+      <span className="atlas-shimmer font-medium">Thinking</span>
+      <span className="tabular-nums">{seconds(now - since)}</span>
+    </p>
+  )
+}
+
+/** A source chip that shows the passage it came from on hover or focus. */
+function SourceChip({ source }: { source: ChatSource }) {
+  return (
+    <span className="group/src relative inline-flex">
+      <Link
+        to={`/viewer/${source.sourceId}?page=${source.page}`}
+        className="inline-flex h-6 max-w-[240px] items-center gap-1.5 rounded-full bg-hover px-2 text-2xs text-ink-2 hover:bg-active hover:text-ink"
+      >
+        <span className="grid size-4 place-items-center rounded-full bg-surface font-mono text-[0.625rem] text-ink-2 ring-1 ring-line">
+          {source.n}
+        </span>
+        <span className="truncate">{source.title}</span>
+        <span className="shrink-0 text-ink-3">p.{source.page}</span>
+      </Link>
+      <span
+        role="tooltip"
+        className="pointer-events-none invisible absolute bottom-full left-0 z-20 mb-1.5 w-[300px] rounded-lg bg-surface p-3 text-2xs leading-4 text-ink-2 opacity-0 shadow-pop ring-1 ring-line transition-opacity group-focus-within/src:visible group-focus-within/src:opacity-100 group-hover/src:visible group-hover/src:opacity-100"
+      >
+        <span className="mb-1 flex items-center gap-1.5 font-medium text-ink">
+          <BookOpen className="size-3.5 shrink-0" aria-hidden />
+          <span className="truncate">{source.title}</span>
+          <span className="shrink-0 text-ink-3">page {source.page}</span>
+        </span>
+        <span className="line-clamp-4">{source.snippet}</span>
+      </span>
+    </span>
+  )
+}
+
+/** "Worked for 12s · used 3 of your resources", opening to the sources it read. */
+function WorkedFor({ message }: { message: ChatMessage }) {
+  const [open, setOpen] = useState(false)
+  const done = finishedAt.get(message.id)
+  const used = message.sources.length
+  if (!done && used === 0) return null
+  return (
+    <div className="flex flex-col gap-1.5">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        disabled={used === 0}
+        aria-expanded={open}
+        className="flex w-fit items-center gap-1.5 text-2xs text-ink-3 enabled:hover:text-ink-2"
+      >
+        <Check className="size-3.5" aria-hidden />
+        {done ? `Worked for ${seconds(done - message.createdAt)}` : 'Answered'}
+        {used > 0 ? ` · used ${used} of your resource${used === 1 ? '' : 's'}` : ''}
+        {used > 0 ? (
+          <ChevronDown
+            className={cn('size-3.5 transition-transform', open && 'rotate-180')}
+            aria-hidden
+          />
+        ) : null}
+      </button>
+      {open ? (
+        <div className="flex flex-wrap gap-1.5">
+          {message.sources.map((source) => (
+            <SourceChip key={source.n} source={source} />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  )
 }
 
 function MessageBubble({ message, subjectId }: { message: ChatMessage; subjectId: string | null }) {
@@ -88,10 +188,10 @@ function MessageBubble({ message, subjectId }: { message: ChatMessage; subjectId
   const streaming = message.status === 'streaming'
   return (
     <div className="group flex flex-col gap-1.5">
+      {streaming && !message.contentMd ? <Thinking since={message.createdAt} /> : null}
+      {message.status === 'done' ? <WorkedFor message={message} /> : null}
       {message.contentMd ? (
         <Markdown blocks={streaming ? LIVE_BLOCKS : CHAT_BLOCKS}>{message.contentMd}</Markdown>
-      ) : streaming ? (
-        <p className="animate-pulse-soft text-ink-3">Thinking…</p>
       ) : null}
       {message.status === 'error' ? (
         <ErrorState title="The reply stopped">{message.error ?? 'Try again.'}</ErrorState>
@@ -100,21 +200,12 @@ function MessageBubble({ message, subjectId }: { message: ChatMessage; subjectId
       {message.sources.length > 0 && !streaming ? (
         <div className="flex flex-wrap gap-1.5 pt-1">
           {message.sources.map((source) => (
-            <Link
-              key={source.n}
-              to={`/viewer/${source.sourceId}?page=${source.page}`}
-              title={source.snippet}
-              className="inline-flex h-6 max-w-[260px] items-center gap-1.5 rounded-md bg-hover px-2 text-2xs text-ink-2 hover:bg-active hover:text-ink"
-            >
-              <span className="font-mono">[{source.n}]</span>
-              <span className="truncate">{source.title}</span>
-              <span className="shrink-0 text-ink-3">p.{source.page}</span>
-            </Link>
+            <SourceChip key={source.n} source={source} />
           ))}
         </div>
       ) : null}
       {message.status === 'done' ? (
-        <div className="flex items-center gap-1 text-ink-3">
+        <div className="flex items-center gap-1 text-ink-3 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
           {message.provider ? <Badge>Written by {providerName(message.provider)}</Badge> : null}
           <IconButton
             label="Copy"
@@ -155,19 +246,38 @@ function MessageBubble({ message, subjectId }: { message: ChatMessage; subjectId
 }
 
 /**
- * The assistant: a list of saved chats, specialist agents, and a streaming conversation grounded
- * in the student's own library. Used full-page and inside a subject's Ask tab.
+ * The assistant: specialist helpers and a streaming conversation grounded in the student's own
+ * library. It is Atlas's home screen (history in the sidebar, the open chat in the address),
+ * docked beside any tool, and inside a subject's Ask tab (with its own history list).
  */
-export function ChatView({ subjectId = null }: { subjectId?: string | null }) {
-  const [params] = useSearchParams()
-  // A chat started elsewhere (the Today page) opens straight away.
-  const [activeId, setActiveId] = useState<string | null>(() => params.get('chat'))
+export function ChatView({
+  subjectId = null,
+  mode = 'subject',
+}: {
+  subjectId?: string | null
+  /** home: the main screen; dock: a narrow column beside a tool; subject: a subject's tab. */
+  mode?: 'home' | 'dock' | 'subject'
+}) {
+  const [params, setParams] = useSearchParams()
+  const home = mode === 'home'
+  const dock = mode === 'dock'
+  // A chat started elsewhere (the Today page, the sidebar) opens straight away.
+  const [activeId, setActiveId] = useState<string | null>(() => (dock ? null : params.get('chat')))
+  // On the home screen the address says which chat is open, so the sidebar can switch chats.
+  const urlKey = home ? `${params.get('chat') ?? ''}|${params.get('new') ?? ''}` : ''
+  const [seenKey, setSeenKey] = useState(urlKey)
+  if (urlKey !== seenKey) {
+    setSeenKey(urlKey)
+    setActiveId(params.get('chat'))
+  }
+  const { meta } = useAppState()
+  const now = useNow()
   const [loaded, setLoaded] = useState<{ chatId: string | null; items: ChatMessage[] }>({
     chatId: null,
     items: [],
   })
   // Another page can start a question, e.g. “Check my work” after a scan.
-  const [draft, setDraft] = useState(() => params.get('ask') ?? '')
+  const [draft, setDraft] = useState(() => (dock ? '' : (params.get('ask') ?? '')))
   const [agentId, setAgentId] = useState(AUTO_HELPER)
   const bottom = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -257,6 +367,7 @@ export function ChatView({ subjectId = null }: { subjectId?: string | null }) {
   useEffect(
     () =>
       subscribe('ai:finished', ({ chatId, message }) => {
+        if (!finishedAt.has(message.id)) finishedAt.set(message.id, Date.now())
         changed('chats')
         if (chatId !== activeId) return
         setMessages((current) => current.map((m) => (m.id === message.id ? message : m)))
@@ -283,6 +394,11 @@ export function ChatView({ subjectId = null }: { subjectId?: string | null }) {
       const chat: Chat = await db.create('chats', { subjectId, agent: helper })
       chatId = chat.id
       setActiveId(chat.id)
+      if (home) {
+        const key = `${chat.id}|`
+        setSeenKey(key)
+        setParams({ chat: chat.id }, { replace: true })
+      }
     }
     setDraft('')
     const { user, assistant } = await call('ai:send', { chatId, content })
@@ -306,7 +422,10 @@ export function ChatView({ subjectId = null }: { subjectId?: string | null }) {
   return (
     <div className="flex h-full min-h-0">
       <aside
-        className={cn('flex w-[232px] shrink-0 flex-col border-r border-line', board && 'hidden')}
+        className={cn(
+          'flex w-[232px] shrink-0 flex-col border-r border-line',
+          (board || mode !== 'subject') && 'hidden',
+        )}
       >
         <div className="p-3">
           <Button
@@ -358,17 +477,43 @@ export function ChatView({ subjectId = null }: { subjectId?: string | null }) {
 
       <section className="flex min-w-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto flex max-w-[760px] flex-col gap-5 px-6 py-6">
+          <div
+            className={cn(
+              'mx-auto flex max-w-[760px] flex-col gap-5',
+              dock ? 'px-4 py-4' : 'px-6 py-6',
+            )}
+          >
             {messages.length === 0 ? (
-              <div className="flex flex-col items-center pt-6 text-center">
-                <Buddy size={72} mood={streaming ? 'thinking' : 'idle'} />
-                <h2 className="mt-4 text-[1.375rem] leading-8 font-semibold tracking-[-0.02em]">
-                  What are we working on?
-                </h2>
-                <p className="mt-1.5 max-w-[48ch] text-ink-2">
-                  Pick a helper. Answers use your own AI plan and are grounded in the resources you
-                  imported.
-                </p>
+              <div
+                className={cn(
+                  'flex flex-col items-center text-center',
+                  dock ? 'pt-4' : 'pt-[12vh]',
+                )}
+              >
+                <Buddy size={dock ? 48 : 64} mood={streaming ? 'thinking' : 'idle'} />
+                {dock ? (
+                  <h2 className="mt-3 text-[1.0625rem] font-semibold tracking-[-0.01em]">
+                    Ask anything while you work
+                  </h2>
+                ) : (
+                  <>
+                    {home ? (
+                      <h1 className="mt-4 text-[1.75rem] leading-9 font-semibold tracking-[-0.025em]">
+                        {greetingFor(new Date(now).getHours())}
+                        {meta?.name ? `, ${meta.name}` : ''}
+                      </h1>
+                    ) : null}
+                    <p
+                      className={cn(
+                        home
+                          ? 'mt-1 text-[1.0625rem] text-ink-2'
+                          : 'mt-4 text-[1.375rem] leading-8 font-semibold tracking-[-0.02em]',
+                      )}
+                    >
+                      What&apos;s on your mind?
+                    </p>
+                  </>
+                )}
                 {noAi ? (
                   <div className="mt-5 flex items-center gap-3 rounded-lg bg-warn-soft px-4 py-3 text-left text-ink">
                     <span>No AI is connected yet, so the assistant cannot answer.</span>
@@ -380,51 +525,6 @@ export function ChatView({ subjectId = null }: { subjectId?: string | null }) {
                     </Link>
                   </div>
                 ) : null}
-                <div className="mt-6 w-full text-left">
-                  <button
-                    type="button"
-                    onClick={() => newChat(AUTO_HELPER)}
-                    aria-pressed={agentId === AUTO_HELPER}
-                    className="flex w-full items-center gap-3 rounded-xl p-3.5 text-left ring-1 ring-line ring-inset hover:bg-sunken aria-pressed:bg-blue-soft aria-pressed:ring-blue-line"
-                  >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-fg">
-                      <Wand2 className="size-4" aria-hidden />
-                    </span>
-                    <span className="flex-1">
-                      <span className="block font-semibold text-ink">Auto</span>
-                      <span className="block text-2xs text-ink-3">
-                        Just ask. Atlas picks the right helper: marking, flashcards, exams, plans
-                        and more.
-                      </span>
-                    </span>
-                  </button>
-                  <h3 className="mt-5 mb-2 text-2xs font-medium text-ink-3">Or pick one</h3>
-                  <div className="grid grid-cols-2 gap-2 min-[1150px]:grid-cols-3">
-                    {suggested.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => newChat(item.id)}
-                        aria-pressed={item.id === agentId}
-                        className="flex items-start gap-2.5 rounded-lg p-3 text-left ring-1 ring-line ring-inset hover:bg-sunken aria-pressed:bg-blue-soft aria-pressed:ring-blue-line"
-                      >
-                        {createElement(agentIcon(item.icon), {
-                          className: 'mt-0.5 size-4 shrink-0 text-ink-2',
-                          'aria-hidden': true,
-                        })}
-                        <span>
-                          <span className="block font-medium text-ink">{item.name}</span>
-                          <span className="block text-2xs leading-4 text-ink-3">
-                            {item.description}
-                          </span>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                  <p className="mt-3 text-center text-2xs text-ink-3">
-                    All {helperCount} helpers are in the helper menu under the message box.
-                  </p>
-                </div>
               </div>
             ) : (
               messages.map((message) => (
@@ -435,7 +535,7 @@ export function ChatView({ subjectId = null }: { subjectId?: string | null }) {
           </div>
         </div>
 
-        <div className="mx-auto w-full max-w-[760px] px-6 pb-5">
+        <div className={cn('mx-auto w-full max-w-[760px]', dock ? 'px-3 pb-3' : 'px-6 pb-5')}>
           {send.error ? (
             <p role="alert" className="mb-2 text-danger">
               {send.error}
@@ -446,7 +546,7 @@ export function ChatView({ subjectId = null }: { subjectId?: string | null }) {
               event.preventDefault()
               void send.run()
             }}
-            className="rounded-xl bg-surface p-2 shadow-pop"
+            className="rounded-2xl bg-surface p-2 shadow-pop ring-1 ring-line transition-shadow focus-within:ring-line-strong"
           >
             <textarea
               ref={input}
@@ -471,10 +571,18 @@ export function ChatView({ subjectId = null }: { subjectId?: string | null }) {
                 onChange={setAgentId}
               />
               <span className="min-w-0 flex-1 truncate text-2xs text-ink-3">
-                {config.data?.defaultProvider
-                  ? `Using ${providerName(config.data.defaultProvider)}`
-                  : 'No AI connected'}
+                {dock
+                  ? ''
+                  : config.data?.defaultProvider
+                    ? `Using ${providerName(config.data.defaultProvider)}`
+                    : 'No AI connected'}
               </span>
+              <MicButton
+                onText={(text) => {
+                  setDraft((d) => (d.trim() ? `${d.trim()} ${text}` : text))
+                  requestAnimationFrame(() => input.current?.focus())
+                }}
+              />
               {streaming ? (
                 <button
                   type="button"
@@ -496,6 +604,41 @@ export function ChatView({ subjectId = null }: { subjectId?: string | null }) {
               )}
             </div>
           </form>
+          {messages.length === 0 && !dock ? (
+            <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+              {[
+                { id: AUTO_HELPER, name: 'Auto', icon: '' } as Pick<
+                  AgentInfo,
+                  'id' | 'name' | 'icon'
+                >,
+                ...suggested,
+              ].map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => newChat(item.id)}
+                  aria-pressed={item.id === agentId}
+                  title={item.id === AUTO_HELPER ? 'Atlas picks the right helper' : undefined}
+                  className="flex h-8 items-center gap-1.5 rounded-full px-3 text-ink-2 ring-1 ring-line ring-inset hover:bg-sunken hover:text-ink aria-pressed:bg-blue-soft aria-pressed:text-ink aria-pressed:ring-blue-line"
+                >
+                  {item.id === AUTO_HELPER ? (
+                    <Wand2 className="size-3.5" aria-hidden />
+                  ) : (
+                    createElement(agentIcon(item.icon), {
+                      className: 'size-3.5',
+                      'aria-hidden': true,
+                    })
+                  )}
+                  {item.name}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {messages.length === 0 && !dock ? (
+            <p className="mt-2 text-center text-2xs text-ink-3">
+              All {helperCount} helpers are in the helper menu in the message box.
+            </p>
+          ) : null}
         </div>
       </section>
       {board ? (

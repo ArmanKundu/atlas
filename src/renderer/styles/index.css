@@ -869,3 +869,32 @@
   :is(.mop.op-symbol, .delimsizing, .delimsizing *, .op-symbol *, .sqrt > .root, .accent-body) {
   font-family: revert;
 }
+
+/* "Thinking": a soft light sweeping across the word, like the chat apps it is modelled on. */
+.atlas-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--color-ink-3) 0%,
+    var(--color-ink) 45%,
+    var(--color-ink-3) 90%
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: atlas-shimmer 1.8s linear infinite;
+}
+@keyframes atlas-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .atlas-shimmer {
+    animation: none;
+    color: var(--color-ink-2);
+  }
+}

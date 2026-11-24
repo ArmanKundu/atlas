@@ -24,26 +24,29 @@ export interface NavItem {
   keywords: string[]
 }
 
-export const NAV_TODAY: NavItem = {
+/** Home is the chat: every tool can be asked for from here, and opens beside it. */
+export const NAV_HOME: NavItem = {
   to: '/',
+  label: 'Chat',
+  icon: MessageCircle,
+  keywords: ['home', 'assistant', 'ai', 'ask', 'tutor', 'bot', 'helper', 'new chat'],
+}
+
+export const NAV_TODAY: NavItem = {
+  to: '/today',
   label: 'Today',
   icon: House,
-  keywords: ['home', 'dashboard', 'study next'],
+  keywords: ['dashboard', 'study next', 'streak', 'stats'],
 }
 
 /** The main places, shown at full strength in the sidebar. */
 export const NAV_PRIMARY: NavItem[] = [
+  NAV_TODAY,
   {
     to: '/exam',
     label: 'Exam',
     icon: GraduationCap,
     keywords: ['past papers', 'vcaa', 'examiner report', 'sit', 'practice', 'find a question'],
-  },
-  {
-    to: '/assistant',
-    label: 'Assistant',
-    icon: MessageCircle,
-    keywords: ['chat', 'ai', 'ask', 'tutor', 'bot', 'helper'],
   },
   {
     to: '/explain',
@@ -113,7 +116,7 @@ export const NAV_SETTINGS: NavItem = {
   keywords: ['preferences', 'theme', 'about', 'profile', 'backup'],
 }
 
-export const NAV_ALL: NavItem[] = [NAV_TODAY, ...NAV_TOOLS, NAV_SETTINGS]
+export const NAV_ALL: NavItem[] = [NAV_HOME, ...NAV_TOOLS, NAV_SETTINGS]
 
 /** Only shown to the Atlas admin: who is in, what each person can use, and reports. */
 export const NAV_ADMIN: NavItem = {

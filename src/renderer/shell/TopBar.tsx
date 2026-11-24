@@ -59,12 +59,17 @@ export function TopBar({
   onOpenPalette,
   onOpenWhatsNew,
   onOpenFeedback,
+  chatDocked,
+  onToggleChat,
 }: {
   sidebarCollapsed: boolean
   onToggleSidebar: () => void
   onOpenPalette: () => void
   onOpenWhatsNew: () => void
   onOpenFeedback: (kind: FeedbackKind) => void
+  /** The chat docked beside the page; hidden on the home chat itself. */
+  chatDocked: boolean
+  onToggleChat: (() => void) | null
 }) {
   const crumbs = useCrumbs()
   const timer = useTimer()
@@ -200,13 +205,17 @@ export function TopBar({
         </Link>
       </Tooltip>
 
-      <Link
-        to="/assistant"
-        className="app-no-drag ml-1 flex h-8 items-center gap-1.5 rounded-md bg-surface px-2.5 font-medium text-ink ring-1 ring-line-strong ring-inset select-none hover:bg-sunken"
-      >
-        <Sparkles className="size-4" aria-hidden />
-        Ask
-      </Link>
+      {onToggleChat ? (
+        <button
+          type="button"
+          onClick={onToggleChat}
+          aria-pressed={chatDocked}
+          className="app-no-drag ml-1 flex h-8 items-center gap-1.5 rounded-md bg-surface px-2.5 font-medium text-ink ring-1 ring-line-strong ring-inset select-none hover:bg-sunken aria-pressed:bg-active"
+        >
+          <Sparkles className="size-4" aria-hidden />
+          {chatDocked ? 'Hide chat' : 'Ask'}
+        </button>
+      ) : null}
 
       <Tooltip label="Profile and settings">
         <Link

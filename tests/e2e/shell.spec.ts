@@ -12,7 +12,7 @@ import {
 
 const fixtures = resolve('tests/fixtures')
 
-test('first run: create a profile, set up with no AI, and land on Today', async () => {
+test('first run: create a profile, set up with no AI, and land on the chat', async () => {
   const atlas = await launchAtlas()
   try {
     const { page } = atlas
@@ -39,9 +39,9 @@ test('first run: create a profile, set up with no AI, and land on Today', async 
     await expect(nav.getByRole('link', { name: 'Chemistry' })).toBeVisible()
     await expect(nav.getByRole('link', { name: 'Biology' })).toBeVisible()
 
-    // With no AI connected the assistant explains what it needs instead of failing.
-    await nav.getByRole('link', { name: 'Assistant' }).click()
+    // Home is the chat; with no AI connected it explains what it needs instead of failing.
     await expect(page.getByText('No AI is connected yet')).toBeVisible()
+    await expect(nav.getByRole('link', { name: 'Today' })).toBeVisible()
     expect(atlas.errors).toEqual([])
   } finally {
     await atlas.close()

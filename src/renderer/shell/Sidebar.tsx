@@ -1,13 +1,13 @@
 import type { ReactElement, ReactNode } from 'react'
-import { NavLink } from 'react-router'
-import { Plus, Search } from 'lucide-react'
+import { NavLink, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { MessageSquarePlus, Plus, Search } from 'lucide-react'
 import type { Subject } from '@shared/models'
 import { SYSTEM_PRESETS } from '@shared/presets'
 import { SubjectDot } from '@/design/Form'
 import { Kbd } from '@/design/Kbd'
 import { Tooltip } from '@/design/Tooltip'
 import { useSharedStatus } from '@/features/shared/useSharedStatus'
-import { useLive } from '@/lib/api'
+import { db, useLive } from '@/lib/api'
 import { useAppState, useSubjects } from '@/lib/app-state'
 import { cn } from '@/lib/cn'
 import { call } from '@/lib/ipc'
@@ -15,7 +15,7 @@ import { isMac, modKey } from '@/lib/keys'
 import { useNow } from '@/lib/now'
 import { Mascot, MascotTile } from '@/mascot/Mascot'
 import type { MascotAccessory, MascotColour } from '@/mascot/options'
-import { NAV_ADMIN, NAV_PRIMARY, NAV_SECONDARY, NAV_SETTINGS, NAV_TODAY, type NavItem } from './nav'
+import { NAV_ADMIN, NAV_PRIMARY, NAV_SECONDARY, NAV_SETTINGS, type NavItem } from './nav'
 
 const DAY = 86_400_000
 
@@ -90,6 +90,63 @@ function SubjectLink({ subject, collapsed }: { subject: Subject; collapsed: bool
         {collapsed ? null : <span className="truncate">{subject.name}</span>}
       </NavLink>
     </Wrap>
+  )
+}
+
+/** New chat, then the latest chats: the chat is home, so its history leads the sidebar. */
+function Chats({ collapsed }: { collapsed: boolean }) {
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const [params] = useSearchParams()
+  const chats = useLive(['chats'], () =>
+    db.list('chats', { orderBy: 'updatedAt', desc: true, limit: 8 }),
+  )
+  const open = pathname === '/' ? params.get('chat') : null
+  const start = (): void => void navigate(`/?new=${Date.now().toString(36)}`)
+  if (collapsed)
+    return (
+      <Tooltip label="New chat" shortcut={modKey('J')} side="right">
+        <button
+          type="button"
+          aria-label="New chat"
+          onClick={start}
+          className={cn(
+            'flex size-8 items-center justify-center rounded-md text-ink-2 hover:bg-hover hover:text-ink',
+            pathname === '/' && 'bg-active text-ink',
+          )}
+        >
+          <MessageSquarePlus className="size-4" aria-hidden />
+        </button>
+      </Tooltip>
+    )
+  return (
+    <div className="flex flex-col gap-0.5">
+      <button
+        type="button"
+        onClick={start}
+        className={cn(
+          'flex h-8 items-center gap-2.5 rounded-md px-2 text-ink-2 select-none hover:bg-hover hover:text-ink',
+          pathname === '/' && !open && 'bg-active font-medium text-ink',
+        )}
+      >
+        <MessageSquarePlus className="size-4 shrink-0" aria-hidden />
+        <span className="flex-1 truncate text-left">New chat</span>
+        <Kbd>{modKey('J')}</Kbd>
+      </button>
+      {(chats.data ?? []).map((chat) => (
+        <NavLink
+          key={chat.id}
+          to={`/?chat=${chat.id}`}
+          aria-current={chat.id === open ? 'page' : undefined}
+          className={cn(
+            'flex h-7 items-center rounded-md pr-2 pl-[34px] text-ink-3 select-none hover:bg-hover hover:text-ink',
+            chat.id === open && 'bg-active text-ink',
+          )}
+        >
+          <span className="truncate">{chat.title}</span>
+        </NavLink>
+      ))}
+    </div>
   )
 }
 
@@ -198,7 +255,10 @@ export function Sidebar({
         )}
 
         <div className={cn('flex flex-col gap-0.5', collapsed && 'items-center')}>
-          <SidebarLink item={NAV_TODAY} collapsed={collapsed} />
+          <Chats collapsed={collapsed} />
+        </div>
+        <Divider collapsed={collapsed} />
+        <div className={cn('flex flex-col gap-0.5', collapsed && 'items-center')}>
           {NAV_PRIMARY.map((item) => (
             <SidebarLink
               key={item.to}

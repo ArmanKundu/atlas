@@ -10,7 +10,7 @@ import { NotesView } from '@/features/notes/NotesView'
 export function AssistantRoute() {
   const features = useFeatures()
   if (!features.loading && !features.assistant) return <Locked feature="assistant" />
-  return <ChatView />
+  return <ChatView mode="home" />
 }
 
 export function LibraryRoute() {

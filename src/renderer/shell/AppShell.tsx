@@ -4,6 +4,8 @@ import { Bug, Lightbulb, Monitor, Moon, Palette, PanelLeft, Sun } from 'lucide-r
 import type { FeedbackKind } from '@shared/community'
 import type { Theme } from '@shared/ipc'
 import { CHANGELOG } from '@shared/changelog'
+import { useFeatures } from '@/features/access/useFeatures'
+import { ChatView } from '@/features/chat/ChatView'
 import { FeedbackDialog } from '@/features/feedback/FeedbackDialog'
 import { processImportQueue } from '@/features/library/ingest'
 import { WhatsNew } from '@/features/whats-new/WhatsNew'
@@ -48,6 +50,13 @@ export function AppShell() {
     // Packaged builds only: a fresh test or dev profile should not open on a pop-up.
     if (latest && seen !== latest && info.isPackaged) setWhatsNew('card')
   }
+
+  // The chat can sit beside any page, so you can ask about what is in front of you.
+  const features = useFeatures()
+  const [docked, setDocked] = useSetting<boolean>('chat.docked', false)
+  const onHome = location.pathname === '/'
+  const canDock = !onHome && (features.loading || features.assistant)
+  const toggleChat = useCallback(() => setDocked(!docked), [docked, setDocked])
 
   const collapsed = prefs.sidebarCollapsed
   const toggleSidebar = useCallback(() => {
@@ -133,7 +142,7 @@ export function AppShell() {
       else if (key === '\\') toggleSidebar()
       else if (key === ',') void navigate('/settings')
       else if (key === '1') void navigate('/')
-      else if (key === 'j') void navigate('/assistant')
+      else if (key === 'j') void navigate(`/?new=${Date.now().toString(36)}`)
       else return
       event.preventDefault()
     }
@@ -151,13 +160,25 @@ export function AppShell() {
           onOpenPalette={openPalette}
           onOpenWhatsNew={() => setWhatsNew('list')}
           onOpenFeedback={openFeedback}
+          chatDocked={docked && canDock}
+          onToggleChat={canDock ? toggleChat : null}
         />
         <UpdateBanner />
-        <main className="min-h-0 flex-1 overflow-hidden bg-surface">
-          <RouteBoundary key={location.pathname} name={location.pathname}>
-            <Outlet />
-          </RouteBoundary>
-        </main>
+        <div className="flex min-h-0 flex-1">
+          {docked && canDock ? (
+            <aside
+              aria-label="Chat"
+              className="flex w-[380px] shrink-0 flex-col border-r border-line bg-surface"
+            >
+              <ChatView mode="dock" />
+            </aside>
+          ) : null}
+          <main className="min-h-0 min-w-0 flex-1 overflow-hidden bg-surface">
+            <RouteBoundary key={location.pathname} name={location.pathname}>
+              <Outlet />
+            </RouteBoundary>
+          </main>
+        </div>
       </div>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <FeedbackDialog

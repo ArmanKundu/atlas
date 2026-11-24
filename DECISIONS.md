@@ -272,3 +272,15 @@ in `docs/house-style.md` (layout only, no content). Atlas now follows them:
   Solutions use Trigger / Solve with (1M)/(1A) marks in a red-outlined box.
 - Notes gain "Write a booklet with AI" (the note's title is the topic, its text the material).
 - The Explainer prompt follows the same teaching beats and graph colour language.
+
+## D-036 The chat is home (2026-11-24)
+
+The owner chose a chat-centred layout over subject workspaces or a Today feed. Home (`/`) is the
+chat, with a greeting, "What's on your mind?" and helper chips under the message box; New chat
+(⌘J) and the latest chats lead the sidebar, so the chat page lost its own history column. Today
+moved to `/today`, and `/assistant` links redirect home with their question. The Ask button in
+the top bar docks the chat beside any page (remembered per profile), so a student can keep
+talking while using the exam, notes or explainer. Replies show "Thinking" with a running clock,
+then "Worked for Ns · used N of your resources", and sources open a preview on hover. These are
+only real facts; Atlas does not invent thinking steps it does not have. The docked chat does not
+yet read the page beside it; that is the next step.

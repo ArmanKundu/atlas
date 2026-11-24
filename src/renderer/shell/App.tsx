@@ -1,5 +1,5 @@
 import { MotionConfig } from 'framer-motion'
-import { createHashRouter } from 'react-router'
+import { createHashRouter, Navigate, useLocation } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { ToastProvider } from '@/design/Toast'
 import { TooltipProvider } from '@/design/Tooltip'
@@ -27,6 +27,12 @@ import { AssistantRoute, FlashcardsRoute, LibraryRoute, NotesRoute, NotFound } f
 import { Viewer } from '@/routes/Viewer'
 import { AppShell } from './AppShell'
 
+/** /assistant?ask=… is now the home chat, with the same question. */
+function ToHome() {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: '/', search }} replace />
+}
+
 // Hash routing: the packaged app is served from atlas://app/index.html, with no server to
 // rewrite deep links.
 const router = createHashRouter([
@@ -44,9 +50,11 @@ const router = createHashRouter([
     path: '/',
     element: <AppShell />,
     children: [
-      { index: true, element: <Today />, handle: { crumb: 'Today' } },
+      { index: true, element: <AssistantRoute />, handle: { crumb: 'Chat' } },
+      { path: 'today', element: <Today />, handle: { crumb: 'Today' } },
       { path: 'subjects/:subjectId', element: <SubjectRoute />, handle: { crumb: 'Subject' } },
-      { path: 'assistant', element: <AssistantRoute />, handle: { crumb: 'Assistant' } },
+      // Older links (a scan's "Check my work", Today's ask box) still arrive here.
+      { path: 'assistant', element: <ToHome />, handle: { crumb: 'Chat' } },
       { path: 'explain', element: <Explain />, handle: { crumb: 'Explainer' } },
       { path: 'library', element: <LibraryRoute />, handle: { crumb: 'Library' } },
       { path: 'shared', element: <Shared />, handle: { crumb: 'Shared library' } },
