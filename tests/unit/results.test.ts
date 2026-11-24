@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { percentOf, summarise, type GradeItem } from '../../src/shared/results'
+import {
+  needsTime,
+  percentOf,
+  summarise,
+  timeVsResults,
+  type GradeItem,
+} from '../../src/shared/results'
 
 const item = (
   id: string,
@@ -53,5 +59,30 @@ describe('grade tracker', () => {
     expect(s.current).toBeNull()
     expect(s.projected).toBeNull()
     expect(s.needed).toBeNull()
+  })
+})
+
+describe('time and results', () => {
+  it('adds up hours per subject and spots the one that needs time', () => {
+    const rows = timeVsResults(
+      ['bio', 'chem', 'eng'],
+      [
+        { subjectId: 'bio', seconds: 7200 },
+        { subjectId: 'bio', seconds: 3600 },
+        { subjectId: 'chem', seconds: 1800 },
+        { subjectId: null, seconds: 9999 },
+      ],
+      { bio: 82, chem: 61, eng: null },
+    )
+    expect(rows).toEqual([
+      { subjectId: 'bio', hours: 3, result: 82 },
+      { subjectId: 'chem', hours: 0.5, result: 61 },
+      { subjectId: 'eng', hours: 0, result: null },
+    ])
+    expect(needsTime(rows)).toBe('chem')
+  })
+
+  it('says nothing with fewer than two marked subjects', () => {
+    expect(needsTime([{ subjectId: 'a', hours: 1, result: 50 }])).toBeNull()
   })
 })

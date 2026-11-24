@@ -1,7 +1,7 @@
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import { Plus, RotateCcw, Trash2 } from 'lucide-react'
 import type { EntityRow, Subject } from '@shared/models'
-import { percentOf, summarise } from '@shared/results'
+import { needsTime, percentOf, summarise, timeVsResults } from '@shared/results'
 import { Button, IconButton } from '@/design/Button'
 import { Input, Select, SubjectDot } from '@/design/Form'
 import { Card } from '@/design/Page'
@@ -313,6 +313,89 @@ function SubjectResults({
  * Results: every assessment per subject, a weighted mark so far, and "what if" sliders on the
  * ones still to come, with the average needed to reach a goal.
  */
+/** Hours studied beside each subject's result, so time can go where it pays off. */
+function TimeAndResults({
+  subjects,
+  bySubject,
+}: {
+  subjects: Subject[]
+  bySubject: Map<string, Assessment[]>
+}) {
+  const sessions = useLive(['studySessions'], () => db.list('studySessions'))
+  const results = Object.fromEntries(
+    subjects.map((s) => [
+      s.id,
+      summarise(
+        (bySubject.get(s.id) ?? []).map((r) => ({
+          id: r.id,
+          score: r.score,
+          max: r.max,
+          weight: r.weight,
+        })),
+        {},
+        null,
+      ).current,
+    ]),
+  )
+  const rows = timeVsResults(
+    subjects.map((s) => s.id),
+    sessions.data ?? [],
+    results,
+  )
+  if (!rows.some((r) => r.result !== null) || !rows.some((r) => r.hours > 0)) return null
+  const maxHours = Math.max(1, ...rows.map((r) => r.hours))
+  const focus = needsTime(rows)
+  const focusName = subjects.find((s) => s.id === focus)?.name
+  return (
+    <Card className="mb-6 p-5">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-semibold text-ink">Time and results</h2>
+        <span className="flex items-center gap-4 text-2xs text-ink-3">
+          <span className="flex items-center gap-1.5">
+            <span className="h-2 w-4 rounded-sm bg-ink-3/50" aria-hidden /> Hours studied
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-2 w-4 rounded-sm bg-ink" aria-hidden /> Result so far
+          </span>
+        </span>
+      </div>
+      <ul className="flex flex-col gap-3">
+        {rows.map((r) => {
+          const subject = subjects.find((s) => s.id === r.subjectId)
+          return (
+            <li key={r.subjectId} className="grid grid-cols-[10rem_1fr_3.5rem] items-center gap-3">
+              <span className="flex min-w-0 items-center gap-2 text-ink">
+                <SubjectDot colour={subject?.colour ?? ''} />
+                <span className="truncate">{subject?.name}</span>
+              </span>
+              <span className="grid grid-cols-[1fr_2.5rem] items-center gap-x-2 gap-y-1">
+                <span
+                  className="h-2 rounded-sm bg-ink-3/50"
+                  style={{ width: `${(r.hours / maxHours) * 100}%`, minWidth: r.hours ? 2 : 0 }}
+                />
+                <span className="text-2xs whitespace-nowrap text-ink-3 tabular-nums">
+                  {r.hours} h
+                </span>
+                <span
+                  className="h-2 rounded-sm bg-ink"
+                  style={{ width: `${r.result ?? 0}%`, minWidth: r.result ? 2 : 0 }}
+                />
+              </span>
+              <span className="text-right text-ink tabular-nums">{fmt(r.result)}</span>
+            </li>
+          )
+        })}
+      </ul>
+      {focusName ? (
+        <p className="mt-4 text-ink-2">
+          {focusName} has a lower result than your other subjects and less study time. It is the
+          likeliest place for extra hours to pay off.
+        </p>
+      ) : null}
+    </Card>
+  )
+}
+
 export function ResultsView() {
   const subjects = useSubjects()
   const list = useLive(['assessments'], () => db.list('assessments', { orderBy: 'createdAt' }))
@@ -342,6 +425,7 @@ export function ResultsView() {
 
   return (
     <div>
+      <TimeAndResults subjects={subjects} bySubject={bySubject} />
       {subjects.map((subject) => (
         <SubjectResults
           key={subject.id}

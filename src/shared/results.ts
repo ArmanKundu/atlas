@@ -98,3 +98,40 @@ export function summarise(
     secured,
   }
 }
+
+export interface TimeVsResult {
+  subjectId: string
+  hours: number
+  result: number | null
+}
+
+/** Hours studied per subject next to its current result, for the "time and results" chart. */
+export function timeVsResults(
+  subjectIds: string[],
+  sessions: { subjectId: string | null; seconds: number }[],
+  results: Record<string, number | null>,
+): TimeVsResult[] {
+  const seconds = new Map<string, number>()
+  for (const s of sessions)
+    if (s.subjectId) seconds.set(s.subjectId, (seconds.get(s.subjectId) ?? 0) + s.seconds)
+  return subjectIds.map((id) => ({
+    subjectId: id,
+    hours: Math.round(((seconds.get(id) ?? 0) / 3600) * 10) / 10,
+    result: results[id] ?? null,
+  }))
+}
+
+/**
+ * The subject that would most likely gain from more time: a result below the others' average
+ * with fewer hours than average. Null when no subject stands out or there is too little data.
+ */
+export function needsTime(rows: TimeVsResult[]): string | null {
+  const marked = rows.filter((r) => r.result !== null)
+  if (marked.length < 2) return null
+  const avgResult = marked.reduce((n, r) => n + (r.result ?? 0), 0) / marked.length
+  const avgHours = marked.reduce((n, r) => n + r.hours, 0) / marked.length
+  const candidates = marked
+    .filter((r) => (r.result ?? 0) < avgResult && r.hours < avgHours)
+    .sort((a, b) => (a.result ?? 0) - (b.result ?? 0))
+  return candidates[0]?.subjectId ?? null
+}

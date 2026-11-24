@@ -33,7 +33,7 @@ Phases follow `BUILD_PROMPT.md` §14; extra work the owner asked for is listed a
 - [ ] **7. AI reading of papers (stage B).** Study design → topic tree; exam → questions; report → answers and mistakes; tagging; review queue.
 - [~] **8. Practice.** Questions page, practice sessions (weakest first), self-marking, mistakes log. _Spaced review of mistakes done (D-048). Still to do: mastery per topic._
 - [~] **9. Flashcards and notes.** Spaced repetition, Markdown notes with maths. _Still to do: formula sheet and data book view._
-- [~] **10. Timer and stats.** Focus timer, streaks, study goal. _Still to do: menu-bar timer, hours-vs-results chart._
+- [~] **10. Timer and stats.** Focus timer, streaks, study goal. _Hours-vs-results chart done (D-050, on Results). Still to do: menu-bar timer._
 - [x] **11. Today.** Ask box, progress, next exam, shortcuts. _"Study next" ranking done (D-048)._
 - [~] **12. Assistant.** 26 helpers, answers grounded in your files with sources. _Still to do: attachments, share as image, per-chat AI choice._
 - [~] **13. Exam builder.** Practice papers in the official layout, PDF export, maths and chemistry notation. _Still to do: .tex export, CAS checks, drawing from your question bank, the owner's crash course._

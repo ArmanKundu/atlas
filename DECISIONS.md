@@ -446,3 +446,12 @@ task that returns a JSON list (question, mistake type, what went wrong, the fix)
 a mistake due for review in three days, filed in the scan's subject. The reply is parsed
 tolerantly and bad entries are dropped (tested). If the pages have no readable text, it falls back
 to the tutor chat, which can look at the images. Mistakes then show in Today's "Study next" when due.
+
+## D-050 Time and results (2026-11-25)
+
+Results opens with a "Time and results" card once there is at least one mark and some study time:
+each subject's total hours studied (from the timer's sessions) beside its weighted result so far.
+When a subject has both a below-average result and below-average hours, one plain line names it as
+the likeliest place for extra time to pay off. No line when nothing stands out, or with fewer
+than two marked subjects. Paired bars rather than a scatter plot: with six subjects at most, bars
+are easier to read and to compare.
