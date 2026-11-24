@@ -17,6 +17,7 @@ import { extractText } from './extract-text'
 import { AiService } from './ai/service'
 import { CalendarSync } from './calendar/sync'
 import { Reminders } from './reminders'
+import { CompassConnection } from './compass/connection'
 import { SecretStore } from './ai/secrets'
 import { broadcast, registerAppHandlers } from './ipc/handlers/app'
 import { registerDataHandlers } from './ipc/handlers/data'
@@ -161,6 +162,17 @@ async function main(): Promise<void> {
   })
   updater.start()
   new Reminders(profiles, log).start()
+
+  const compass = new CompassConnection(profiles, log, () =>
+    broadcast(windows(), 'compass:changed', { at: Date.now() }),
+  )
+  compass.start()
+  registry.handle('compass:status', () => compass.status())
+  registry.handle('compass:connect', ({ baseUrl }) =>
+    compass.connect(baseUrl, BrowserWindow.getFocusedWindow() ?? undefined),
+  )
+  registry.handle('compass:sync', () => compass.sync())
+  registry.handle('compass:disconnect', () => compass.disconnect())
 
   const videos = new VideoExporter({
     devServerUrl,

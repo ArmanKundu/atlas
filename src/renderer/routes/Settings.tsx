@@ -350,6 +350,7 @@ function CalendarTab() {
 
   return (
     <>
+      <CompassSection />
       <Section
         title="School calendar"
         description="Shows your timetable, assessments and events in the Planner and on Today. Atlas only reads the calendar; it never changes anything in your school portal."
@@ -442,6 +443,119 @@ function CalendarTab() {
       </Section>
       <RemindersSection />
     </>
+  )
+}
+
+const COMPASS_SECTIONS: Record<string, string> = {
+  calendar: 'Calendar',
+  tasks: 'Learning tasks',
+  lessons: 'Classes and lesson plans',
+  resources: 'Resources',
+  news: 'News feed',
+  results: 'Results',
+}
+
+/** Connect Compass: sign in yourself in an Atlas window, then Atlas syncs what you can see. */
+function CompassSection() {
+  const toast = useToast()
+  const status = useLive(['compass'], () => call('compass:status'))
+  const [address, setAddress] = useState('')
+  const connect = useAction(async () => {
+    await call('compass:connect', { baseUrl: address || status.data?.baseUrl || '' })
+    status.reload()
+  })
+  const sync = useAction(async () => {
+    const result = await call('compass:sync')
+    status.reload()
+    if (!result.error) toast({ title: 'Compass synced', tone: 'success' })
+  })
+  const disconnect = useAction(async () => {
+    if (!window.confirm('Sign out of Compass in Atlas and forget what was synced?')) return
+    await call('compass:disconnect')
+    status.reload()
+  })
+  const s = status.data
+  return (
+    <Section
+      title="Compass"
+      description="Sign in to Compass yourself in an Atlas window. Atlas never sees your password; it keeps you signed in and reads what you can already see, like your classes, lesson plans, learning tasks, results, resources and the news feed. It never posts or changes anything, and everything stays on this computer."
+    >
+      <Card className="flex flex-col gap-4 p-4">
+        {s?.connected ? (
+          <>
+            <div className="flex items-center gap-3">
+              <span className="size-2 rounded-full bg-success" aria-hidden />
+              <p className="min-w-0 flex-1">
+                <span className="font-semibold">Connected</span>
+                <span className="text-ink-3"> · {s.baseUrl?.replace('https://', '')}</span>
+              </p>
+              <Button disabled={sync.pending} onClick={() => void sync.run()}>
+                {sync.pending ? 'Syncing…' : 'Sync now'}
+              </Button>
+              <Button onClick={() => void connect.run()}>
+                {s.mapping ? 'Show Compass window' : 'Open Compass'}
+              </Button>
+              <Button variant="ghost" onClick={() => void disconnect.run()}>
+                Disconnect
+              </Button>
+            </div>
+            <p className="text-ink-3">
+              {s.lastSyncedAt
+                ? `Last synced ${new Date(s.lastSyncedAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}. Syncs every 30 minutes while Atlas is open.`
+                : 'Not synced yet. Atlas syncs when you close the Compass window.'}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {Object.entries(COMPASS_SECTIONS).map(([key, label]) => (
+                <span
+                  key={key}
+                  className={cn(
+                    'rounded-full border px-2.5 py-0.5 text-2xs',
+                    s.mapped.includes(key)
+                      ? 'border-success/40 bg-success/10 text-ink'
+                      : 'border-line text-ink-3',
+                  )}
+                >
+                  {s.mapped.includes(key) ? '✓ ' : ''}
+                  {label}
+                </span>
+              ))}
+            </div>
+            {s.mapped.length < Object.keys(COMPASS_SECTIONS).length ? (
+              <p className="text-2xs text-ink-3">
+                To add the grey ones, click Open Compass and visit that page once (a class, Learning
+                Tasks, Resources, the News Feed). Atlas learns where each kind of data lives.
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <form
+            className="flex items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void connect.run()
+            }}
+          >
+            <Field label="Your school’s Compass address" className="flex-1">
+              <Input
+                value={address || s?.baseUrl?.replace('https://', '') || ''}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="yourschool.compass.education"
+              />
+            </Field>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={connect.pending || !(address || s?.baseUrl)}
+            >
+              {s?.mapping ? 'Show Compass window' : 'Connect Compass'}
+            </Button>
+          </form>
+        )}
+        {connect.error || sync.error || s?.error ? (
+          <ErrorState title="Compass">{connect.error ?? sync.error ?? s?.error}</ErrorState>
+        ) : null}
+      </Card>
+    </Section>
   )
 }
 

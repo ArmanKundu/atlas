@@ -492,3 +492,18 @@ reminders that fell due since the last check, capped at five minutes back, so wa
 never releases a pile of old ones. Clicking a notification opens the Planner. There is an on/off
 switch under Settings, Calendar. Atlas has to be open for reminders to arrive. The rules are in
 `src/shared/reminders.ts` with tests.
+
+## D-055 Connect Compass (2026-11-25)
+
+Settings, School calendar has a Connect Compass section. You type your school's Compass address
+and Atlas opens the real Compass page in its own window, with a cookie store kept apart for each
+profile. You sign in there yourself; Atlas never sees or saves the password, only the signed-in
+session. Once you are in, the same window maps your Compass: as you open a class, Learning Tasks,
+Resources and the News Feed, Atlas notes which data requests each page makes and keeps a sample
+answer. It only notes requests whose names do not start with a verb that changes something (save,
+update, delete, submit and so on), and it starts only after sign-in. When the window closes, and
+every 30 minutes after that, Atlas asks Compass again for everything on the map and keeps the
+latest answers. If Compass has signed you out, it says so and asks you to reconnect. The map and
+the data stay in the profile folder, never in the repo. Turning the answers into the calendar,
+grades table, lesson plans and news is the next step, built against the real map from a first
+sign-in. Compass has no official student API, so this can break when Compass changes its site.

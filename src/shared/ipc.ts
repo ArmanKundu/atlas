@@ -104,6 +104,19 @@ export const CalendarStatusSchema = z.object({
 })
 export type CalendarStatus = z.infer<typeof CalendarStatusSchema>
 
+export const CompassStatusSchema = z.object({
+  baseUrl: z.string().nullable(),
+  connected: z.boolean(),
+  lastSyncedAt: z.number().nullable(),
+  error: z.string().nullable(),
+  /** Which kinds of Compass data the map has found: calendar, tasks, lessons, resources, news, results. */
+  mapped: z.array(z.string()),
+  requests: z.number(),
+  /** The Compass window is open. */
+  mapping: z.boolean(),
+})
+export type CompassStatus = z.infer<typeof CompassStatusSchema>
+
 const id = z.string().min(1).max(64)
 const entity = z.enum(ENTITY_NAMES)
 const row = z.record(z.string(), z.unknown())
@@ -476,6 +489,15 @@ export const ipcContract = {
   'calendar:sync': { request: none, response: CalendarStatusSchema },
   'calendar:disconnect': { request: none, response: CalendarStatusSchema },
 
+  // Compass (the student signs in themselves; read-only sync)
+  'compass:status': { request: none, response: CompassStatusSchema },
+  'compass:connect': {
+    request: z.object({ baseUrl: z.string().min(4).max(300) }),
+    response: CompassStatusSchema,
+  },
+  'compass:sync': { request: none, response: CompassStatusSchema },
+  'compass:disconnect': { request: none, response: CompassStatusSchema },
+
   // Exam builder
   'exam:exportPdf': {
     request: z.object({ examId: id, variant: z.enum(['paper', 'solutions']) }),
@@ -506,6 +528,7 @@ export const ipcEvents = {
   }),
   'library:changed': z.object({ sourceId: z.string().nullable() }),
   'calendar:changed': z.object({ at: z.number() }),
+  'compass:changed': z.object({ at: z.number() }),
   'update:changed': UpdateStatusSchema,
   'scanner:received': z.object({ id: z.string(), title: z.string(), pages: z.number() }),
   /** Pages that reached this computer but are not saved yet. */

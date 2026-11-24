@@ -14,6 +14,7 @@ export const IPC_EVENTS = [
   'ai:finished',
   'library:changed',
   'calendar:changed',
+  'compass:changed',
   'update:changed',
   'models:progress',
   'scanner:received',
