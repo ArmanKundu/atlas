@@ -11,32 +11,32 @@
   color-scheme: light dark;
 
   /* Surfaces. `canvas` is the sidebar and window chrome; `surface` is where content sits. */
-  --atlas-canvas: light-dark(#f7f7f8, #171717);
-  --atlas-surface: light-dark(#ffffff, #212121);
-  --atlas-sunken: light-dark(#f4f4f5, #2a2a2a);
+  --atlas-canvas: light-dark(#f5f5f7, #1c1c1e);
+  --atlas-surface: light-dark(#ffffff, #1e1e20);
+  --atlas-sunken: light-dark(#f2f2f5, #2a2a2d);
   --atlas-hover: light-dark(rgb(24 24 27 / 0.045), rgb(255 255 255 / 0.06));
   --atlas-active: light-dark(rgb(24 24 27 / 0.08), rgb(255 255 255 / 0.1));
   --atlas-scrim: light-dark(rgb(24 24 27 / 0.3), rgb(0 0 0 / 0.6));
 
   /* Lines */
-  --atlas-line: light-dark(#e9e9ec, #303030);
+  --atlas-line: light-dark(#e8e8ed, #2f2f33);
   --atlas-line-strong: light-dark(#d4d4d8, #454545);
 
   /* Text. ink-3 is the lightest text allowed; it keeps 4.5:1 on canvas and surface. */
-  --atlas-ink: light-dark(#18181b, #ececec);
-  --atlas-ink-2: light-dark(#52525b, #b4b4b4);
-  --atlas-ink-3: light-dark(#6b6b74, #949494);
+  --atlas-ink: light-dark(#1d1d1f, #f2f2f7);
+  --atlas-ink-2: light-dark(#515154, #b8b8bd);
+  --atlas-ink-3: light-dark(#6e6e73, #98989d);
 
-  /* Primary buttons are solid ink. It inverts in the dark theme. */
-  --atlas-accent: light-dark(#18181b, #ececec);
-  --atlas-accent-hover: light-dark(#3f3f46, #ffffff);
-  --atlas-accent-fg: light-dark(#ffffff, #171717);
+  /* Primary buttons are system blue, as in macOS (D-059). */
+  --atlas-accent: light-dark(#0a66d9, #2f8bff);
+  --atlas-accent-hover: light-dark(#0558c4, #4c9bff);
+  --atlas-accent-fg: #ffffff;
 
   /* Blue: selection, links, focus, the active tool, topic tags. */
-  --atlas-blue: light-dark(#1d6fe0, #78aefa);
+  --atlas-blue: light-dark(#0a66d9, #5aa2ff);
   --atlas-blue-soft: light-dark(#eaf2fd, #1d2e47);
   --atlas-blue-line: light-dark(#a9cbf7, #35527e);
-  --atlas-focus: light-dark(#1d6fe0, #78aefa);
+  --atlas-focus: light-dark(#0a66d9, #5aa2ff);
 
   /* Status, used for text, dots and thin marks. */
   --atlas-danger: light-dark(#c0362c, #f08377);
@@ -53,10 +53,10 @@
   --atlas-paper-rule: light-dark(#e9e9ec, #303030);
 
   /* Mascot: black on light grey like the icon; the negative in the dark theme. */
-  --atlas-mascot-body: light-dark(#1c1c1c, #e9e9e6);
-  --atlas-mascot-eye: light-dark(#ffffff, #1c1c1c);
-  --atlas-mascot-pupil: light-dark(#1c1c1c, #e9e9e6);
-  --atlas-mascot-tile: light-dark(#ececef, #333333);
+  --atlas-mascot-body: light-dark(#2f7df6, #4b93ff);
+  --atlas-mascot-eye: #ffffff;
+  --atlas-mascot-pupil: light-dark(#10213f, #10213f);
+  --atlas-mascot-tile: light-dark(#e7f0fe, #1d2e47);
 
   /* Subject colours: dots and thin strips only. */
   --atlas-subject-red: light-dark(#d2584b, #e8796d);
@@ -81,7 +81,9 @@
 
   /* Layout */
   --atlas-topbar-h: 48px;
-  --atlas-sidebar-w: 248px;
+  --atlas-sidebar-w: 236px;
+  /* Sidebar material where the window is vibrant (macOS). */
+  --atlas-sidebar-glass: light-dark(rgb(242 242 247 / 0.55), rgb(28 28 30 / 0.5));
   --atlas-sidebar-rail-w: 56px;
   --atlas-reading-w: 1100px;
 }
@@ -92,4 +94,18 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
+}
+
+/* macOS: the window is see-through so the sidebar shows the system material. */
+.atlas-vibrant body {
+  background: transparent;
+}
+.atlas-vibrant .atlas-sidebar {
+  background: var(--atlas-sidebar-glass);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .atlas-vibrant body,
+  .atlas-vibrant .atlas-sidebar {
+    background: var(--atlas-canvas);
+  }
 }

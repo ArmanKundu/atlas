@@ -218,3 +218,28 @@ screen recordings of AI study and chat products. Patterns taken (layout only, no
   interrupt and it answers on the board; "Frame it and ask" (draw a rectangle, then "Ask about
   this"); "Your turn" checks with "I'm not sure, show me"; segmented progress bar.
 - **Labs** (Gauth, units.school): sliders that change a graph with a guiding question; mascot.
+
+## Chat-first redesign references (2026-11-29)
+
+Four screen recordings, a character chat list and an app icon, sent for the Atlas redesign. Patterns
+taken (layout and motion only):
+
+- **Character chat list**: each assistant is a flat, simple coloured shape with two white oval
+  eyes (no mouth). The list shows avatar, name and a one-line role. Atlas now has its own team of
+  original characters, one per specialist, and they hand work to each other.
+- **Voice composer**: a white card on a pale grey canvas. The placeholder "Ask anything, / for
+  skills" sits above a row of chips (+, project, local) on the left and effort, mic and a round
+  blue send button on the right. While listening, a grey waveform scrolls in from the right and
+  the transcript types in live. A blue tick confirms, and the text lands in the box.
+- **ChatGPT-style app**: a narrow sidebar (New chat, Search, Library, then projects, then recent
+  chats with counts), a profile row at the bottom, and dark and light themes. The answer is
+  labelled "Image generated" with a soft dotted loader. A feedback row (copy, thumbs, retry) sits
+  under the answer, and "Thanks, we'll use this to improve" appears on a thumb. A gallery opens as
+  a side panel.
+- **Calendar with assistant**: a week grid with an assistant side panel that can create and move
+  events from a sentence. Notion-Calendar-style quiet chrome.
+- **Icon**: a blue gradient squircle with a white rounded character. Atlas's new icon follows the
+  idea with its own shape.
+- **Apple design skill** (`.agents/skills/apple-design`): respond on pointer-down, springs with
+  no bounce, interruptible motion, translucent sidebar and toolbars, tighter tracking on large
+  type, system font, reduced-motion and reduced-transparency support, specific labels.

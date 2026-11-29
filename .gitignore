@@ -21,3 +21,4 @@ random-inspo/**/*.gif
 .claude/
 random-inspo/**/*.webp
 Atlas-exams/
+scripts/.house-shot.mjs

@@ -1,5 +1,6 @@
 import {
   Atom,
+  BookOpen,
   BookOpenCheck,
   Calculator,
   CalendarDays,
@@ -48,9 +49,8 @@ export const NAV_TODAY: NavItem = {
   keywords: ['dashboard', 'study next', 'streak', 'stats'],
 }
 
-/** The main places, shown at full strength in the sidebar. */
-export const NAV_PRIMARY: NavItem[] = [
-  NAV_TODAY,
+/** Places grouped into Study (the hub page); every one is also in the command palette. */
+const NAV_PLACES: NavItem[] = [
   {
     to: '/exam',
     label: 'Exam',
@@ -77,9 +77,9 @@ export const NAV_PRIMARY: NavItem[] = [
   },
   {
     to: '/planner',
-    label: 'Planner',
+    label: 'Calendar',
     icon: CalendarDays,
-    keywords: ['calendar', 'week', 'schedule', 'to-do', 'compass'],
+    keywords: ['planner', 'week', 'schedule', 'to-do', 'compass', 'reminders', 'timetable'],
   },
   {
     to: '/school',
@@ -97,8 +97,7 @@ export const NAV_PRIMARY: NavItem[] = [
   },
 ]
 
-/** Study tools, shown in a quieter second group. */
-export const NAV_SECONDARY: NavItem[] = [
+const NAV_TOOLSET: NavItem[] = [
   {
     to: '/questions',
     label: 'Questions',
@@ -218,7 +217,60 @@ export const NAV_NESTED: NavItem[] = [
   },
 ]
 
-export const NAV_TOOLS: NavItem[] = [...NAV_PRIMARY, ...NAV_SECONDARY, ...NAV_NESTED]
+const byPath = (to: string): NavItem => {
+  const item = [...NAV_PLACES, ...NAV_TOOLSET, ...NAV_NESTED].find((i) => i.to === to)
+  if (!item) throw new Error(`No nav item for ${to}`)
+  return item
+}
+
+export const NAV_STUDY: NavItem = {
+  to: '/study',
+  label: 'Study',
+  icon: BookOpen,
+  keywords: ['tools', 'all tools', 'practice', 'revise', 'hub'],
+}
+
+/** The sidebar: four places. Everything else lives in Study (D-059). */
+export const NAV_PRIMARY: NavItem[] = [NAV_TODAY, byPath('/planner'), byPath('/school'), NAV_STUDY]
+
+/** The Study hub's groups, in order. */
+export const STUDY_GROUPS: { title: string; blurb: string; items: NavItem[] }[] = [
+  {
+    title: 'Practise',
+    blurb: 'Past papers, questions and exams made for you',
+    items: ['/exam', '/questions', '/exam-builder', '/drills'].map(byPath),
+  },
+  {
+    title: 'Learn',
+    blurb: 'Explainers, notes and spaced review',
+    items: ['/explain', '/notes', '/flashcards'].map(byPath),
+  },
+  {
+    title: 'Subject tools',
+    blurb: 'Calculators, data books and workspaces',
+    items: [
+      '/calculator',
+      '/periodic-table',
+      '/data-book',
+      '/formulas',
+      '/essay',
+      '/accounting',
+    ].map(byPath),
+  },
+  {
+    title: 'Library and progress',
+    blurb: 'Your files, shared resources, results and focus time',
+    items: ['/library', '/shared', '/results', '/timer'].map(byPath),
+  },
+]
+
+export const NAV_TOOLS: NavItem[] = [
+  NAV_TODAY,
+  NAV_STUDY,
+  ...NAV_PLACES,
+  ...NAV_TOOLSET,
+  ...NAV_NESTED,
+]
 
 export const NAV_SETTINGS: NavItem = {
   to: '/settings',

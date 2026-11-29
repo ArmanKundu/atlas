@@ -13,6 +13,8 @@ import type { Database, Row } from '../db/database'
 import type { Logger } from '../log'
 import type { ProfileManager } from '../profiles'
 import { AiError, shouldFallThrough } from './errors'
+import { actionRules } from '@shared/actions'
+import { teamDirectory } from '@shared/characters'
 import { agentSystemPrompt } from './prompts/agents'
 import { lessonFollowUpPrompt, lessonSystemPrompt, type LessonOptions } from './prompts/lesson'
 import type { AiDetails } from '@shared/community'
@@ -531,7 +533,7 @@ export class AiService {
 
     const systemFor = (shared: string | null): string =>
       [
-        agentSystemPrompt(String(chat['agent'])),
+        agentSystemPrompt(String(chat['agent'])) + actionRules(new Date(), teamDirectory()),
         this.studentContext(subjectId, true),
         sources.length
           ? `Sources from the student's own library. Cite them as [n].\n\n${sources.map((s) => `[${s.n}] ${s.title}, page ${s.page}\n${s.snippet}`).join('\n\n')}`

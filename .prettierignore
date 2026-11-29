@@ -9,3 +9,5 @@ package-lock.json
 BUILD_PROMPT.md
 random-inspo
 build
+.agents/
+scripts/.house-shot.mjs

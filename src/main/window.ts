@@ -41,7 +41,14 @@ export function createMainWindow(options: { devServerUrl?: string; log: Logger }
     minWidth: WINDOW_MIN.width,
     minHeight: WINDOW_MIN.height,
     show: false,
-    backgroundColor: canvasColor(),
+    // macOS: the sidebar is a real translucent material (vibrancy); content stays opaque.
+    ...(isMac
+      ? {
+          vibrancy: 'sidebar' as const,
+          visualEffectState: 'followWindow' as const,
+          backgroundColor: '#00000000',
+        }
+      : { backgroundColor: canvasColor() }),
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
     ...(isMac ? { trafficLightPosition: { x: 16, y: 16 } } : { titleBarOverlay: overlayColors() }),
     webPreferences: {

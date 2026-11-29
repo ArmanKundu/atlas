@@ -1,4 +1,4 @@
-import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import {
   ArrowUp,
@@ -11,7 +11,8 @@ import {
   Plus,
   Square,
   Trash2,
-  Wand2,
+  ThumbsDown,
+  ThumbsUp,
 } from 'lucide-react'
 import { AUTO_HELPER, pickHelper } from '@shared/helper-pick'
 import type { AgentInfo, Chat, ChatMessage, ChatSource } from '@shared/models'
@@ -26,19 +27,21 @@ import { useAppState } from '@/lib/app-state'
 import { greetingFor } from '@/lib/greeting'
 import { call, subscribe } from '@/lib/ipc'
 import { useNow } from '@/lib/now'
-import { Buddy } from '@/mascot/Buddy'
 import { providerName } from '@/features/ai/names'
 import { MicButton } from '@/features/voice/MicButton'
-import { agentIcon } from './agents'
 import { HelperPicker } from './HelperPicker'
 import { ShareActionCard } from '@/features/shared/ShareActionCard'
 import { BoardCard } from '@/features/whiteboard/BoardCard'
+import { ActionCard, HANDOFF_EVENT } from '@/features/agents/ActionCard'
+import { AgentAvatar } from '@/features/agents/AgentAvatar'
+import { CHARACTERS, characterForHelper } from '@shared/characters'
 import { closeBoard, useOpenBoard } from '@/features/whiteboard/store'
 import { WhiteboardPanel } from '@/features/whiteboard/WhiteboardPanel'
 
 const CHAT_BLOCKS = {
   'atlas-share': (code: string) => <ShareActionCard code={code} />,
   'atlas-board': (code: string) => <BoardCard code={code} />,
+  'atlas-action': (code: string) => <ActionCard code={code} />,
 }
 /** While a reply is still arriving, only the whiteboard draws live; other cards wait. */
 const LIVE_BLOCKS = {
@@ -143,8 +146,17 @@ function WorkedFor({ message }: { message: ChatMessage }) {
   )
 }
 
-function MessageBubble({ message, subjectId }: { message: ChatMessage; subjectId: string | null }) {
+function MessageBubble({
+  message,
+  subjectId,
+  helper,
+}: {
+  message: ChatMessage
+  subjectId: string | null
+  helper: string | null
+}) {
   const toast = useToast()
+  const [rated, setRated] = useState<'up' | 'down' | null>(null)
   const saveNote = useAction(async () => {
     await db.create('notes', {
       subjectId,
@@ -186,61 +198,87 @@ function MessageBubble({ message, subjectId }: { message: ChatMessage; subjectId
     )
   }
   const streaming = message.status === 'streaming'
+  const who = characterForHelper(helper)
   return (
-    <div className="group flex flex-col gap-1.5">
-      {streaming && !message.contentMd ? <Thinking since={message.createdAt} /> : null}
-      {message.status === 'done' ? <WorkedFor message={message} /> : null}
-      {message.contentMd ? (
-        <Markdown blocks={streaming ? LIVE_BLOCKS : CHAT_BLOCKS}>{message.contentMd}</Markdown>
-      ) : null}
-      {message.status === 'error' ? (
-        <ErrorState title="The reply stopped">{message.error ?? 'Try again.'}</ErrorState>
-      ) : null}
-      {message.status === 'cancelled' ? <p className="text-ink-3">Stopped.</p> : null}
-      {message.sources.length > 0 && !streaming ? (
-        <div className="flex flex-wrap gap-1.5 pt-1">
-          {message.sources.map((source) => (
-            <SourceChip key={source.n} source={source} />
-          ))}
-        </div>
-      ) : null}
-      {message.status === 'done' ? (
-        <div className="flex items-center gap-1 text-ink-3 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-          {message.provider ? <Badge>Written by {providerName(message.provider)}</Badge> : null}
-          <IconButton
-            label="Copy"
-            size="sm"
-            onClick={() =>
-              void navigator.clipboard
-                .writeText(message.contentMd)
-                .then(() => toast({ title: 'Copied' }))
-            }
-          >
-            <Copy className="size-3.5" aria-hidden />
-          </IconButton>
-          <IconButton
-            label="Save to notes"
-            size="sm"
-            disabled={saveNote.pending}
-            onClick={() => void saveNote.run()}
-          >
-            <NotebookPen className="size-3.5" aria-hidden />
-          </IconButton>
-          <IconButton
-            label={makeCards.pending ? 'Making flashcards…' : 'Make flashcards'}
-            size="sm"
-            disabled={makeCards.pending}
-            onClick={() => void makeCards.run()}
-          >
-            <Layers className="size-3.5" aria-hidden />
-          </IconButton>
-          {makeCards.error || saveNote.error ? (
-            <span role="alert" className="text-danger">
-              {makeCards.error ?? saveNote.error}
-            </span>
-          ) : null}
-        </div>
-      ) : null}
+    <div className="group flex gap-3">
+      <AgentAvatar who={who} size={26} thinking={streaming} title={who.name} className="mt-0.5" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        {streaming && !message.contentMd ? <Thinking since={message.createdAt} /> : null}
+        {message.status === 'done' ? <WorkedFor message={message} /> : null}
+        {message.contentMd ? (
+          <Markdown blocks={streaming ? LIVE_BLOCKS : CHAT_BLOCKS}>{message.contentMd}</Markdown>
+        ) : null}
+        {message.status === 'error' ? (
+          <ErrorState title="The reply stopped">{message.error ?? 'Try again.'}</ErrorState>
+        ) : null}
+        {message.status === 'cancelled' ? <p className="text-ink-3">Stopped.</p> : null}
+        {message.sources.length > 0 && !streaming ? (
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {message.sources.map((source) => (
+              <SourceChip key={source.n} source={source} />
+            ))}
+          </div>
+        ) : null}
+        {message.status === 'done' ? (
+          <div className="flex items-center gap-1 text-ink-3 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+            {message.provider ? <Badge>Written by {providerName(message.provider)}</Badge> : null}
+            <IconButton
+              label="Copy"
+              size="sm"
+              onClick={() =>
+                void navigator.clipboard
+                  .writeText(message.contentMd)
+                  .then(() => toast({ title: 'Copied' }))
+              }
+            >
+              <Copy className="size-3.5" aria-hidden />
+            </IconButton>
+            <IconButton
+              label="Save to notes"
+              size="sm"
+              disabled={saveNote.pending}
+              onClick={() => void saveNote.run()}
+            >
+              <NotebookPen className="size-3.5" aria-hidden />
+            </IconButton>
+            <IconButton
+              label={makeCards.pending ? 'Making flashcards…' : 'Make flashcards'}
+              size="sm"
+              disabled={makeCards.pending}
+              onClick={() => void makeCards.run()}
+            >
+              <Layers className="size-3.5" aria-hidden />
+            </IconButton>
+            <IconButton
+              label="Good answer"
+              size="sm"
+              active={rated === 'up'}
+              onClick={() => {
+                setRated('up')
+                toast({ title: 'Thanks, Atlas will keep answering like this' })
+              }}
+            >
+              <ThumbsUp className="size-3.5" aria-hidden />
+            </IconButton>
+            <IconButton
+              label="Not helpful"
+              size="sm"
+              active={rated === 'down'}
+              onClick={() => {
+                setRated('down')
+                toast({ title: 'Thanks. Ask a follow-up to steer it' })
+              }}
+            >
+              <ThumbsDown className="size-3.5" aria-hidden />
+            </IconButton>
+            {makeCards.error || saveNote.error ? (
+              <span role="alert" className="text-danger">
+                {makeCards.error ?? saveNote.error}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     </div>
   )
 }
@@ -319,16 +357,26 @@ export function ChatView({
     [chats.data, activeId],
   )
   const agent: AgentInfo | undefined = agents.data?.find((a) => a.id === (active?.agent ?? agentId))
-  // A few helpers to start from: the subject's own first, then the everyday ones.
-  const suggested = useMemo(() => {
-    const everyday = ['tutor', 'solver', 'examiner', 'notes', 'cards', 'exam-maker']
-    const own = agentGroups.filter((g) => g.group.startsWith('For ')).flatMap((g) => g.items)
-    const rest = everyday
-      .map((id) => agents.data?.find((a) => a.id === id))
-      .filter((a): a is AgentInfo => !!a && !own.includes(a))
-    return [...own, ...rest].slice(0, 6)
-  }, [agentGroups, agents.data])
-  const helperCount = agentGroups.reduce((n, g) => n + g.items.length, 0)
+  // The team to start from: Atlas (auto) and each specialist whose helpers fit here.
+  const team = useMemo(() => {
+    const ids = new Set(agentGroups.flatMap((g) => g.items.map((a) => a.id)))
+    return CHARACTERS.flatMap((who) => {
+      if (who.id === 'atlas') return [{ who, helper: AUTO_HELPER }]
+      const helper = who.helpers.find((h) => ids.has(h))
+      return helper ? [{ who, helper }] : []
+    })
+  }, [agentGroups])
+  // A specialist handed over: the open chat continues with them.
+  useEffect(() => {
+    const onHandoff = (event: Event): void => {
+      const helper = (event as CustomEvent<string | null>).detail
+      if (!helper) return
+      if (active) void db.update('chats', active.id, { agent: helper })
+      else setAgentId(helper)
+    }
+    window.addEventListener(HANDOFF_EVENT, onHandoff)
+    return () => window.removeEventListener(HANDOFF_EVENT, onHandoff)
+  }, [active])
   const messages = useMemo(
     () => (loaded.chatId === activeId ? loaded.items : []),
     [loaded, activeId],
@@ -543,7 +591,11 @@ export function ChatView({
                   dock ? 'pt-4' : 'pt-[12vh]',
                 )}
               >
-                <Buddy size={dock ? 48 : 64} mood={streaming ? 'thinking' : 'idle'} />
+                <AgentAvatar
+                  id={characterForHelper(active?.agent ?? agentId).id}
+                  size={dock ? 44 : 60}
+                  thinking={streaming}
+                />
                 {dock ? (
                   <h2 className="mt-3 text-[1.0625rem] font-semibold tracking-[-0.01em]">
                     Ask anything while you work
@@ -581,7 +633,12 @@ export function ChatView({
               </div>
             ) : (
               messages.map((message) => (
-                <MessageBubble key={message.id} message={message} subjectId={subjectId} />
+                <MessageBubble
+                  key={message.id}
+                  message={message}
+                  subjectId={subjectId}
+                  helper={active?.agent ?? agentId}
+                />
               ))
             )}
             <div ref={bottom} />
@@ -658,38 +715,26 @@ export function ChatView({
             </div>
           </form>
           {messages.length === 0 && !dock ? (
-            <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-              {[
-                { id: AUTO_HELPER, name: 'Auto', icon: '' } as Pick<
-                  AgentInfo,
-                  'id' | 'name' | 'icon'
-                >,
-                ...suggested,
-              ].map((item) => (
+            <div className="mt-4 flex flex-wrap justify-center gap-1.5">
+              {team.map(({ who, helper }) => (
                 <button
-                  key={item.id}
+                  key={who.id}
                   type="button"
-                  onClick={() => newChat(item.id)}
-                  aria-pressed={item.id === agentId}
-                  title={item.id === AUTO_HELPER ? 'Atlas picks the right helper' : undefined}
-                  className="flex h-8 items-center gap-1.5 rounded-full px-3 text-ink-2 ring-1 ring-line ring-inset hover:bg-sunken hover:text-ink aria-pressed:bg-blue-soft aria-pressed:text-ink aria-pressed:ring-blue-line"
+                  onClick={() => newChat(helper)}
+                  aria-pressed={helper === agentId}
+                  title={who.role}
+                  className="flex h-8 items-center gap-1.5 rounded-full pr-3 pl-1.5 text-ink-2 ring-1 ring-line ring-inset transition-colors hover:bg-sunken hover:text-ink aria-pressed:bg-blue-soft aria-pressed:text-ink aria-pressed:ring-blue-line"
                 >
-                  {item.id === AUTO_HELPER ? (
-                    <Wand2 className="size-3.5" aria-hidden />
-                  ) : (
-                    createElement(agentIcon(item.icon), {
-                      className: 'size-3.5',
-                      'aria-hidden': true,
-                    })
-                  )}
-                  {item.name}
+                  <AgentAvatar who={who} size={20} />
+                  {who.name}
                 </button>
               ))}
             </div>
           ) : null}
           {messages.length === 0 && !dock ? (
             <p className="mt-2 text-center text-2xs text-ink-3">
-              All {helperCount} helpers are in the helper menu in the message box.
+              Atlas sends you to the right specialist, and they can add to your calendar, notes and
+              flashcards for you.
             </p>
           ) : null}
         </div>

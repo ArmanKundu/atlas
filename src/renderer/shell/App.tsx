@@ -20,6 +20,7 @@ import { PrintExam } from '@/routes/PrintExam'
 import { Settings } from '@/routes/Settings'
 import { Sit } from '@/routes/Sit'
 import { School } from '@/routes/School'
+import { Study } from '@/routes/Study'
 import { SubjectRoute } from '@/routes/Subject'
 import { TimerRoute } from '@/routes/Timer'
 import { Today } from '@/routes/Today'
@@ -78,7 +79,13 @@ const router = createHashRouter([
       { path: 'exam', element: <Exam />, handle: { crumb: 'Exam' } },
       { path: 'questions', element: <Questions />, handle: { crumb: 'Questions' } },
       { path: 'flashcards', element: <FlashcardsRoute />, handle: { crumb: 'Flashcards' } },
-      { path: 'planner', element: <Planner />, handle: { crumb: 'Planner' } },
+      { path: 'planner', element: <Planner />, handle: { crumb: 'Calendar' } },
+      {
+        path: 'calendar',
+        element: <Navigate to="/planner" replace />,
+        handle: { crumb: 'Calendar' },
+      },
+      { path: 'study', element: <Study />, handle: { crumb: 'Study' } },
       { path: 'school', element: <School />, handle: { crumb: 'School' } },
       {
         path: 'periodic-table',

@@ -10,12 +10,13 @@ import { useSharedStatus } from '@/features/shared/useSharedStatus'
 import { db, useLive } from '@/lib/api'
 import { useAppState, useSubjects } from '@/lib/app-state'
 import { cn } from '@/lib/cn'
-import { call } from '@/lib/ipc'
 import { isMac, modKey } from '@/lib/keys'
 import { useNow } from '@/lib/now'
 import { Mascot, MascotTile } from '@/mascot/Mascot'
 import type { MascotAccessory, MascotColour } from '@/mascot/options'
-import { NAV_ADMIN, NAV_PRIMARY, NAV_SECONDARY, NAV_SETTINGS, type NavItem } from './nav'
+import { characterForHelper } from '@shared/characters'
+import { AgentAvatar } from '@/features/agents/AgentAvatar'
+import { NAV_ADMIN, NAV_PRIMARY, NAV_SETTINGS, type NavItem } from './nav'
 
 const DAY = 86_400_000
 
@@ -23,11 +24,11 @@ const linkClass =
   (collapsed: boolean, quiet = false) =>
   ({ isActive }: { isActive: boolean }): string =>
     cn(
-      'flex h-8 items-center gap-2.5 rounded-md select-none',
-      'transition-colors duration-150 ease-out hover:bg-hover hover:text-ink',
+      'flex h-[30px] items-center gap-2.5 rounded-[7px] select-none',
+      'transition-colors duration-100 ease-out hover:bg-hover hover:text-ink',
       quiet ? 'text-ink-3' : 'text-ink-2',
       collapsed ? 'w-8 justify-center' : 'px-2',
-      isActive && 'bg-active font-medium text-ink hover:bg-active',
+      isActive && 'bg-active font-medium text-ink hover:bg-active [&>svg]:text-blue',
     )
 
 /** In the icon rail every item gets a tooltip with its name. */
@@ -98,9 +99,6 @@ function Chats({ collapsed }: { collapsed: boolean }) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [params] = useSearchParams()
-  const chats = useLive(['chats'], () =>
-    db.list('chats', { orderBy: 'updatedAt', desc: true, limit: 8 }),
-  )
   const open = pathname === '/' ? params.get('chat') : null
   const start = (): void => void navigate(`/?new=${Date.now().toString(36)}`)
   if (collapsed)
@@ -123,7 +121,8 @@ function Chats({ collapsed }: { collapsed: boolean }) {
     <div className="flex flex-col gap-0.5">
       <button
         type="button"
-        onClick={start}
+        onPointerDown={start}
+        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && start()}
         className={cn(
           'flex h-8 items-center gap-2.5 rounded-md px-2 text-ink-2 select-none hover:bg-hover hover:text-ink',
           pathname === '/' && !open && 'bg-active font-medium text-ink',
@@ -133,16 +132,33 @@ function Chats({ collapsed }: { collapsed: boolean }) {
         <span className="flex-1 truncate text-left">New chat</span>
         <Kbd>{modKey('J')}</Kbd>
       </button>
-      {(chats.data ?? []).map((chat) => (
+    </div>
+  )
+}
+
+/** Recent chats, each with the specialist who answered it. */
+function Recents() {
+  const { pathname } = useLocation()
+  const [params] = useSearchParams()
+  const chats = useLive(['chats'], () =>
+    db.list('chats', { orderBy: 'updatedAt', desc: true, limit: 12 }),
+  )
+  const open = pathname === '/' ? params.get('chat') : null
+  if (!chats.data?.length) return null
+  return (
+    <div className="flex flex-col gap-0.5">
+      <p className="px-2 pb-1 text-2xs font-medium text-ink-3 select-none">Recents</p>
+      {chats.data.map((chat) => (
         <NavLink
           key={chat.id}
           to={`/?chat=${chat.id}`}
           aria-current={chat.id === open ? 'page' : undefined}
           className={cn(
-            'flex h-7 items-center rounded-md pr-2 pl-[34px] text-ink-3 select-none hover:bg-hover hover:text-ink',
+            'flex h-[30px] items-center gap-2 rounded-[7px] px-2 text-ink-2 select-none hover:bg-hover hover:text-ink',
             chat.id === open && 'bg-active text-ink',
           )}
         >
+          <AgentAvatar id={characterForHelper(chat.agent).id} size={16} />
           <span className="truncate">{chat.title}</span>
         </NavLink>
       ))}
@@ -174,7 +190,6 @@ export function Sidebar({
   const now = useNow()
   const { meta } = useAppState()
   const subjects = useSubjects()
-  const stats = useLive(['stats', 'flashcards', 'mistakes'], () => call('stats:summary'))
 
   const colour = (meta?.avatarColour ?? 'ink') as MascotColour
   const accessory = (meta?.avatarAccessory ?? 'none') as MascotAccessory
@@ -191,8 +206,6 @@ export function Sidebar({
         .map((exam) => ({ ...exam, subject: subject.name })),
     )
     .sort((a, b) => a.date - b.date)[0]
-  const due = stats.data?.dueCards ?? 0
-  const mistakes = stats.data?.openMistakes ?? 0
   const shared = useSharedStatus()
   const unread = shared.data?.unread ?? 0
 
@@ -200,7 +213,7 @@ export function Sidebar({
     <nav
       aria-label="Main"
       className={cn(
-        'flex h-full shrink-0 flex-col border-r border-line bg-canvas transition-[width] duration-200 ease-out',
+        'atlas-sidebar flex h-full shrink-0 flex-col border-r border-line bg-canvas transition-[width] duration-200 ease-out',
         collapsed ? 'w-[var(--atlas-sidebar-rail-w)] items-center' : 'w-[var(--atlas-sidebar-w)]',
       )}
     >
@@ -265,7 +278,7 @@ export function Sidebar({
               item={item}
               collapsed={collapsed}
               badge={
-                item.to === '/shared' && unread > 0 ? (
+                item.to === '/study' && unread > 0 ? (
                   <span className="rounded-full bg-blue px-1.5 text-2xs font-medium text-white tabular-nums">
                     {unread}
                     <span className="sr-only"> new in your inbox</span>
@@ -298,30 +311,12 @@ export function Sidebar({
           ) : null}
         </div>
 
-        <Divider collapsed={collapsed} />
-        <div className={cn('flex flex-col gap-0.5', collapsed && 'items-center')}>
-          {NAV_SECONDARY.map((item) => (
-            <SidebarLink
-              key={item.to}
-              item={item}
-              collapsed={collapsed}
-              quiet
-              badge={
-                item.to === '/flashcards' && due > 0 ? (
-                  <span className="rounded-full bg-active px-1.5 text-2xs font-medium text-ink-2 tabular-nums">
-                    {due}
-                    <span className="sr-only"> due</span>
-                  </span>
-                ) : item.to === '/questions' && mistakes > 0 ? (
-                  <span className="rounded-full bg-active px-1.5 text-2xs font-medium text-ink-2 tabular-nums">
-                    {mistakes}
-                    <span className="sr-only"> open mistakes</span>
-                  </span>
-                ) : undefined
-              }
-            />
-          ))}
-        </div>
+        {collapsed ? null : (
+          <>
+            <Divider collapsed={collapsed} />
+            <Recents />
+          </>
+        )}
       </div>
 
       <div

@@ -553,3 +553,21 @@ me"); the server can still end the session, and then the sync says so. Compass a
 request with HTTP 500 and `{"denied":true}`; that now counts as signed out only for requests every
 student can make (classes, learning tasks, calendar), so a request refused to students isn't
 mistaken for a sign-out.
+
+## D-059: Chat-first redesign, the Atlas team and actions (2026-11-29)
+
+- **Shell.** The sidebar holds four places (Today, Calendar, School, Study), then subjects and
+  recent chats. Every other tool moved into the new Study hub (`/study`), grouped as Practise,
+  Learn, Subject tools, and Library and progress. Nothing was removed, and the command palette
+  still finds every tool. Planner is now called Calendar; `/calendar` redirects to it.
+- **Apple look.** Following the apple-design skill: system blue for primary buttons, Apple
+  greys, and a real macOS sidebar material (window vibrancy) with an opaque fallback under
+  reduced transparency. Buttons that matter act on pointer-down.
+- **The team.** Nine original characters (`src/shared/characters.ts`), each a flat shape with
+  two white oval eyes: Atlas routes, and Tutor, Maths, Examiner, Planner, Writer, Memory, Lab and
+  Ledger each own a set of helpers. Chats show who is answering, and specialists hand off to each
+  other.
+- **Actions.** The assistant can do things through an `atlas-action` block: add or move a
+  calendar event, add a to-do, save a note, make flashcards, or hand off. Each shows as a card
+  that runs only when the student taps it, and every change can be undone. Reminders come from
+  calendar events, so "remind me" becomes an event.
