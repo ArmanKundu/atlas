@@ -1,6 +1,16 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { FileText, MessageSquareQuote, Paperclip, RefreshCw, Search, Upload } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  MessageSquareQuote,
+  Paperclip,
+  RefreshCw,
+  Search,
+  Upload,
+} from 'lucide-react'
+import { localDay } from '@shared/compass-lessons'
 import { shortSubject, summariseBySubject, type CompassTask } from '@shared/compass-tasks'
 import { Button } from '@/design/Button'
 import { Badge, Input, Select } from '@/design/Form'
@@ -10,6 +20,7 @@ import { useToast } from '@/design/Toast'
 import { useAction, useLive } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { call } from '@/lib/ipc'
+import type { IpcResponse } from '@shared/ipc'
 
 const dateFmt = new Intl.DateTimeFormat('en-AU', {
   day: 'numeric',
@@ -282,12 +293,133 @@ function Feedback({ task, onOpenCompass }: { task: CompassTask; onOpenCompass: (
   )
 }
 
+type LessonsData = IpcResponse<'compass:lessons'>
+type Lesson = LessonsData['lessons'][number]
+
+const nowMs = (): number => Date.now()
+const clock = (iso: string): string =>
+  new Date(iso).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })
+const dayLabel = (day: string): string => {
+  const today = localDay(nowMs())
+  const tomorrow = localDay(nowMs() + 86_400_000)
+  const named = new Date(`${day}T12:00:00`).toLocaleDateString('en-AU', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+  })
+  return day === today ? `Today · ${named}` : day === tomorrow ? `Tomorrow · ${named}` : named
+}
+
+function LessonCard({ lesson }: { lesson: Lesson }) {
+  const [open, setOpen] = useState(false)
+  const text = lesson.planText?.trim() ?? ''
+  const long = text.length > 420
+  return (
+    <div className="border-b border-line px-4 py-3 last:border-b-0">
+      <div className="flex items-baseline gap-3">
+        <span className="w-[70px] shrink-0 text-ink-2 tabular-nums">{clock(lesson.start)}</span>
+        <div className="min-w-0 flex-1">
+          <div className="font-medium text-ink">
+            {shortSubject(lesson.subject) || lesson.className}
+          </div>
+          <div className="text-2xs text-ink-2">
+            {[lesson.className, lesson.room, lesson.teacher].filter(Boolean).join(' · ')}
+          </div>
+          {text ? (
+            <div className="mt-2 rounded-md bg-active px-3 py-2 text-ink">
+              <div className="mb-1 text-2xs font-medium text-ink-3">Lesson plan</div>
+              <p className="whitespace-pre-wrap">
+                {open || !long ? text : `${text.slice(0, 420)}…`}
+              </p>
+              {long ? (
+                <button
+                  type="button"
+                  className="mt-1 text-2xs text-blue hover:underline"
+                  onClick={() => setOpen((v) => !v)}
+                >
+                  {open ? 'Show less' : 'Show the whole plan'}
+                </button>
+              ) : null}
+            </div>
+          ) : lesson.plan ? (
+            <div className="mt-1.5 text-2xs text-ink-3">Lesson plan posted: {lesson.plan.name}</div>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** A day of classes from Compass, with the teacher's lesson plan under each. */
+function LessonsDay({ data, onOpenCompass }: { data: LessonsData; onOpenCompass: () => void }) {
+  const days = useMemo(
+    () => [...new Set(data.lessons.map((l) => localDay(Date.parse(l.start))))].sort(),
+    [data.lessons],
+  )
+  const today = localDay(nowMs())
+  const firstAhead = days.find((d) => d >= today) ?? days[days.length - 1] ?? today
+  const [picked, setPicked] = useState<string | null>(null)
+  const day = picked && days.includes(picked) ? picked : firstAhead
+  const index = days.indexOf(day)
+  const list = data.lessons.filter((l) => localDay(Date.parse(l.start)) === day)
+  if (!days.length) return null
+  return (
+    <section className="mb-6">
+      <div className="mb-2 flex items-center gap-2">
+        <h2 className="text-[0.9375rem] font-semibold text-ink">{dayLabel(day)}</h2>
+        <div className="ml-auto flex items-center gap-1">
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label="Previous school day"
+            disabled={index <= 0}
+            onClick={() => setPicked(days[index - 1] ?? day)}
+          >
+            <ChevronLeft className="size-4" aria-hidden />
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setPicked(firstAhead)}>
+            Today
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label="Next school day"
+            disabled={index >= days.length - 1}
+            onClick={() => setPicked(days[index + 1] ?? day)}
+          >
+            <ChevronRight className="size-4" aria-hidden />
+          </Button>
+        </div>
+      </div>
+      {data.planStatus === 'needs-sample' ? (
+        <div className="mb-2 flex flex-wrap items-center gap-3 rounded-md border border-line bg-surface px-4 py-2.5 text-ink-2">
+          <span className="min-w-0 flex-1">
+            Teachers have posted lesson plans, but Atlas hasn&apos;t learned how Compass opens them
+            yet. Open Compass, click any lesson, open its lesson plan once, then close the window.
+          </span>
+          <Button size="sm" variant="secondary" onClick={onOpenCompass}>
+            Open Compass
+          </Button>
+        </div>
+      ) : null}
+      <Card className="overflow-hidden">
+        {list.length ? (
+          list.map((l) => <LessonCard key={l.id} lesson={l} />)
+        ) : (
+          <p className="px-4 py-4 text-ink-2">No classes this day.</p>
+        )}
+      </Card>
+    </section>
+  )
+}
+
 const CATEGORIES = ['All', 'Assessment', 'Practice Task', 'Homework', 'General']
 
 export function School() {
   const toast = useToast()
   const status = useLive(['compass'], () => call('compass:status'))
   const data = useLive(['compass'], () => call('compass:tasks'))
+  const lessons = useLive(['compass'], () => call('compass:lessons'))
   const [subject, setSubject] = useState('all')
   const [category, setCategory] = useState('All')
   const [query, setQuery] = useState('')
@@ -298,6 +430,7 @@ export function School() {
     const result = await call('compass:sync')
     status.reload()
     data.reload()
+    lessons.reload()
     if (result.error) toast({ title: result.error })
     else toast({ title: 'Compass synced', tone: 'success' })
   })
@@ -386,6 +519,9 @@ export function School() {
   return (
     <Page width="full" className="max-w-[1280px]">
       {header}
+      {lessons.data?.lessons.length ? (
+        <LessonsDay data={lessons.data} onOpenCompass={() => void openCompass.run()} />
+      ) : null}
       <SubjectCards tasks={tasks} />
 
       <div className="mb-3 flex flex-wrap items-center gap-2">

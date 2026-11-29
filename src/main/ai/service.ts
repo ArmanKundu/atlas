@@ -143,6 +143,13 @@ export class AiService {
 
   constructor(private readonly deps: AiServiceDeps) {}
 
+  private schoolContext: (() => string) | null = null
+
+  /** The student's synced school day (Compass lessons, tasks, results) for the system prompt. */
+  setSchoolContext(fn: () => string): void {
+    this.schoolContext = fn
+  }
+
   setSharedContext(fn: (question: string) => Promise<string | null>): void {
     this.sharedContext = fn
   }
@@ -429,7 +436,7 @@ export class AiService {
     }))
   }
 
-  private studentContext(subjectId: string | null): string {
+  private studentContext(subjectId: string | null, withSchool = false): string {
     const db = this.db()
     const meta = db.one("SELECT name, year_level, study_system FROM profile_meta WHERE id = 'me'")
     const subject = subjectId ? db.get('subjects', subjectId) : undefined
@@ -442,6 +449,12 @@ export class AiService {
       `Today is ${new Date().toDateString()}.`,
     ]
     if (memories.length) lines.push('What you know about this student:', ...memories)
+    try {
+      const school = withSchool ? (this.schoolContext?.() ?? '') : ''
+      if (school) lines.push('', school)
+    } catch {
+      // A broken sync file never stops the chat.
+    }
     return lines.join('\n')
   }
 
@@ -502,7 +515,7 @@ export class AiService {
 
     const system = [
       agentSystemPrompt(String(chat['agent'])),
-      this.studentContext(subjectId),
+      this.studentContext(subjectId, true),
       sources.length
         ? `Sources from the student's own library. Cite them as [n].\n\n${sources.map((s) => `[${s.n}] ${s.title}, page ${s.page}\n${s.snippet}`).join('\n\n')}`
         : "No matching pages were found in the student's library for this message.",

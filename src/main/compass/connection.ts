@@ -1,10 +1,23 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { BrowserWindow, session } from 'electron'
-import { parseLearningTasks, type CompassTask } from '@shared/compass-tasks'
+import {
+  classIdsFrom,
+  localDay,
+  parseLessons,
+  PLAN_URL_GUESSES,
+  planUrl,
+  schoolBriefing,
+  templateFrom,
+  type CompassLesson,
+  type LessonPlanRef,
+} from '@shared/compass-lessons'
+import { parseLearningTasks, stripHtml, type CompassTask } from '@shared/compass-tasks'
 import { refreshBody } from '@shared/compass-requests'
 import { AtlasError } from '@shared/errors'
 import type { CompassStatus } from '@shared/ipc'
+import { extractText } from '../extract-text'
 import type { Logger } from '../log'
 import type { ProfileManager } from '../profiles'
 
@@ -29,7 +42,27 @@ interface MappedRequest {
 interface CompassMap {
   baseUrl: string
   requests: Record<string, MappedRequest>
+  /** How Compass serves a lesson-plan file, as a template with `{fa}` and `{wnid}`. */
+  lessonPlan?: string
 }
+
+interface LessonsFile {
+  at: number
+  lessons: CompassLesson[]
+  /** 'ok' once plans can be read; 'needs-sample' until Atlas has seen Compass open one. */
+  planStatus: 'ok' | 'needs-sample' | 'none'
+}
+
+/** Per-class or binary requests: the sync handles lessons itself and skips files. */
+const SKIP_REPLAY = /GetLessonsByActivityId|ByActivityId$|FileDownload|GetHeaderImageUrl/i
+const LESSONS_PATH = '/Services/Activity.svc/GetLessonsByActivityId'
+const DAY = 86_400_000
+const KEEP_SIGNED_IN_DAYS = 30
+/** Requests every student can make: a refusal here means the sign-in has ended. */
+const CORE = /GetMyToolbarClasses|GetAllLearningTasksByUserId|GetCalendarEventsByUser/i
+/** Compass answers a signed-out request with HTTP 500 and this body. */
+const isDenied = (status: number, text: string): boolean =>
+  status === 500 && /"denied"\s*:\s*true/.test(text)
 
 const SYNC_MS = 30 * 60_000
 const SAMPLE_LIMIT = 60_000
@@ -65,6 +98,7 @@ export function normaliseBaseUrl(raw: string): string {
 }
 
 export class CompassConnection {
+  private watchingDownloads = false
   private timer: ReturnType<typeof setInterval> | undefined
   private window: BrowserWindow | null = null
 
@@ -73,6 +107,37 @@ export class CompassConnection {
     private readonly log: Logger,
     private readonly onChange: () => void,
   ) {}
+
+  private keeping = new WeakSet<Electron.Session>()
+
+  /**
+   * Compass signs in with session cookies, which a browser forgets when it quits, so every
+   * restart of Atlas signed the student out. Like a "remember me" box, Atlas gives Compass's own
+   * cookies an expiry so they survive a restart. They stay in this profile's private cookie store;
+   * Atlas never reads their values for anything else.
+   */
+  private keepSignedIn(web: Electron.Session): void {
+    if (this.keeping.has(web)) return
+    this.keeping.add(web)
+    web.cookies.on('changed', (_event, cookie, _cause, removed) => {
+      if (removed || !cookie.session || !cookie.domain) return
+      if (!/compass\.education$/i.test(cookie.domain.replace(/^\./, ''))) return
+      const host = cookie.domain.replace(/^\./, '')
+      void web.cookies
+        .set({
+          url: `https://${host}${cookie.path ?? '/'}`,
+          name: cookie.name,
+          value: cookie.value,
+          ...(cookie.hostOnly ? {} : { domain: cookie.domain }),
+          path: cookie.path,
+          secure: cookie.secure,
+          httpOnly: cookie.httpOnly,
+          sameSite: cookie.sameSite,
+          expirationDate: Date.now() / 1000 + KEEP_SIGNED_IN_DAYS * 86_400,
+        })
+        .catch(() => undefined)
+    })
+  }
 
   private profileId(): string {
     const id = this.profiles.current?.id
@@ -88,6 +153,7 @@ export class CompassConnection {
         .replace(/\s?Electron\/\S+/, '')
         .replace(/\s?Atlas\/\S+/i, ''),
     )
+    this.keepSignedIn(web)
     return web
   }
 
@@ -201,6 +267,21 @@ export class CompassConnection {
       this.record(contents, host, baseUrl)
     }
     if (db.getSetting<number | null>('compass.signedInAt', null) !== null) startRecording()
+    // Lesson plans can open in a pop-up or as a download: learn their address from those too.
+    contents.on('did-create-window', (child) => {
+      if (recording) this.record(child.webContents, host, baseUrl)
+    })
+    if (!this.watchingDownloads) {
+      this.watchingDownloads = true
+      this.ses().on('will-download', (_event, item) => {
+        try {
+          const url = new URL(item.getURL())
+          if (url.hostname === host) this.learnPlanUrl(url.pathname + url.search)
+        } catch {
+          // not a URL Atlas can use
+        }
+      })
+    }
     win.on('closed', () => {
       this.window = null
       this.onChange()
@@ -230,7 +311,9 @@ export class CompassConnection {
         } catch {
           return
         }
-        if (url.hostname !== host || !/\/services\//i.test(url.pathname)) return
+        if (url.hostname !== host) return
+        if (request.method === 'GET') this.learnPlanUrl(url.pathname + url.search)
+        if (!/\/services\//i.test(url.pathname)) return
         const name = url.pathname.split('/').pop() ?? ''
         if (!isReadMethod(name)) return
         pending.set(String(params['requestId']), {
@@ -265,6 +348,229 @@ export class CompassConnection {
     })
   }
 
+  /** When Compass opens a lesson plan in its window, remember how it asked for the file. */
+  private learnPlanUrl(path: string): void {
+    const lessons = this.readLessons()
+    if (!lessons) return
+    for (const l of lessons.lessons) {
+      if (!l.plan) continue
+      const template = templateFrom(path, l.plan)
+      if (!template) continue
+      const map = this.readMap()
+      if (!map || map.lessonPlan === template) return
+      map.lessonPlan = template
+      this.writeMap(map)
+      this.log.info('compass lesson-plan address learned')
+      return
+    }
+  }
+
+  private readLessons(): LessonsFile | null {
+    try {
+      return JSON.parse(readFileSync(this.file('compass-lessons.json'), 'utf8')) as LessonsFile
+    } catch {
+      return null
+    }
+  }
+
+  private readPlans(): Record<string, string> {
+    try {
+      return JSON.parse(readFileSync(this.file('compass-plans.json'), 'utf8')) as Record<
+        string,
+        string
+      >
+    } catch {
+      return {}
+    }
+  }
+
+  private async postJson(baseUrl: string, path: string, body: string): Promise<unknown> {
+    const response = await this.ses().fetch(`${baseUrl}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8', Accept: 'application/json' },
+      body,
+      redirect: 'manual',
+    })
+    if (!response.ok) return null
+    return JSON.parse(await response.text()) as unknown
+  }
+
+  /** Downloads one lesson plan and returns its text, or null if that address didn't give a file. */
+  private async fetchPlan(baseUrl: string, template: string, plan: LessonPlanRef) {
+    const response = await this.ses().fetch(`${baseUrl}${planUrl(template, plan)}`, {
+      redirect: 'manual',
+    })
+    if (!response.ok) return null
+    const type = response.headers.get('content-type') ?? ''
+    const buf = Buffer.from(await response.arrayBuffer())
+    if (!buf.length || /json/i.test(type)) return null
+    const head = buf.subarray(0, 8).toString('latin1')
+    if (/html/i.test(type) || head.trimStart().startsWith('<')) {
+      const html = buf.toString('utf8')
+      // A sign-in page or the full Compass app is not a plan.
+      if (/<html[\s>]/i.test(html) && /(login|sign in|compass\.education\/assets)/i.test(html))
+        return null
+      return stripHtml(html)
+    }
+    const ext = head.startsWith('%PDF')
+      ? '.pdf'
+      : head.startsWith('PK')
+        ? /presentation/i.test(type)
+          ? '.pptx'
+          : '.docx'
+        : /text\/plain/i.test(type)
+          ? '.txt'
+          : null
+    if (!ext) return null
+    if (ext === '.txt') return buf.toString('utf8')
+    const dir = mkdtempSync(join(tmpdir(), 'atlas-plan-'))
+    try {
+      const path = join(dir, `plan${ext}`)
+      writeFileSync(path, buf)
+      return (await extractText(path)).text
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  /**
+   * Lessons for every class (not just the one opened while mapping), and the text of the plans
+   * teachers attached to lessons from a few days back to a week ahead.
+   */
+  private async syncLessons(map: CompassMap, results: Record<string, unknown>): Promise<void> {
+    const template = map.requests[LESSONS_PATH]
+    const toolbarKey = Object.keys(results).find((k) => /GetMyToolbarClasses$/i.test(k))
+    const ids = classIdsFrom(toolbarKey ? results[toolbarKey] : null)
+    if (!template || !ids.length) return
+    const now = Date.now()
+    let base: Record<string, unknown>
+    try {
+      base = JSON.parse(template.body ?? '{}') as Record<string, unknown>
+    } catch {
+      base = {}
+    }
+    const lessons: CompassLesson[] = []
+    for (const id of ids) {
+      try {
+        const answer = await this.postJson(
+          map.baseUrl,
+          LESSONS_PATH,
+          JSON.stringify({ ...base, activityId: id }),
+        )
+        if (answer) lessons.push(...parseLessons(answer, now))
+      } catch (error) {
+        this.log.warn('compass lessons request failed', { error: String(error) })
+      }
+    }
+    lessons.sort((a, b) => a.start.localeCompare(b.start))
+
+    const plans = this.readPlans()
+    const wanted = lessons.filter(
+      (l) =>
+        l.plan &&
+        Date.parse(l.start) > now - 3 * DAY &&
+        Date.parse(l.start) < now + 8 * DAY &&
+        plans[l.plan.fileAssetId] === undefined,
+    )
+    let working = map.lessonPlan ?? null
+    let failures = 0
+    for (const lesson of wanted.slice(0, 40)) {
+      const plan = lesson.plan
+      if (!plan) continue
+      const candidates = working ? [working] : [...PLAN_URL_GUESSES]
+      let text: string | null = null
+      for (const candidate of candidates) {
+        try {
+          text = await this.fetchPlan(map.baseUrl, candidate, plan)
+        } catch {
+          text = null
+        }
+        if (text !== null) {
+          working = candidate
+          break
+        }
+      }
+      if (text === null) {
+        // Don't keep knocking: after a few misses, wait until Compass shows how it's done.
+        if (++failures >= 3) break
+        continue
+      }
+      plans[plan.fileAssetId] = text.replace(/\s+\n/g, '\n').trim().slice(0, 6000)
+    }
+    // Keep plans only for lessons still in the window, so the file stays small.
+    const keep = new Set(lessons.flatMap((l) => (l.plan ? [l.plan.fileAssetId] : [])))
+    const kept = Object.fromEntries(Object.entries(plans).filter(([key]) => keep.has(key)))
+    if (working && working !== map.lessonPlan) {
+      const latest = this.readMap()
+      if (latest) this.writeMap({ ...latest, lessonPlan: working })
+    }
+    const anyPlans = lessons.some((l) => l.plan)
+    const file: LessonsFile = {
+      at: now,
+      lessons,
+      planStatus: !anyPlans ? 'none' : working ? 'ok' : 'needs-sample',
+    }
+    writeFileSync(this.file('compass-lessons.json'), JSON.stringify(file))
+    writeFileSync(this.file('compass-plans.json'), JSON.stringify(kept))
+  }
+
+  /** Lessons near today with any plan text Atlas has read. */
+  lessons(): {
+    at: number | null
+    planStatus: LessonsFile['planStatus']
+    lessons: (CompassLesson & { planText: string | null })[]
+  } {
+    if (!this.profiles.current) return { at: null, planStatus: 'none', lessons: [] }
+    const file = this.readLessons()
+    const plans = this.readPlans()
+    return {
+      at: file?.at ?? null,
+      planStatus: file?.planStatus ?? 'none',
+      lessons: (file?.lessons ?? []).map((l) => ({
+        ...l,
+        planText: l.plan ? (plans[l.plan.fileAssetId] ?? null) : null,
+      })),
+    }
+  }
+
+  /** What the chat assistant is told about the student's day: classes, plans, due work, results. */
+  briefing(): string {
+    if (!this.profiles.current) return ''
+    const now = Date.now()
+    const lessons = this.readLessons()?.lessons ?? []
+    const startOfToday = new Date(`${localDay(now)}T00:00:00`).getTime()
+    let events: { title: string; start: string; kind?: string }[]
+    try {
+      events = this.profiles
+        .db()
+        .all(
+          `SELECT title, kind, source, starts_at FROM calendar_events
+           WHERE deleted_at IS NULL AND starts_at >= ? AND starts_at < ?`,
+          startOfToday,
+          startOfToday + 2 * DAY,
+        )
+        // With Compass lessons synced, the school iCal timetable would only repeat them.
+        .filter(
+          (r) => !(lessons.length && r['source'] === 'compass_ical' && r['kind'] === 'lesson'),
+        )
+        .map((r) => ({
+          title: String(r['title']),
+          start: new Date(Number(r['starts_at'])).toISOString(),
+          kind: String(r['kind']),
+        }))
+    } catch {
+      events = []
+    }
+    return schoolBriefing({
+      now,
+      lessons,
+      tasks: this.tasks().tasks,
+      plans: this.readPlans(),
+      events,
+      syncedAt: this.profiles.db().getSetting<number | null>('compass.lastSyncedAt', null),
+    })
+  }
+
   /** The learning tasks from the last sync, with their grades and feedback. */
   tasks(): { at: number | null; tasks: CompassTask[] } {
     if (!this.profiles.current) return { at: null, tasks: [] }
@@ -288,6 +594,7 @@ export class CompassConnection {
     const results: Record<string, unknown> = {}
     let expired = false
     for (const request of Object.values(map.requests)) {
+      if (SKIP_REPLAY.test(request.path.split('?')[0] ?? '')) continue
       try {
         const response = await this.ses().fetch(`${map.baseUrl}${request.path}`, {
           method: request.method,
@@ -309,8 +616,17 @@ export class CompassConnection {
           expired = true
           break
         }
-        if (!response.ok) continue
         const text = await response.text()
+        if (isDenied(response.status, text)) {
+          // Some requests are refused to students even when signed in (a staff list); only a
+          // refusal of the basics means Compass has signed the student out.
+          if (CORE.test(request.path)) {
+            expired = true
+            break
+          }
+          continue
+        }
+        if (!response.ok) continue
         results[request.path.split('?')[0] ?? request.path] = JSON.parse(text) as unknown
       } catch (error) {
         this.log.warn('compass sync request failed', { error: String(error) })
@@ -321,6 +637,11 @@ export class CompassConnection {
       db.setSetting('compass.lastError', 'Compass signed you out. Reconnect to keep syncing.')
     } else {
       writeFileSync(this.file('compass-data.json'), JSON.stringify({ at: Date.now(), results }))
+      try {
+        await this.syncLessons(map, results)
+      } catch (error) {
+        this.log.warn('compass lesson sync failed', { error: String(error) })
+      }
       db.setSetting('compass.lastSyncedAt', Date.now())
       db.setSetting('compass.lastError', null)
     }
@@ -342,7 +663,12 @@ export class CompassConnection {
     const db = this.profiles.db()
     for (const key of ['compass.signedInAt', 'compass.lastSyncedAt', 'compass.lastError'])
       db.setSetting(key, null)
-    for (const name of ['compass-map.json', 'compass-data.json'])
+    for (const name of [
+      'compass-map.json',
+      'compass-data.json',
+      'compass-lessons.json',
+      'compass-plans.json',
+    ])
       rmSync(this.file(name), { force: true })
     this.onChange()
     return this.status()

@@ -533,3 +533,23 @@ refreshes recorded bodies before replaying them: calendar ranges move to one wee
 ahead, and learning-task lists ask for every task rather than the first page. The Results pill
 counts the learning-tasks request, since that is where results live. Files stay in Compass; the page
 opens the Compass window for them.
+
+## D-058 Chat knows the school day; lessons and lesson plans for every class (2026-11-29)
+
+Chat replies now get a short school briefing in their system prompt: today's and tomorrow's
+classes (room, teacher, lesson plan text when read), Planner items for those days, learning tasks
+due in the next week, overdue work and the last few results with the teacher's first comment. It
+goes to chat only, not to marking or explainers, and is built in the main process from the profile's
+synced files (`compass-lessons.json`, `compass-plans.json`, `compass-data.json`). Lessons are synced
+for every class listed in `GetMyToolbarClasses`, two weeks back and four ahead, instead of replaying
+the one class seen while mapping. Lesson plans are files: Atlas tries Compass's usual download
+addresses, and learns the real one when the student opens a plan in the Compass window (including
+pop-ups and downloads). After three misses it stops trying and the School page asks the student to
+open one plan. Plan text is kept only for lessons still in the window.
+
+Compass signs in with session cookies, so each restart of Atlas signed the student out. Atlas now
+gives Compass's own cookies a 30-day expiry in the profile's private cookie store (like "remember
+me"); the server can still end the session, and then the sync says so. Compass answers a signed-out
+request with HTTP 500 and `{"denied":true}`; that now counts as signed out only for requests every
+student can make (classes, learning tasks, calendar), so a request refused to students isn't
+mistaken for a sign-out.

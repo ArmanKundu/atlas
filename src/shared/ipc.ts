@@ -527,6 +527,33 @@ export const ipcContract = {
   },
   'compass:sync': { request: none, response: CompassStatusSchema },
   'compass:disconnect': { request: none, response: CompassStatusSchema },
+  'compass:lessons': {
+    request: none,
+    response: z.object({
+      at: z.number().nullable(),
+      planStatus: z.enum(['ok', 'needs-sample', 'none']),
+      lessons: z.array(
+        z.object({
+          id: z.string(),
+          activityId: z.string(),
+          className: z.string(),
+          subject: z.string(),
+          start: z.string(),
+          end: z.string().nullable(),
+          room: z.string(),
+          teacher: z.string(),
+          plan: z
+            .object({
+              fileAssetId: z.string(),
+              wikiNodeId: z.number().nullable(),
+              name: z.string(),
+            })
+            .nullable(),
+          planText: z.string().nullable(),
+        }),
+      ),
+    }),
+  },
   'compass:tasks': {
     request: none,
     response: z.object({ at: z.number().nullable(), tasks: z.array(CompassTaskSchema) }),

@@ -174,6 +174,8 @@ async function main(): Promise<void> {
   registry.handle('compass:sync', () => compass.sync())
   registry.handle('compass:disconnect', () => compass.disconnect())
   registry.handle('compass:tasks', () => compass.tasks())
+  registry.handle('compass:lessons', () => compass.lessons())
+  ai.setSchoolContext(() => compass.briefing())
 
   const videos = new VideoExporter({
     devServerUrl,
