@@ -90,7 +90,7 @@ export function TopBar({
   return (
     <header
       className={cn(
-        'app-drag flex h-[var(--atlas-topbar-h)] shrink-0 items-center gap-1.5 border-b border-line bg-surface pr-3',
+        'app-drag flex h-[var(--atlas-topbar-h)] shrink-0 items-center gap-1.5 bg-surface pr-3',
         sidebarCollapsed && isMac() && !narrow ? 'pl-8' : 'pl-2',
         reserveRight && 'pr-[148px]',
       )}

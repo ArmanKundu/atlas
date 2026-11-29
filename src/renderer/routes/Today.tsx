@@ -17,6 +17,8 @@ import { Card, Page } from '@/design/Page'
 import { formatClock, formatDuration, useTimer } from '@/features/timer/TimerProvider'
 import { db, useAction, useLive } from '@/lib/api'
 import { useAppState, useSubjects } from '@/lib/app-state'
+import { characterForHelper } from '@shared/characters'
+import { AgentAvatar } from '@/features/agents/AgentAvatar'
 import { cn } from '@/lib/cn'
 import { greetingFor } from '@/lib/greeting'
 import { call } from '@/lib/ipc'
@@ -187,7 +189,7 @@ export function Today() {
             event.preventDefault()
             if (aiReady) void ask.run()
           }}
-          className="mt-6 w-full rounded-xl bg-surface p-2.5 text-left shadow-pop"
+          className="mt-6 w-full rounded-[24px] bg-surface p-2.5 text-left shadow-composer"
         >
           <textarea
             value={draft}
@@ -212,20 +214,21 @@ export function Today() {
                   aria-pressed={item.id === helper}
                   onClick={() => setHelper(item.id)}
                   className={cn(
-                    'h-7 rounded-md px-2 text-2xs font-medium ring-1 ring-inset select-none',
+                    'flex h-8 items-center gap-1.5 rounded-full pr-2.5 pl-1.5 text-2xs font-medium ring-1 ring-inset select-none',
                     item.id === helper
-                      ? 'bg-blue-soft text-blue ring-blue-line'
+                      ? 'bg-blue-soft text-ink ring-blue-line'
                       : 'text-ink-2 ring-line hover:bg-hover hover:text-ink',
                   )}
                 >
+                  <AgentAvatar id={characterForHelper(item.id).id} size={16} />
                   {item.name}
                 </button>
               ))}
               <Link
                 to="/assistant"
-                className="flex h-7 items-center rounded-md px-2 text-2xs font-medium text-ink-3 hover:bg-hover hover:text-ink"
+                className="flex h-8 items-center rounded-full px-2.5 text-2xs font-medium text-ink-3 hover:bg-hover hover:text-ink"
               >
-                All helpers
+                All agents
               </Link>
             </div>
             <button

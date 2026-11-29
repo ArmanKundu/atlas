@@ -11,21 +11,21 @@
   color-scheme: light dark;
 
   /* Surfaces. `canvas` is the sidebar and window chrome; `surface` is where content sits. */
-  --atlas-canvas: light-dark(#f5f5f7, #1c1c1e);
-  --atlas-surface: light-dark(#ffffff, #1e1e20);
-  --atlas-sunken: light-dark(#f2f2f5, #2a2a2d);
-  --atlas-hover: light-dark(rgb(24 24 27 / 0.045), rgb(255 255 255 / 0.06));
-  --atlas-active: light-dark(rgb(24 24 27 / 0.08), rgb(255 255 255 / 0.1));
+  --atlas-canvas: light-dark(#f9f9f9, #181818);
+  --atlas-surface: light-dark(#ffffff, #212121);
+  --atlas-sunken: light-dark(#f4f4f4, #2c2c2c);
+  --atlas-hover: light-dark(rgb(0 0 0 / 0.045), rgb(255 255 255 / 0.06));
+  --atlas-active: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.1));
   --atlas-scrim: light-dark(rgb(24 24 27 / 0.3), rgb(0 0 0 / 0.6));
 
   /* Lines */
-  --atlas-line: light-dark(#e8e8ed, #2f2f33);
+  --atlas-line: light-dark(#ececec, #2f2f2f);
   --atlas-line-strong: light-dark(#d4d4d8, #454545);
 
   /* Text. ink-3 is the lightest text allowed; it keeps 4.5:1 on canvas and surface. */
-  --atlas-ink: light-dark(#1d1d1f, #f2f2f7);
-  --atlas-ink-2: light-dark(#515154, #b8b8bd);
-  --atlas-ink-3: light-dark(#6e6e73, #98989d);
+  --atlas-ink: light-dark(#0d0d0d, #ececec);
+  --atlas-ink-2: light-dark(#5d5d5d, #b4b4b4);
+  --atlas-ink-3: light-dark(#6b6b6b, #8f8f8f);
 
   /* Primary buttons are system blue, as in macOS (D-059). */
   --atlas-accent: light-dark(#0a66d9, #2f8bff);
@@ -75,15 +75,20 @@
   --atlas-shadow-pop:
     0 0 0 1px light-dark(rgb(24 24 27 / 0.07), rgb(255 255 255 / 0.09)),
     0 6px 20px light-dark(rgb(24 24 27 / 0.1), rgb(0 0 0 / 0.5));
+  /* The message box: a soft lifted card, like Claude and ChatGPT. */
+  --atlas-shadow-composer:
+    0 0 0 1px light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.08)),
+    0 2px 6px light-dark(rgb(0 0 0 / 0.03), rgb(0 0 0 / 0.3)),
+    0 10px 32px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.35));
   --atlas-shadow-dialog:
     0 0 0 1px light-dark(rgb(24 24 27 / 0.07), rgb(255 255 255 / 0.09)),
     0 20px 56px light-dark(rgb(24 24 27 / 0.18), rgb(0 0 0 / 0.6));
 
   /* Layout */
-  --atlas-topbar-h: 48px;
-  --atlas-sidebar-w: 236px;
+  --atlas-topbar-h: 52px;
+  --atlas-sidebar-w: 260px;
   /* Sidebar material where the window is vibrant (macOS). */
-  --atlas-sidebar-glass: light-dark(rgb(242 242 247 / 0.55), rgb(28 28 30 / 0.5));
+  --atlas-sidebar-glass: light-dark(rgb(249 249 249 / 0.62), rgb(24 24 24 / 0.55));
   --atlas-sidebar-rail-w: 56px;
   --atlas-reading-w: 1100px;
 }

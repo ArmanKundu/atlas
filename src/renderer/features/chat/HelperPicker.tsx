@@ -1,10 +1,11 @@
-import { createElement, useState } from 'react'
+import { useState } from 'react'
 import { Popover } from 'radix-ui'
-import { Check, ChevronDown, Search, Wand2 } from 'lucide-react'
+import { Check, ChevronDown, Search } from 'lucide-react'
 import type { AgentInfo } from '@shared/models'
 import { AUTO_HELPER } from '@shared/helper-pick'
 import { cn } from '@/lib/cn'
-import { agentIcon } from './agents'
+import { characterForHelper } from '@shared/characters'
+import { AgentAvatar } from '@/features/agents/AgentAvatar'
 
 export interface HelperGroup {
   group: string
@@ -58,15 +59,11 @@ export function HelperPicker({
           type="button"
           aria-label="Helper"
           className={cn(
-            'flex h-7 items-center gap-1.5 rounded-md bg-hover px-2 text-2xs font-medium text-ink-2 hover:text-ink',
+            'flex h-8 items-center gap-1.5 rounded-full px-2.5 text-2xs font-medium text-ink-2 ring-1 ring-line ring-inset hover:bg-hover hover:text-ink',
             disabled && 'opacity-70',
           )}
         >
-          {value === AUTO_HELPER ? (
-            <Wand2 className="size-3.5" aria-hidden />
-          ) : current ? (
-            createElement(agentIcon(current.icon), { className: 'size-3.5', 'aria-hidden': true })
-          ) : null}
+          <AgentAvatar id={characterForHelper(value).id} size={16} />
           <span className="max-w-[180px] truncate">{label}</span>
           {disabled ? null : <ChevronDown className="size-3 text-ink-3" aria-hidden />}
         </button>
@@ -93,7 +90,7 @@ export function HelperPicker({
               <Row
                 selected={value === AUTO_HELPER}
                 onClick={() => choose(AUTO_HELPER)}
-                icon={<Wand2 className="size-4" aria-hidden />}
+                icon={<AgentAvatar id="atlas" size={20} />}
                 name="Auto"
                 description="Picks the right helper from what you ask"
                 accent
@@ -109,10 +106,7 @@ export function HelperPicker({
                     key={a.id}
                     selected={a.id === value}
                     onClick={() => choose(a.id)}
-                    icon={createElement(agentIcon(a.icon), {
-                      className: 'size-4',
-                      'aria-hidden': true,
-                    })}
+                    icon={<AgentAvatar id={characterForHelper(a.id).id} size={20} />}
                     name={a.name}
                     description={a.description}
                   />
@@ -152,10 +146,7 @@ function Row({
       className="flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-hover aria-pressed:bg-blue-soft"
     >
       <span
-        className={cn(
-          'mt-0.5 grid size-6 shrink-0 place-items-center rounded-md text-ink-2',
-          accent ? 'bg-accent text-accent-fg' : 'bg-sunken',
-        )}
+        className={cn('mt-0.5 grid size-6 shrink-0 place-items-center', accent && 'rounded-md')}
       >
         {icon}
       </span>

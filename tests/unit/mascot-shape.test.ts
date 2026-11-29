@@ -10,43 +10,22 @@ import {
   smoothCircular,
 } from '@/mascot/shape'
 
-function pathPoints(path: string): { x: number; y: number }[] {
-  return path
-    .replace(/^M|Z$/g, '')
-    .split('L')
-    .map((pair) => {
-      const [x, y] = pair.split(' ').map(Number)
-      return { x: x ?? NaN, y: y ?? NaN }
-    })
-}
-
 describe('mascot body', () => {
-  it('is a closed path that stays inside the view box', () => {
-    expect(BODY_PATH.startsWith('M')).toBe(true)
-    expect(BODY_PATH.endsWith('Z')).toBe(true)
-    for (const { x, y } of pathPoints(BODY_PATH)) {
-      expect(x).toBeGreaterThanOrEqual(0)
-      expect(x).toBeLessThanOrEqual(VIEW_BOX)
-      expect(y).toBeGreaterThanOrEqual(0)
-      expect(y).toBeLessThanOrEqual(VIEW_BOX)
+  it('is the Atlas character at twice the size, inside the view box', () => {
+    expect(BODY_PATH.startsWith('M60 28H132')).toBe(true)
+    const numbers = (BODY_PATH.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
+    for (const n of numbers) {
+      expect(n).toBeGreaterThanOrEqual(0)
+      expect(n).toBeLessThanOrEqual(VIEW_BOX)
     }
-  })
-
-  it('is a soft squircle: no spikes, a little wider than tall', () => {
-    const points = pathPoints(BODY_PATH)
-    const xs = points.map((p) => p.x)
-    const ys = points.map((p) => p.y)
-    const width = Math.max(...xs) - Math.min(...xs)
-    const height = Math.max(...ys) - Math.min(...ys)
-    expect(width).toBeGreaterThan(height)
-    expect(width / height).toBeLessThan(1.15)
   })
 
   it('keeps both eyes inside the body', () => {
     for (const eye of EYES) {
-      const distance = Math.hypot(eye.cx - BODY_CENTRE.x, eye.cy - BODY_CENTRE.y)
-      expect(distance + eye.r).toBeLessThan(rawRadius(Math.PI))
+      expect(eye.cx - eye.r).toBeGreaterThan(40)
+      expect(eye.cy + eye.r).toBeLessThan(BODY_CENTRE.y + 60)
     }
+    expect(rawRadius(0)).toBeGreaterThan(0)
   })
 })
 

@@ -1,6 +1,8 @@
+import { character } from '@shared/characters'
+
 /**
- * Geometry for the mascot: the Atlas character, a soft blue squircle with two eyes (D-059).
- * Generated rather than hand-traced so the silhouette stays consistent at any size.
+ * Geometry for the mascot: the Atlas character, a lowercase "a" (D-060), at twice the size of
+ * the 100 × 100 shape in shared/characters.
  *
  * All coordinates are in a 200 × 200 view box.
  */
@@ -17,8 +19,8 @@ export interface Eye {
 
 /** Level eyes, a little above the middle. */
 export const EYES: readonly [Eye, Eye] = [
-  { cx: 76, cy: 98, r: 16, pupil: 8 },
-  { cx: 124, cy: 98, r: 16, pupil: 8 },
+  { cx: 108, cy: 90, r: 13, pupil: 6.5 },
+  { cx: 142, cy: 84, r: 13, pupil: 6.5 },
 ]
 
 /** The resting glance: up and to the right. */
@@ -79,7 +81,12 @@ export function buildBodyPath(): string {
   return `M${points.join('L')}Z`
 }
 
-export const BODY_PATH = buildBodyPath()
+/** Scales every number in an SVG path. */
+export function scalePath(path: string, k: number): string {
+  return path.replace(/-?\d+(?:\.\d+)?/g, (n) => String(Math.round(Number(n) * k * 100) / 100))
+}
+
+export const BODY_PATH = scalePath(character('atlas').path, VIEW_BOX / 100)
 
 /**
  * Where the pupil sits for a gaze direction. `gaze` is a vector with length ≤ 1; the pupil

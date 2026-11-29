@@ -34,7 +34,7 @@ import { ShareActionCard } from '@/features/shared/ShareActionCard'
 import { BoardCard } from '@/features/whiteboard/BoardCard'
 import { ActionCard, HANDOFF_EVENT } from '@/features/agents/ActionCard'
 import { AgentAvatar } from '@/features/agents/AgentAvatar'
-import { CHARACTERS, characterForHelper, helperForPath } from '@shared/characters'
+import { characterForHelper, helperForPath } from '@shared/characters'
 import { closeBoard, useOpenBoard } from '@/features/whiteboard/store'
 import { WhiteboardPanel } from '@/features/whiteboard/WhiteboardPanel'
 
@@ -146,6 +146,25 @@ function WorkedFor({ message }: { message: ChatMessage }) {
   )
 }
 
+/** Ways to start, each with the specialist who takes it. */
+const STARTERS = [
+  { helper: 'planner', text: 'What do I have due this week?' },
+  { helper: 'tutor', text: 'Explain a concept on the whiteboard' },
+  { helper: 'examiner', text: 'Find me a past exam question to try' },
+  { helper: 'cards', text: 'Quiz me on what I keep getting wrong' },
+] as const
+
+function NoAiBanner() {
+  return (
+    <div className="mt-5 flex items-center gap-3 rounded-[14px] bg-warn-soft px-4 py-3 text-left text-ink">
+      <span>No AI is connected yet, so the assistant cannot answer.</span>
+      <Link to="/settings?tab=ai" className="shrink-0 font-medium underline underline-offset-2">
+        Connect AI
+      </Link>
+    </div>
+  )
+}
+
 function MessageBubble({
   message,
   subjectId,
@@ -191,7 +210,7 @@ function MessageBubble({
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[80%] rounded-lg rounded-br-sm bg-sunken px-3.5 py-2 whitespace-pre-wrap text-ink">
+        <div className="max-w-[75%] rounded-[20px] bg-sunken px-4 py-2.5 text-[0.9375rem] leading-6 whitespace-pre-wrap text-ink">
           {message.contentMd}
         </div>
       </div>
@@ -201,8 +220,8 @@ function MessageBubble({
   const who = characterForHelper(helper)
   return (
     <div className="group flex gap-3">
-      <AgentAvatar who={who} size={26} thinking={streaming} title={who.name} className="mt-0.5" />
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+      <AgentAvatar who={who} size={24} thinking={streaming} title={who.name} className="mt-0.5" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 text-[0.9375rem] leading-7">
         {streaming && !message.contentMd ? <Thinking since={message.createdAt} /> : null}
         {message.status === 'done' ? <WorkedFor message={message} /> : null}
         {message.contentMd ? (
@@ -301,12 +320,21 @@ export function ChatView({
   const dock = mode === 'dock'
   // A chat started elsewhere (the Today page, the sidebar) opens straight away.
   const [activeId, setActiveId] = useState<string | null>(() => (dock ? null : params.get('chat')))
+  const location = useLocation()
+  // Beside a page, the specialist for that page answers (Planner beside the calendar).
+  const [agentId, setAgentId] = useState(
+    () =>
+      (dock ? helperForPath(location.pathname) : home ? params.get('agent') : null) ?? AUTO_HELPER,
+  )
   // On the home screen the address says which chat is open, so the sidebar can switch chats.
   const urlKey = home ? `${params.get('chat') ?? ''}|${params.get('new') ?? ''}` : ''
   const [seenKey, setSeenKey] = useState(urlKey)
   if (urlKey !== seenKey) {
     setSeenKey(urlKey)
     setActiveId(params.get('chat'))
+    // "New chat with Maths" from the sidebar's team row.
+    const asked = params.get('agent')
+    if (asked) setAgentId(asked)
   }
   const { meta } = useAppState()
   const now = useNow()
@@ -316,11 +344,6 @@ export function ChatView({
   })
   // Another page can start a question, e.g. “Check my work” after a scan.
   const [draft, setDraft] = useState(() => (dock ? '' : (params.get('ask') ?? '')))
-  const location = useLocation()
-  // Beside a page, the specialist for that page answers (Planner beside the calendar).
-  const [agentId, setAgentId] = useState(
-    () => (dock ? helperForPath(location.pathname) : null) ?? AUTO_HELPER,
-  )
   const bottom = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
 
@@ -361,15 +384,6 @@ export function ChatView({
     [chats.data, activeId],
   )
   const agent: AgentInfo | undefined = agents.data?.find((a) => a.id === (active?.agent ?? agentId))
-  // The team to start from: Atlas (auto) and each specialist whose helpers fit here.
-  const team = useMemo(() => {
-    const ids = new Set(agentGroups.flatMap((g) => g.items.map((a) => a.id)))
-    return CHARACTERS.flatMap((who) => {
-      if (who.id === 'atlas') return [{ who, helper: AUTO_HELPER }]
-      const helper = who.helpers.find((h) => ids.has(h))
-      return helper ? [{ who, helper }] : []
-    })
-  }, [agentGroups])
   // A specialist handed over: the open chat continues with them.
   useEffect(() => {
     const onHandoff = (event: Event): void => {
@@ -522,6 +536,12 @@ export function ChatView({
   }, [])
 
   const noAi = config.data?.defaultProvider === null
+  const empty = messages.length === 0
+  const errorLine = send.error ? (
+    <p role="alert" className="mb-2 text-danger">
+      {send.error}
+    </p>
+  ) : null
   const board = useOpenBoard()
 
   return (
@@ -581,172 +601,208 @@ export function ChatView({
       </aside>
 
       <section className="flex min-w-0 flex-1 flex-col">
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <div
-            className={cn(
-              'mx-auto flex max-w-[760px] flex-col gap-5',
-              dock ? 'px-4 py-4' : 'px-6 py-6',
-            )}
-          >
-            {messages.length === 0 ? (
+        {empty && !dock ? (
+          // ChatGPT-style start: the greeting and the message box sit together in the middle.
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 pb-[8vh]">
+            <div className="flex w-full max-w-[720px] flex-col items-center">
+              <AgentAvatar id={characterForHelper(agentId).id} size={52} thinking={streaming} />
+              <h1 className="mt-5 text-center text-[2rem] leading-10 font-semibold tracking-[-0.03em] text-ink">
+                {home
+                  ? `${greetingFor(new Date(now).getHours())}${meta?.name ? `, ${meta.name}` : ''}`
+                  : 'What are we working on?'}
+              </h1>
+              {agentId !== AUTO_HELPER ? (
+                <p className="mt-1 text-[0.9375rem] text-ink-2">
+                  {characterForHelper(agentId).name} · {characterForHelper(agentId).role}
+                </p>
+              ) : null}
+              {noAi ? <NoAiBanner /> : null}
+              <div className="mt-7 w-full">
+                {errorLine}
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    void send.run()
+                  }}
+                  className="rounded-[24px] bg-surface p-2.5 shadow-composer transition-shadow"
+                >
+                  <textarea
+                    ref={input}
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                        e.preventDefault()
+                        void send.run()
+                      }
+                    }}
+                    rows={Math.min(8, Math.max(1, draft.split('\n').length))}
+                    placeholder={agent?.placeholder ?? 'Ask anything'}
+                    aria-label="Message"
+                    className="block w-full resize-none bg-transparent px-2.5 py-2 text-[0.9375rem] leading-6 text-ink outline-none placeholder:text-ink-3"
+                  />
+                  <div className="flex items-center gap-2 pt-1">
+                    <HelperPicker
+                      value={active?.agent ?? agentId}
+                      groups={agentGroups}
+                      disabled={Boolean(active)}
+                      onChange={setAgentId}
+                    />
+                    <span className="min-w-0 flex-1" />
+                    <MicButton
+                      onText={(text) => {
+                        setDraft((d) => (d.trim() ? `${d.trim()} ${text}` : text))
+                        requestAnimationFrame(() => input.current?.focus())
+                      }}
+                    />
+                    {streaming ? (
+                      <button
+                        type="button"
+                        aria-label="Stop"
+                        onClick={() => activeId && void call('ai:cancel', { chatId: activeId })}
+                        className="flex size-9 items-center justify-center rounded-full bg-accent text-accent-fg hover:bg-accent-hover active:scale-90"
+                      >
+                        <Square className="size-3.5 fill-current" aria-hidden />
+                      </button>
+                    ) : (
+                      <button
+                        type="submit"
+                        aria-label="Send"
+                        disabled={!draft.trim() || send.pending}
+                        className="flex size-9 items-center justify-center rounded-full bg-accent text-accent-fg transition-[transform,opacity] hover:bg-accent-hover active:scale-90 disabled:opacity-30"
+                      >
+                        <ArrowUp className="size-4" aria-hidden />
+                      </button>
+                    )}
+                  </div>
+                </form>
+              </div>
+              <div className="mt-4 grid w-full grid-cols-2 gap-2.5 md:grid-cols-4">
+                {STARTERS.map((starter) => {
+                  const who = characterForHelper(starter.helper)
+                  return (
+                    <button
+                      key={starter.text}
+                      type="button"
+                      onClick={() => {
+                        setAgentId(starter.helper)
+                        setDraft(starter.text)
+                        requestAnimationFrame(() => input.current?.focus())
+                      }}
+                      className="flex flex-col items-start gap-2.5 rounded-[16px] p-3.5 text-left ring-1 ring-line transition-[background-color,transform] duration-150 ring-inset hover:bg-sunken active:scale-[0.98]"
+                    >
+                      <AgentAvatar who={who} size={22} />
+                      <span className="text-ink-2">{starter.text}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="min-h-0 flex-1 overflow-y-auto">
               <div
                 className={cn(
-                  'flex flex-col items-center text-center',
-                  dock ? 'pt-4' : 'pt-[12vh]',
+                  'mx-auto flex max-w-[760px] flex-col gap-7',
+                  dock ? 'px-4 py-4' : 'px-6 pt-6 pb-10',
                 )}
               >
-                <AgentAvatar
-                  id={characterForHelper(active?.agent ?? agentId).id}
-                  size={dock ? 44 : 60}
-                  thinking={streaming}
-                />
-                {dock ? (
-                  <>
+                {empty ? (
+                  <div className="flex flex-col items-center pt-4 text-center">
+                    <AgentAvatar
+                      id={characterForHelper(active?.agent ?? agentId).id}
+                      size={44}
+                      thinking={streaming}
+                    />
                     <h2 className="mt-3 text-[1.0625rem] font-semibold tracking-[-0.01em]">
                       Ask {characterForHelper(active?.agent ?? agentId).name}
                     </h2>
                     <p className="mt-0.5 text-2xs text-ink-3">
                       {characterForHelper(active?.agent ?? agentId).role}
                     </p>
-                  </>
-                ) : (
-                  <>
-                    {home ? (
-                      <h1 className="mt-4 text-[1.75rem] leading-9 font-semibold tracking-[-0.025em]">
-                        {greetingFor(new Date(now).getHours())}
-                        {meta?.name ? `, ${meta.name}` : ''}
-                      </h1>
-                    ) : null}
-                    <p
-                      className={cn(
-                        home
-                          ? 'mt-1 text-[1.0625rem] text-ink-2'
-                          : 'mt-4 text-[1.375rem] leading-8 font-semibold tracking-[-0.02em]',
-                      )}
-                    >
-                      What&apos;s on your mind?
-                    </p>
-                  </>
-                )}
-                {noAi ? (
-                  <div className="mt-5 flex items-center gap-3 rounded-lg bg-warn-soft px-4 py-3 text-left text-ink">
-                    <span>No AI is connected yet, so the assistant cannot answer.</span>
-                    <Link
-                      to="/settings?tab=ai"
-                      className="shrink-0 font-medium underline underline-offset-2"
-                    >
-                      Connect AI
-                    </Link>
+                    {noAi ? <NoAiBanner /> : null}
                   </div>
-                ) : null}
+                ) : (
+                  messages.map((message) => (
+                    <MessageBubble
+                      key={message.id}
+                      message={message}
+                      subjectId={subjectId}
+                      helper={active?.agent ?? agentId}
+                    />
+                  ))
+                )}
+                <div ref={bottom} />
               </div>
-            ) : (
-              messages.map((message) => (
-                <MessageBubble
-                  key={message.id}
-                  message={message}
-                  subjectId={subjectId}
-                  helper={active?.agent ?? agentId}
-                />
-              ))
-            )}
-            <div ref={bottom} />
-          </div>
-        </div>
-
-        <div className={cn('mx-auto w-full max-w-[760px]', dock ? 'px-3 pb-3' : 'px-6 pb-5')}>
-          {send.error ? (
-            <p role="alert" className="mb-2 text-danger">
-              {send.error}
-            </p>
-          ) : null}
-          <form
-            onSubmit={(event) => {
-              event.preventDefault()
-              void send.run()
-            }}
-            className="rounded-2xl bg-surface p-2 shadow-pop ring-1 ring-line transition-shadow focus-within:ring-line-strong"
-          >
-            <textarea
-              ref={input}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault()
+            </div>
+            <div className={cn('mx-auto w-full max-w-[760px]', dock ? 'px-3 pb-3' : 'px-6 pb-5')}>
+              {errorLine}
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault()
                   void send.run()
-                }
-              }}
-              rows={Math.min(8, Math.max(1, draft.split('\n').length))}
-              placeholder={agent?.placeholder ?? 'Ask anything'}
-              aria-label="Message"
-              className="block w-full resize-none bg-transparent px-2 py-1.5 text-[0.875rem] leading-6 text-ink outline-none placeholder:text-ink-3"
-            />
-            <div className="flex items-center gap-2 pt-1">
-              <HelperPicker
-                value={active?.agent ?? agentId}
-                groups={agentGroups}
-                disabled={Boolean(active)}
-                onChange={setAgentId}
-              />
-              <span className="min-w-0 flex-1 truncate text-2xs text-ink-3">
-                {dock
-                  ? ''
-                  : config.data?.defaultProvider
-                    ? `Using ${providerName(config.data.defaultProvider)}`
-                    : 'No AI connected'}
-              </span>
-              <MicButton
-                onText={(text) => {
-                  setDraft((d) => (d.trim() ? `${d.trim()} ${text}` : text))
-                  requestAnimationFrame(() => input.current?.focus())
                 }}
-              />
-              {streaming ? (
-                <button
-                  type="button"
-                  aria-label="Stop"
-                  onClick={() => activeId && void call('ai:cancel', { chatId: activeId })}
-                  className="flex size-8 items-center justify-center rounded-full bg-accent text-accent-fg hover:bg-accent-hover"
-                >
-                  <Square className="size-3.5 fill-current" aria-hidden />
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  aria-label="Send"
-                  disabled={!draft.trim() || send.pending}
-                  className="flex size-8 items-center justify-center rounded-full bg-accent text-accent-fg hover:bg-accent-hover disabled:opacity-40"
-                >
-                  <ArrowUp className="size-4" aria-hidden />
-                </button>
+                className="rounded-[24px] bg-surface p-2.5 shadow-composer transition-shadow"
+              >
+                <textarea
+                  ref={input}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault()
+                      void send.run()
+                    }
+                  }}
+                  rows={Math.min(8, Math.max(1, draft.split('\n').length))}
+                  placeholder={agent?.placeholder ?? 'Ask anything'}
+                  aria-label="Message"
+                  className="block w-full resize-none bg-transparent px-2.5 py-2 text-[0.9375rem] leading-6 text-ink outline-none placeholder:text-ink-3"
+                />
+                <div className="flex items-center gap-2 pt-1">
+                  <HelperPicker
+                    value={active?.agent ?? agentId}
+                    groups={agentGroups}
+                    disabled={Boolean(active)}
+                    onChange={setAgentId}
+                  />
+                  <span className="min-w-0 flex-1" />
+                  <MicButton
+                    onText={(text) => {
+                      setDraft((d) => (d.trim() ? `${d.trim()} ${text}` : text))
+                      requestAnimationFrame(() => input.current?.focus())
+                    }}
+                  />
+                  {streaming ? (
+                    <button
+                      type="button"
+                      aria-label="Stop"
+                      onClick={() => activeId && void call('ai:cancel', { chatId: activeId })}
+                      className="flex size-9 items-center justify-center rounded-full bg-accent text-accent-fg hover:bg-accent-hover active:scale-90"
+                    >
+                      <Square className="size-3.5 fill-current" aria-hidden />
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      aria-label="Send"
+                      disabled={!draft.trim() || send.pending}
+                      className="flex size-9 items-center justify-center rounded-full bg-accent text-accent-fg transition-[transform,opacity] hover:bg-accent-hover active:scale-90 disabled:opacity-30"
+                    >
+                      <ArrowUp className="size-4" aria-hidden />
+                    </button>
+                  )}
+                </div>
+              </form>
+              {dock ? null : (
+                <p className="mt-2 text-center text-2xs text-ink-3">
+                  Atlas can make mistakes. Check important answers against your course.
+                </p>
               )}
             </div>
-          </form>
-          {messages.length === 0 && !dock ? (
-            <div className="mt-4 flex flex-wrap justify-center gap-1.5">
-              {team.map(({ who, helper }) => (
-                <button
-                  key={who.id}
-                  type="button"
-                  onClick={() => newChat(helper)}
-                  aria-pressed={helper === agentId}
-                  title={who.role}
-                  className="flex h-8 items-center gap-1.5 rounded-full pr-3 pl-1.5 text-ink-2 ring-1 ring-line ring-inset transition-colors hover:bg-sunken hover:text-ink aria-pressed:bg-blue-soft aria-pressed:text-ink aria-pressed:ring-blue-line"
-                >
-                  <AgentAvatar who={who} size={20} />
-                  {who.name}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {messages.length === 0 && !dock ? (
-            <p className="mt-2 text-center text-2xs text-ink-3">
-              Atlas sends you to the right specialist, and they can add to your calendar, notes and
-              flashcards for you.
-            </p>
-          ) : null}
-        </div>
+          </>
+        )}
       </section>
       {board ? (
         <WhiteboardPanel

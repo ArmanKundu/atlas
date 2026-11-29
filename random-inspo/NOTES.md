@@ -243,3 +243,17 @@ taken (layout and motion only):
 - **Apple design skill** (`.agents/skills/apple-design`): respond on pointer-down, springs with
   no bounce, interruptible motion, translucent sidebar and toolbars, tighter tracking on large
   type, system font, reduced-motion and reduced-transparency support, specific labels.
+
+## Start-from-scratch restyle (2026-11-29)
+
+The student asked for a look closer to Apple, Claude, ChatGPT, Khan Academy, Brilliant, Grok and
+Notion, and a Grok-like bot character. What we took:
+
+- ChatGPT and Claude: a quiet grey sidebar with no border, a centred empty chat with one big
+  rounded composer, and plain assistant text with no bubble.
+- Grok: flat, solid character shapes with two slanted white tick eyes. Ours are original shapes
+  in our own colours.
+- Khan Academy and Brilliant: each group of tools has a colour and a face, and tiles are light
+  outlined cards with tinted icons.
+- Apple Calendar: day names over numbers, today in a red circle, and a red current-time line.
+- Notion: big, tight page titles with lots of white space.

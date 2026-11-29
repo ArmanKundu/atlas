@@ -579,3 +579,19 @@ mistaken for a sign-out.
   posted lesson plan or released result raises a notification, and results come with a tip
   drawn from the teacher's comment. The first sync stays quiet. Seen items are kept in the
   profile's `compass-seen.json`.
+
+## D-060 Start-from-scratch restyle (2026-11-29)
+
+- **Look.** Neutral greys like ChatGPT and Claude (canvas #f9f9f9, surface white, dark #181818),
+  system blue accent, 10–24 px radii, and almost no borders. On macOS the sidebar uses the
+  native sidebar vibrancy.
+- **Characters.** The team was redrawn as flat, solid shapes with two slanted white tick eyes
+  (an original take on the Grok-style bot, not a copy). Each specialist has its own colour and
+  shape. Atlas is a lowercase "a", and the app icon and study buddy use the same shape.
+- **Sidebar.** ChatGPT-style: New chat and Search, the four places, a row of agent faces that
+  start a chat, collapsible Subjects, Recents with faces, and the student at the bottom.
+- **Chat.** An empty chat is centred: face, greeting, a large rounded composer and four
+  starter cards. Replies are plain text beside a small face; your messages are soft grey
+  bubbles.
+- **Study and Calendar.** Study groups wear their specialist's colour, Khan/Brilliant-style.
+  The calendar shows day names over numbers (today in a red circle) and a red current-time line.

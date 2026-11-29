@@ -10,11 +10,11 @@
   --color-white: #ffffff;
   --color-black: #000000;
 
-  /* Radius scale: 8 px controls, 12 px cards, 16 px dialogs, 6 px for inner parts. */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  /* Radius scale (D-060): 10 px controls, 14 px cards, 20 px dialogs and the composer. */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
 
   /* 14 px is the base size; 12 px for secondary detail. */
   --text-2xs: 0.75rem;
@@ -98,6 +98,7 @@
   --shadow-pill: var(--atlas-shadow-pill);
   --shadow-pop: var(--atlas-shadow-pop);
   --shadow-dialog: var(--atlas-shadow-dialog);
+  --shadow-composer: var(--atlas-shadow-composer);
 }
 
 @layer base {

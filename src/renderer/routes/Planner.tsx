@@ -336,19 +336,19 @@ export function Planner() {
               return (
                 <div
                   key={day.getTime()}
-                  className={cn('px-2 py-2 text-center', isToday && 'border-b-2 border-accent')}
+                  className="flex items-center justify-center gap-1.5 py-2.5"
                 >
-                  <p
+                  <span className="text-2xs font-medium tracking-wide text-ink-3 uppercase">
+                    {day.toLocaleDateString(undefined, { weekday: 'short' })}
+                  </span>
+                  <span
                     className={cn(
-                      'text-[1.05rem] leading-6 tabular-nums',
-                      isToday ? 'font-semibold text-ink' : 'text-ink-2',
+                      'flex size-7 items-center justify-center rounded-full text-[0.9375rem] tabular-nums',
+                      isToday ? 'bg-[#f2443a] font-semibold text-white' : 'text-ink',
                     )}
                   >
                     {day.getDate()}
-                  </p>
-                  <p className="text-2xs tracking-wide text-ink-3 uppercase">
-                    {day.toLocaleDateString(undefined, { weekday: 'short' })}
-                  </p>
+                  </span>
                 </div>
               )
             })}
@@ -398,6 +398,18 @@ export function Planner() {
                     )
                   }}
                 >
+                  {day.toDateString() === today.toDateString() &&
+                  today.getTime() > dayStart &&
+                  today.getTime() < dayEnd ? (
+                    // The current time, as a red line across today (Notion Calendar style).
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-x-0 z-[5] h-0.5 bg-[#f2443a]"
+                      style={{ top: ((today.getTime() - dayStart) / 3_600_000) * HOUR_PX }}
+                    >
+                      <span className="absolute -top-1 -left-1.5 size-2.5 rounded-full bg-[#f2443a]" />
+                    </div>
+                  ) : null}
                   {weekEvents
                     .filter((e) => e.startsAt < dayEnd && e.endsAt > dayStart)
                     .map((event) => {

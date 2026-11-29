@@ -267,22 +267,29 @@ function EyeView({
 }) {
   const pupilX = useTransform(() => pupilOffset(eye, { x: gazeX.get(), y: gazeY.get() }).x)
   const pupilY = useTransform(() => pupilOffset(eye, { x: gazeX.get(), y: gazeY.get() }).y)
-  const diameter = eye.r * 2
+  // The eye is a slanted white stroke, like the rest of the team (D-060); the clip and lids
+  // cover a little more than the stroke so blinks and moods still read.
+  const R = eye.r * 1.5
+  const diameter = R * 2
   const lidTransition = still ? { duration: 0 } : LID_TRANSITION
+  const half = eye.r * 0.78
+  const tilt = -eye.r * 0.26
 
   return (
     <motion.g style={{ scaleY: blink }}>
       <clipPath id={clipId}>
-        <circle cx={eye.cx} cy={eye.cy} r={eye.r} />
+        <circle cx={eye.cx} cy={eye.cy} r={R} />
       </clipPath>
       <g clipPath={`url(#${clipId})`}>
-        <circle cx={eye.cx} cy={eye.cy} r={eye.r} fill={palette.eye} />
         <motion.g style={{ x: pupilX, y: pupilY }}>
-          <motion.circle
-            cx={eye.cx}
-            cy={eye.cy}
-            r={eye.pupil}
-            fill={palette.pupil}
+          <motion.line
+            x1={eye.cx - tilt}
+            y1={eye.cy + half}
+            x2={eye.cx + tilt}
+            y2={eye.cy - half}
+            stroke={palette.eye}
+            strokeWidth={eye.r * 0.95}
+            strokeLinecap="round"
             initial={false}
             animate={{ scale: pupilScale }}
             transition={lidTransition}
@@ -290,8 +297,8 @@ function EyeView({
         </motion.g>
         {/* Lids are body-coloured blocks that slide over the eye from above and below. */}
         <motion.rect
-          x={eye.cx - eye.r - 1}
-          y={eye.cy - eye.r - diameter}
+          x={eye.cx - R - 1}
+          y={eye.cy - R - diameter}
           width={diameter + 2}
           height={diameter}
           fill={palette.body}
@@ -300,8 +307,8 @@ function EyeView({
           transition={lidTransition}
         />
         <motion.rect
-          x={eye.cx - eye.r - 1}
-          y={eye.cy + eye.r}
+          x={eye.cx - R - 1}
+          y={eye.cy + R}
           width={diameter + 2}
           height={diameter}
           fill={palette.body}

@@ -6,40 +6,36 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
 
-// The character body: the same squircle as src/renderer/mascot/shape.ts.
-function squircle(cx, cy, a, b, n = 3.6, samples = 240) {
-  const pts = []
-  for (let i = 0; i < samples; i++) {
-    const t = (i / samples) * 2 * Math.PI
-    const below = Math.cos(t) < 0
-    const r =
-      (Math.abs(Math.sin(t) / a) ** n + Math.abs(Math.cos(t) / (below ? b * 1.04 : b)) ** n) **
-      (-1 / n)
-    pts.push(`${(cx + r * Math.sin(t)).toFixed(1)} ${(cy - r * Math.cos(t)).toFixed(1)}`)
-  }
-  return `M${pts.join('L')}Z`
-}
-
-const body = squircle(512, 548, 252, 240)
+// The Atlas character, a lowercase "a" (src/shared/characters.ts), drawn white with a blue glow.
+const A =
+  'M30 14H66C80 14 90 24 90 38V80C90 87.5 84.5 93 77 93C71.5 93 67.5 90 65.5 85.5C59.5 90.5 51.5 93 43 93C25 93 11 80 11 62C11 51 16 42.5 23.5 37.5C16.5 35.5 12 30 12 24C12 18 19 14 30 14Z'
+const eye = (x, y, L, t) =>
+  `<line x1="${x - t * L}" y1="${y + L / 2}" x2="${x + t * L}" y2="${y - L / 2}" stroke="#fff" stroke-width="${L * 0.6}" stroke-linecap="round"/>`
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
     <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#5aa6ff"/>
-      <stop offset="1" stop-color="#1c5fe0"/>
+      <stop offset="0" stop-color="#3ab8ff"/>
+      <stop offset="1" stop-color="#0a66f2"/>
     </linearGradient>
-    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity="0.22"/>
-      <stop offset="0.5" stop-color="#fff" stop-opacity="0"/>
-    </linearGradient>
-    <filter id="drop" x="-20%" y="-20%" width="140%" height="150%">
-      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#0b2f80" flood-opacity="0.35"/>
+    <radialGradient id="glow" cx="0.5" cy="0.58" r="0.55">
+      <stop offset="0" stop-color="#0d9cf0"/>
+      <stop offset="0.55" stop-color="#3fb0ff"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </radialGradient>
+    <filter id="soft" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="1.6"/>
     </filter>
+    <filter id="drop" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#06307a" flood-opacity="0.35"/>
+    </filter>
+    <clipPath id="a"><path d="${A}"/></clipPath>
   </defs>
   <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#tile)"/>
-  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#shine)"/>
-  <path d="${body}" fill="#ffffff" filter="url(#drop)"/>
-  <ellipse cx="440" cy="512" rx="34" ry="54" fill="#12307a"/>
-  <ellipse cx="584" cy="512" rx="34" ry="54" fill="#12307a"/>
+  <g transform="translate(212 200) scale(6)">
+    <path d="${A}" fill="#fff" filter="url(#drop)"/>
+    <g clip-path="url(#a)"><path d="${A}" fill="url(#glow)" filter="url(#soft)" transform="translate(50 54) scale(0.86) translate(-50 -54)"/></g>
+    ${eye(55, 44, 13, -0.2)}${eye(71, 41, 13, -0.14)}
+  </g>
 </svg>`
 
 const png = (size) => sharp(Buffer.from(svg)).resize(size, size).png().toBuffer()
