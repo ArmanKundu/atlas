@@ -1,11 +1,11 @@
 import type { SUBJECT_COLOURS } from './models'
 
 /**
- * The six subjects the group studies. Atlas offers only these, each with Units 1 to 4, so every
+ * The seven subjects the group studies. Atlas offers only these, each with Units 1 to 4, so every
  * shared resource files into the same place for everyone.
  */
 export interface GroupSubject {
-  key: 'english' | 'methods' | 'general' | 'chemistry' | 'biology' | 'accounting'
+  key: 'english' | 'methods' | 'specialist' | 'general' | 'chemistry' | 'biology' | 'accounting'
   name: string
   code: string
   kind: 'essay' | 'maths' | 'science' | 'accounting'
@@ -30,6 +30,14 @@ export const GROUP_SUBJECTS: GroupSubject[] = [
     kind: 'maths',
     colour: 'orange',
     aliases: ['maths methods', 'math methods', 'methods'],
+  },
+  {
+    key: 'specialist',
+    name: 'Specialist Mathematics',
+    code: 'SM',
+    kind: 'maths',
+    colour: 'purple',
+    aliases: ['specialist maths', 'specialist math', 'spesh', 'spec maths', 'specialist'],
   },
   {
     key: 'general',

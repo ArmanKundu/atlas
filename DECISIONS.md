@@ -626,3 +626,16 @@ mistaken for a sign-out.
 - **Maths reports.** The MathType Word reports were converted with LibreOffice (headless, run
   once on the maintainer's machine), which draws the equations faithfully, so every report now
   has a PDF.
+
+## D-063 Automatic question finding, Exam in the sidebar, Specialist Maths (2026-11-29)
+
+- Opening a paper with no questions reads its text layer (`src/shared/autopaper.ts`, no AI, offline):
+  every "Question n (m marks)" heading, its parts and options, boxed across pages. The paired
+  examiner report is read too: MC answer and percentages, mark table per part, the examiners'
+  comments and sample answer, common mistakes, state average. Runs once per paper and report
+  (`paper.autoMarked` setting); "Find questions automatically" reruns it by hand.
+- Questions the student boxed themselves are kept; they only gain report details.
+- Reports from 2020 and earlier shade the right MC answer instead of printing it, so those show
+  the percentages without an answer rather than a guess.
+- The 2024 papers were scans; their copies in the shared library now carry an OCR text layer.
+- Exam is its own sidebar place. Specialist Mathematics joins the group subjects (seven).

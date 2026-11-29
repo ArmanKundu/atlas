@@ -174,7 +174,7 @@ function Recents() {
 }
 
 /**
- * The sidebar, ChatGPT-style: new chat and search, five places, the team, subjects and recent
+ * The sidebar, ChatGPT-style: new chat and search, six places, the team, subjects and recent
  * chats, and the student at the bottom. Everything else lives in Study (D-059, D-060).
  */
 export function Sidebar({

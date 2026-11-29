@@ -233,7 +233,7 @@ function SubjectsTab() {
   return (
     <Section
       title="Subjects"
-      description="Your group's six subjects, each with Units 1 to 4. Tick the ones you take. Open a subject from the sidebar to set its topics and exam dates."
+      description="Your group's seven subjects, each with Units 1 to 4. Tick the ones you take. Open a subject from the sidebar to set its topics and exam dates."
     >
       <GroupSubjectPicker />
     </Section>

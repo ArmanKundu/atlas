@@ -176,7 +176,7 @@ export function useAppState(): AppState {
 // eslint-disable-next-line react-refresh/only-export-components
 export function useSubjects(): Subject[] {
   const { data } = useLive(['subjects'], () => db.list('subjects', { orderBy: 'createdAt' }))
-  // Only the group's six subjects show; older ones stay in the data, hidden.
+  // Only the group's seven subjects show; older ones stay in the data, hidden.
   return useMemo(
     () => (data ?? []).filter((s) => s.active && groupSubjectFor(s.name, s.code) !== null),
     [data],

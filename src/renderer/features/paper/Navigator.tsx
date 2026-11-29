@@ -205,7 +205,8 @@ export function Navigator({
       <div ref={list} className="min-h-0 flex-1 overflow-y-auto pb-3">
         {questions.length === 0 ? (
           <p className="p-4 text-ink-3">
-            No questions on this paper yet. Use the box tool in the toolbar to mark them.
+            No questions on this paper yet. Atlas finds them when the paper opens; you can also box
+            one with the box tool.
           </p>
         ) : null}
         {groups.map(({ section: s, items }) =>

@@ -6,7 +6,7 @@ import { db, useAction, useLive } from '@/lib/api'
 import { cn } from '@/lib/cn'
 
 /**
- * Tick the subjects you take. Atlas only offers the group's six subjects, so shared resources
+ * Tick the subjects you take. Atlas only offers the group's seven subjects, so shared resources
  * file into the same place for everyone. Unticking hides a subject and keeps its work.
  */
 export function GroupSubjectPicker({ tone = 'surface' }: { tone?: 'surface' | 'paper' }) {

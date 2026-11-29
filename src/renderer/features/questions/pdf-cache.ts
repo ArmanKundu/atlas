@@ -65,3 +65,16 @@ export function useSharedPdf(sourceId: string | null): PdfState {
   }, [sourceId])
   return state.id === sourceId && sourceId ? state.value : { status: 'loading', doc: null }
 }
+
+/** Runs `fn` with a library PDF, sharing the copy any open view already has. */
+export async function withSharedPdf<T>(
+  sourceId: string,
+  fn: (doc: PDFDocumentProxy) => Promise<T>,
+): Promise<T> {
+  const doc = await acquire(sourceId)
+  try {
+    return await fn(doc)
+  } finally {
+    release(sourceId)
+  }
+}

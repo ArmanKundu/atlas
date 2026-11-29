@@ -67,7 +67,7 @@ function SubjectsStep() {
   return (
     <div>
       <p className="mb-4 text-paper-ink-2">
-        Atlas is set up for your group's six subjects, each with Units 1 to 4. Tick the ones you
+        Atlas is set up for your group's seven subjects, each with Units 1 to 4. Tick the ones you
         take; you can change this later in Settings.
       </p>
       <GroupSubjectPicker tone="paper" />

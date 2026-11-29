@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { ArrowLeft, ChevronLeft, ChevronRight, ListTree, PanelRight } from 'lucide-react'
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  ListTree,
+  Loader2,
+  PanelRight,
+  Sparkles,
+} from 'lucide-react'
 import type { Answer, Attempt, Paper, Question, Region, Source, Topic } from '@shared/models'
 import { Button, IconButton } from '@/design/Button'
 import { Dialog } from '@/design/Dialog'
@@ -10,6 +18,7 @@ import { useToast } from '@/design/Toast'
 import { Tooltip } from '@/design/Tooltip'
 import { MoreTab } from '@/features/paper/MoreTab'
 import { AskDrawer } from '@/features/paper/AskDrawer'
+import { autoMarkPaper } from '@/features/paper/autoMark'
 import { useAnnotations, SWATCHES, type Tool } from '@/features/paper/annotations'
 import { InspectorHeader } from '@/features/paper/InspectorHeader'
 import { Navigator } from '@/features/paper/Navigator'
@@ -259,6 +268,59 @@ export function PaperWorkspace() {
           : undefined
     if (target) setTimeout(() => pane.current?.goTo(target.page, target.y), 60)
   }, [selected, pdf.doc, view])
+
+  // Finds every question on the paper and links the examiner report, once per paper and report.
+  const [autoDone, setAutoDone, autoLoaded] = useSetting<string[]>('paper.autoMarked', [])
+  const [finding, setFinding] = useState(false)
+  const [scanned, setScanned] = useState(false)
+  const autoKey = paper ? `${paper.id}:${paper.reportSourceId ?? ''}` : null
+  const findQuestions = useCallback(
+    async (manual: boolean): Promise<void> => {
+      if (!paper || !autoKey) return
+      setFinding(true)
+      try {
+        const r = await autoMarkPaper(paper, paperQuestions)
+        setScanned(r.scanned)
+        if (!r.scanned) setAutoDone([...autoDone.filter((k) => k !== autoKey), autoKey])
+        if (r.created)
+          toast({
+            title: `Found ${r.created} question${r.created === 1 ? '' : 's'}`,
+            description: r.linked
+              ? `${r.linked} linked to the examiner report.`
+              : paper.reportSourceId
+                ? 'The report did not match; you can box its parts by hand.'
+                : 'Add the examiner report to link answers and marks.',
+            tone: 'success',
+          })
+        else if (r.linked)
+          toast({ title: `Linked ${r.linked} questions to the examiner report`, tone: 'success' })
+        else if (manual)
+          toast({
+            title: r.scanned ? 'This paper is a scan' : 'No questions found',
+            description: r.scanned
+              ? 'Atlas cannot read its text. Use “Mark a question” to box each one.'
+              : 'Use “Mark a question” to box each one by hand.',
+          })
+      } catch (e) {
+        if (manual) toast({ title: e instanceof Error ? e.message : 'Could not read the paper' })
+      } finally {
+        setFinding(false)
+      }
+    },
+    [paper, autoKey, paperQuestions, autoDone, setAutoDone, toast],
+  )
+  const loadedQuestions = Boolean(data.data?.questions)
+  useEffect(() => {
+    if (!autoLoaded || !autoKey || !loadedQuestions || finding || autoDone.includes(autoKey)) return
+    const needs =
+      paperQuestions.length === 0 ||
+      Boolean(paper?.reportSourceId && paperQuestions.some((q) => !q.reportRegions.length))
+    if (!needs) return
+    const t = setTimeout(() => void findQuestions(false), 0)
+    return () => clearTimeout(t)
+    // Only when the paper, its report or the loaded state changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoLoaded, autoKey, loadedQuestions])
 
   if (data.loading && !data.data) return <Skeleton className="m-6 h-[70vh]" />
   if (!paper)
@@ -624,12 +686,33 @@ export function PaperWorkspace() {
                   title={
                     paperQuestions.length
                       ? 'Pick a question'
-                      : 'No questions marked on this paper yet'
+                      : finding
+                        ? 'Finding the questions…'
+                        : scanned
+                          ? 'This paper is a scan'
+                          : 'No questions found yet'
+                  }
+                  action={
+                    !paperQuestions.length && !finding ? (
+                      <Button
+                        variant="secondary"
+                        icon={<Sparkles className="size-3.5" />}
+                        onClick={() => void findQuestions(true)}
+                      >
+                        Find questions automatically
+                      </Button>
+                    ) : finding ? (
+                      <Loader2 className="size-4 animate-spin text-ink-3" aria-hidden />
+                    ) : undefined
                   }
                 >
                   {paperQuestions.length
                     ? 'Click a question on the paper, or choose one from the list. [ and ] move between them.'
-                    : 'Use “Mark a question” in the toolbar and draw a box around each question. Atlas reads its number, marks and text.'}
+                    : finding
+                      ? 'Atlas is reading the paper and its examiner report: every question, its marks, the answer and how students went.'
+                      : scanned
+                        ? 'Atlas cannot read the text on this paper. Use “Mark a question” in the toolbar to box each question.'
+                        : 'Atlas boxes every question and links the examiner report. You can also draw a box with “Mark a question”.'}
                 </EmptyState>
               </div>
             )}

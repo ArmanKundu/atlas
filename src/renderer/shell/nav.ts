@@ -241,12 +241,13 @@ export const NAV_STUDY: NavItem = {
   keywords: ['tools', 'all tools', 'practice', 'revise', 'hub'],
 }
 
-/** The sidebar: five places. Everything else lives in Study (D-059, D-062). */
+/** The sidebar: six places. Everything else lives in Study (D-059, D-062, D-063). */
 export const NAV_PRIMARY: NavItem[] = [
   NAV_TODAY,
   byPath('/planner'),
   byPath('/school'),
   NAV_STUDY,
+  byPath('/exam'),
   byPath('/shared'),
 ]
 
