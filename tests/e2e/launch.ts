@@ -29,6 +29,23 @@ export async function launchAtlas(
     env: { ...process.env, ATLAS_USER_DATA: dir, ELECTRON_RENDERER_URL: '', ...extraEnv },
   })
   const page = await app.firstWindow()
+  // A real Compass sign-in can't happen in a test, and first-run setup needs one: report it as
+  // connected (to a made-up school) so setup can be walked through.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('compass:status')
+    ipcMain.handle('compass:status', async () => ({
+      ok: true,
+      data: {
+        baseUrl: 'https://example.compass.education',
+        connected: true,
+        lastSyncedAt: null,
+        error: null,
+        mapped: [],
+        requests: 0,
+        mapping: false,
+      },
+    }))
+  })
   const errors: string[] = []
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text())
@@ -72,6 +89,11 @@ export async function launchReady(extraEnv: Record<string, string> = {}): Promis
   const atlas = await launchAtlas(undefined, extraEnv)
   await completeSetup(atlas.page)
   return atlas
+}
+
+/** Goes straight to a page by its address (most pages now live under Study, not the sidebar). */
+export async function goto(page: Page, path: string): Promise<void> {
+  await page.evaluate((hash) => (window.location.hash = hash), `#${path}`)
 }
 
 export const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
