@@ -117,6 +117,36 @@ export const CompassStatusSchema = z.object({
 })
 export type CompassStatus = z.infer<typeof CompassStatusSchema>
 
+const CompassFileSchema = z.object({ name: z.string(), at: z.string().nullable() })
+export const CompassTaskSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  subject: z.string(),
+  className: z.string(),
+  category: z.string(),
+  categoryColour: z.string().nullable(),
+  due: z.string().nullable(),
+  submitted: z.string().nullable(),
+  status: z.enum(['pending', 'overdue', 'on-time', 'late', 'unknown']),
+  description: z.string(),
+  grades: z.array(
+    z.object({
+      label: z.string(),
+      value: z.string(),
+      primary: z.boolean(),
+      outOf: z.number().nullable(),
+      percent: z.number().nullable(),
+    }),
+  ),
+  comments: z.array(z.string()),
+  teacherFiles: z.array(CompassFileSchema),
+  submissions: z.array(CompassFileSchema),
+  attachments: z.array(z.string()),
+  percent: z.number().nullable(),
+  headline: z.string().nullable(),
+  hasResults: z.boolean(),
+})
+
 const id = z.string().min(1).max(64)
 const entity = z.enum(ENTITY_NAMES)
 const row = z.record(z.string(), z.unknown())
@@ -497,6 +527,10 @@ export const ipcContract = {
   },
   'compass:sync': { request: none, response: CompassStatusSchema },
   'compass:disconnect': { request: none, response: CompassStatusSchema },
+  'compass:tasks': {
+    request: none,
+    response: z.object({ at: z.number().nullable(), tasks: z.array(CompassTaskSchema) }),
+  },
 
   // Exam builder
   'exam:exportPdf': {

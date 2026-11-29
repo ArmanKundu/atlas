@@ -12,6 +12,7 @@ import {
   Layers,
   ListChecks,
   Library,
+  School,
   MessageCircle,
   NotebookPen,
   PenLine,
@@ -79,6 +80,20 @@ export const NAV_PRIMARY: NavItem[] = [
     label: 'Planner',
     icon: CalendarDays,
     keywords: ['calendar', 'week', 'schedule', 'to-do', 'compass'],
+  },
+  {
+    to: '/school',
+    label: 'School',
+    icon: School,
+    keywords: [
+      'compass',
+      'learning tasks',
+      'feedback',
+      'grades',
+      'sac',
+      'results',
+      'teacher comment',
+    ],
   },
 ]
 

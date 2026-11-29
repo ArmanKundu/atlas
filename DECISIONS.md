@@ -517,3 +517,19 @@ class into the calendar as a normal lesson event marked `weekly:<id>:<date>`, so
 Today, reminders and Plan my week all see it with no special code. Editing or removing a class
 only replaces or removes the weeks still to come; past weeks stay as a record. Classes are kept in
 the profile's settings, never in the repo.
+
+## D-057 School page: Compass learning tasks and feedback (2026-11-29)
+
+Compass keeps grades inside the learning-tasks answer: each result points at a grading item by id
+(`taskGradingItemId` → `gradingItems[].id`), and comment items have `commentType` set. A pure parser
+(`src/shared/compass-tasks.ts`) joins them into what the Feedback tab shows: every grading item and
+its value ("Grade out of 44 → 41"), teacher comments, teacher response files and the student's
+submissions. One number stands for each task: a "Total" item first, then the item out of the most
+marks, then the primary grade, so part marks don't skew averages. Submission status follows Compass's
+codes (1 pending, 2 overdue, 3 on time, 4 late). The new School page shows per-subject averages
+(assessment tasks first), a filterable task list and the feedback panel. The parsing runs in the main
+process over `compass-data.json` (`compass:tasks`); nothing leaves the profile folder. The sync now
+refreshes recorded bodies before replaying them: calendar ranges move to one week back and eight
+ahead, and learning-task lists ask for every task rather than the first page. The Results pill
+counts the learning-tasks request, since that is where results live. Files stay in Compass; the page
+opens the Compass window for them.

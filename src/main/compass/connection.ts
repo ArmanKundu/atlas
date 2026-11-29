@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BrowserWindow, session } from 'electron'
+import { parseLearningTasks, type CompassTask } from '@shared/compass-tasks'
+import { refreshBody } from '@shared/compass-requests'
 import { AtlasError } from '@shared/errors'
 import type { CompassStatus } from '@shared/ipc'
 import type { Logger } from '../log'
@@ -126,8 +128,9 @@ export class CompassConnection {
       connected: db.getSetting<number | null>('compass.signedInAt', null) !== null,
       lastSyncedAt: db.getSetting<number | null>('compass.lastSyncedAt', null),
       error: db.getSetting<string | null>('compass.lastError', null),
+      // Grades arrive inside the learning-tasks answer, so finding tasks means results too.
       mapped: (Object.keys(SECTIONS) as (keyof typeof SECTIONS)[]).filter((k) =>
-        paths.some((p) => SECTIONS[k].test(p)),
+        paths.some((p) => SECTIONS[k].test(p) || (k === 'results' && SECTIONS.tasks.test(p))),
       ),
       requests: paths.length,
       mapping: this.window !== null,
@@ -262,6 +265,20 @@ export class CompassConnection {
     })
   }
 
+  /** The learning tasks from the last sync, with their grades and feedback. */
+  tasks(): { at: number | null; tasks: CompassTask[] } {
+    if (!this.profiles.current) return { at: null, tasks: [] }
+    try {
+      const data = JSON.parse(readFileSync(this.file('compass-data.json'), 'utf8')) as {
+        at?: number
+        results?: Record<string, unknown>
+      }
+      return { at: data.at ?? null, tasks: parseLearningTasks(data.results ?? {}) }
+    } catch {
+      return { at: null, tasks: [] }
+    }
+  }
+
   /** Asks Compass again for everything on the map and keeps the latest answers. */
   async sync(): Promise<CompassStatus> {
     const db = this.profiles.db()
@@ -278,7 +295,10 @@ export class CompassConnection {
             'Content-Type': 'application/json; charset=utf-8',
             Accept: 'application/json',
           },
-          body: request.method === 'GET' ? undefined : (request.body ?? undefined),
+          body:
+            request.method === 'GET'
+              ? undefined
+              : (refreshBody(request.path, request.body, Date.now()) ?? undefined),
           redirect: 'manual',
         })
         if (
