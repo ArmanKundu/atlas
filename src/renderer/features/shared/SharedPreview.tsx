@@ -7,7 +7,8 @@ import { Badge } from '@/design/Form'
 import { Markdown } from '@/design/Markdown'
 import { ErrorState, SkeletonList } from '@/design/States'
 import { useToast } from '@/design/Toast'
-import { changed, useAction, useLive } from '@/lib/api'
+import { changed, db, useAction, useLive } from '@/lib/api'
+import { useSubjects } from '@/lib/app-state'
 import { call } from '@/lib/ipc'
 import { parseLesson } from '@shared/lesson'
 import { Player } from '@/features/explainer/Player'
@@ -163,6 +164,7 @@ export function SharedPreview({
                 </div>
               </section>
             ) : null}
+            <QuickMake item={it} />
             <div className="mt-5 border-t border-line pt-5">
               {it.kind === 'note' ? (
                 <div className="prose-atlas text-ink">
@@ -298,5 +300,87 @@ function LessonPreview({ body }: { body: string }) {
         ))}
       </ol>
     </div>
+  )
+}
+
+/**
+ * One-tap AI on a shared item: flashcards straight into the student's deck, a summary shown here,
+ * or a chat that quizzes them or answers questions about it. The Save button next to these is the
+ * manual way: it copies the item over so the student can do any of this themselves.
+ */
+function QuickMake({ item }: { item: SharedItem }) {
+  const toast = useToast()
+  const navigate = useNavigate()
+  const subjects = useSubjects()
+  const [summary, setSummary] = useState<string | null>(null)
+  const text = (item.body || item.aiText || item.description || item.aiSummary).trim()
+  const material = `${item.title}\n\n${text}`.slice(0, 60_000)
+  const subjectId = subjects.find((s) => s.name === item.subject)?.id ?? null
+
+  const cards = useAction(async () => {
+    const res = await call('ai:complete', { task: 'flashcards', prompt: material, subjectId })
+    const parsed = JSON.parse(
+      res.text.slice(res.text.indexOf('['), res.text.lastIndexOf(']') + 1),
+    ) as { front: string; back: string }[]
+    for (const card of parsed)
+      await db.create('flashcards', {
+        subjectId,
+        frontMd: card.front,
+        backMd: card.back,
+        origin: 'ai',
+        due: Date.now(),
+      })
+    changed('flashcards')
+    toast({
+      title: `Made ${parsed.length} flashcards`,
+      tone: 'success',
+      action: { label: 'Open', onSelect: () => void navigate('/flashcards') },
+    })
+  })
+  const summarise = useAction(async () => {
+    const res = await call('ai:complete', { task: 'summary', prompt: material, subjectId })
+    setSummary(res.text.trim())
+  })
+  const chat = (ask: string): void => {
+    const context = `${ask}\n\n“${item.title}”${item.subject ? ` (${item.subject})` : ''}:\n\n${text.slice(0, 4000)}`
+    void navigate(`/?new=${Date.now().toString(36)}&ask=${encodeURIComponent(context)}`)
+  }
+
+  if (!text || item.kind === 'link') return null
+  const busy = cards.pending || summarise.pending
+  return (
+    <section className="mt-5">
+      <h3 className="flex items-center gap-1.5 text-2xs font-semibold text-ink-2">
+        <Sparkles className="size-3.5" aria-hidden />
+        With your AI
+      </h3>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {item.kind !== 'deck' ? (
+          <Button size="sm" disabled={busy} onClick={() => void cards.run()}>
+            {cards.pending ? 'Making cards…' : 'Make flashcards'}
+          </Button>
+        ) : null}
+        <Button size="sm" disabled={busy} onClick={() => void summarise.run()}>
+          {summarise.pending ? 'Summarising…' : summary ? 'Summarise again' : 'Summarise'}
+        </Button>
+        <Button size="sm" onClick={() => chat('Quiz me on this, one question at a time.')}>
+          Quiz me
+        </Button>
+        <Button size="sm" onClick={() => chat('I have a question about this:')}>
+          Ask about it
+        </Button>
+      </div>
+      {cards.error || summarise.error ? (
+        <p className="mt-2 text-2xs text-ink-2">
+          Your AI could not do this: {cards.error ?? summarise.error} You can still save it and work
+          from your own copy.
+        </p>
+      ) : null}
+      {summary ? (
+        <div className="prose-atlas mt-3 rounded-lg bg-sunken px-4 py-3 text-ink">
+          <Markdown>{summary}</Markdown>
+        </div>
+      ) : null}
+    </section>
   )
 }

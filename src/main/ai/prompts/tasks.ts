@@ -18,6 +18,8 @@ export type CompleteTask =
   | 'essay'
   | 'scan_mistakes'
   | 'typeset'
+  | 'library_answer'
+  | 'digest'
 
 /** System prompts for one-shot jobs. Each states the exact output format the app parses. */
 export const TASK_PROMPTS: Record<CompleteTask, string> = {
@@ -83,6 +85,16 @@ Task: extract the topic tree from the provided syllabus or study design text.
 Output ONLY JSON, with no commentary and no code fence:
 [{"title": "Unit or area title", "code": "short code or empty", "children": [{"title": "...", "code": "...", "children": []}]}]
 Use the document's own wording and codes. Do not add topics that are not in the text.`,
+
+  library_answer: `${HOUSE_RULES}
+
+Task: answer the student's question using the shared library items listed below (notes, files, flashcards, lessons and links friends shared, each with a number in square brackets). Prefer what the items say; add your own knowledge only to fill gaps, and say when you do.
+Cite items by their number in square brackets, like [2], right after the sentence that uses them. If nothing in the list helps, say so in one line and then answer briefly from your own knowledge.
+Keep it short: a few sentences or a short list. Output only the answer in Markdown.`,
+
+  digest: `${HOUSE_RULES}
+
+Task: below is a list of things friends recently shared in the student's library, newest first, each with a number in square brackets. Write a short "what's new" catch-up: 2 to 5 bullet points grouping related items by subject or topic, saying in plain words why each is worth a look. Cite items like [3]. No heading, no intro line. Output only the bullets in Markdown.`,
 
   typeset: `Task: the text below was pulled out of an exam PDF, so its maths is scrambled (symbols split across lines, fractions flattened, stray characters). Rewrite the question so a student can read it, exactly as the exam asks it.
 Rules:

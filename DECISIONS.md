@@ -703,3 +703,23 @@ mistaken for a sign-out.
   one-screen-at-a-time setup guide (guesses the chip, shows drag-to-Applications and Open Anyway,
   lists what to have ready, explains updates) with a Handbook sheet for every button and fix. The
   guide is built outside the repo; it carries no school address.
+
+## D-067 Shared library reorganised; AI helpers with manual fallbacks; setup lives in the app (2026-11-30)
+
+- **Tabs.** The library page was one long scroll with three filter rows. It is now a search-or-ask
+  bar, a row of quick buttons (What's new, Past exams, Share something, Join with a code, Link a
+  Drive folder) and six tabs: Home (What's new, newest, your spaces), Exams (the VCAA shelf),
+  Friends (everything shared, by space), Subjects (one page per subject: suggested questions, its
+  VCAA papers, friends' items grouped by type, its Drive folders), Drive and Mine. Every filter
+  (type, subject, unit, sort, material, teacher) sits behind one Filter button with a count.
+  "Most helpful" became a sort option instead of a second shelf.
+- **AI, always optional.** "Ask AI" answers from the shared items most related to the question
+  (ranked locally by shared words, then sent as a numbered list) and cites them as clickable
+  sources; typing alone still searches. "Catch me up" summarises the newest items above the plain
+  newest list. The item preview adds Make flashcards, Summarise, Quiz me and Ask about it next to
+  the existing Save button. Sharing already lets the AI fill in the details, with "Fill in myself".
+  If the AI fails or is not connected, each helper says so and points at the manual way.
+- **Setup in the app.** Friends' "Start Here.html" is now one install card (pick your Mac, open the
+  installer, drag to Applications, Open Anyway). Everything after install happens in Atlas's own
+  onboarding, whose Shared library step now explains sending your @username, and whose last step
+  is a map of the app (places, updates, help, shortcuts, importing your own files).

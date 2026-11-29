@@ -33,6 +33,24 @@ const STEPS = [
   'Ready',
 ] as const
 
+/** The last step's map of the app, for friends setting up without anyone beside them. */
+const TOUR = [
+  { title: 'New chat', body: 'Ask anything. The coloured agents are helpers with a specialty.' },
+  { title: 'Today', body: 'Classes, due work, flashcards to review and your streak.' },
+  { title: 'Exam', body: 'Every VCAA exam and report. Open one, answer, get it marked.' },
+  { title: 'Shared library', body: 'Exams, friends’ notes and Drive folders, by subject.' },
+  {
+    title: 'Updates',
+    body: 'A bar appears at the top when there is a new version. It saves your data first.',
+  },
+  { title: 'Help', body: 'The lifebuoy in the top bar: report a bug or suggest a feature.' },
+  { title: '⌘K  ⌘J  ⌘,', body: 'Search everything, start a chat, open Settings.' },
+  {
+    title: 'Your own files',
+    body: 'Open a subject in the sidebar, then Library, to import notes and papers. They stay on this Mac.',
+  },
+] as const
+
 function Heading({
   eyebrow,
   title,
@@ -317,13 +335,17 @@ export function Onboarding() {
             {step === 5 ? (
               <>
                 <Heading eyebrow="Shared library" title="Share notes with your friends">
-                  Optional. Sign in with your email to join spaces with friends, swap notes, files
-                  and flashcards, and remix them into your own. Everything else in Atlas stays on
+                  Sign in with your email to get every VCAA exam and examiner&rsquo;s report, and to
+                  swap notes, files and flashcards with friends. Everything else in Atlas stays on
                   this laptop.
                 </Heading>
                 <div className="max-w-xl rounded-xl bg-canvas p-5 text-ink">
                   <SharedAccountStep />
                 </div>
+                <p className="mt-3 max-w-xl text-2xs text-paper-ink-2">
+                  Then send the friend who gave you Atlas your @username so they can add you to
+                  their space. Places are limited; if it says you are on the waitlist, message them.
+                </p>
               </>
             ) : null}
 
@@ -442,11 +464,19 @@ export function Onboarding() {
             ) : null}
 
             {step === 8 ? (
-              <Heading eyebrow="Ready" title="Your study space is set up">
-                Next, import your own resources in the Library: study designs, past exams,
-                solutions, examiner reports, textbooks and notes. Atlas copies them onto this
-                laptop, makes them searchable, and uses them to ground the AI’s answers.
-              </Heading>
+              <>
+                <Heading eyebrow="Ready" title="Your study space is set up">
+                  Here is where everything lives.
+                </Heading>
+                <ul className="grid max-w-3xl grid-cols-2 gap-2.5 lg:grid-cols-3">
+                  {TOUR.map((t) => (
+                    <li key={t.title} className="rounded-xl bg-canvas p-4">
+                      <p className="font-medium text-ink">{t.title}</p>
+                      <p className="mt-1 text-2xs text-ink-2">{t.body}</p>
+                    </li>
+                  ))}
+                </ul>
+              </>
             ) : null}
 
             {save.error ? (

@@ -545,6 +545,8 @@ export const ipcContract = {
         'essay',
         'scan_mistakes',
         'typeset',
+        'library_answer',
+        'digest',
       ]),
       prompt: z.string().min(1).max(400_000),
       subjectId: id.nullable().optional(),
