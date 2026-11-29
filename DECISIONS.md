@@ -681,3 +681,25 @@ mistaken for a sign-out.
   against a temporary folder (a sparse file stands in for an online-only one). That spec skips
   onboarding through IPC, because onboarding now needs a Compass sign-in, and the shared
   `launchReady` helper and the first-run test no longer get past it.
+
+## D-066 Updates without losing anything; installers for both Mac chips (2026-11-30)
+
+- **Banner.** Updates arrive as a floating capsule at the top of the window (translucent, springs in
+  and out along the same path, opacity only with reduced motion): "Atlas x is here", Later / Update,
+  then "Saving a copy of your data", a progress bar, and "Atlas reopens in a moment".
+- **Nothing is lost.** Before installing, Atlas copies all data to Documents/Atlas Backups and then
+  deletes older `Atlas-before-v…` copies, so the newest one is always kept. The Mac swap moves the
+  running app to `Previous version/Atlas <old>.app` in the app's data folder (one copy, replaced
+  each update) instead of deleting it, and puts it back if the swap fails. Leftover
+  `atlas-update-*` downloads in the temp folder are removed at start-up.
+- **Releases are published.** CI used to leave each release as a draft, which the updater (GitHub's
+  "latest release") never sees. A `publish` job now marks the release as latest once every build
+  has uploaded.
+- **Both chips.** npm only installs the native packages (sharp, libvips, reflink) for the machine it
+  runs on, so a build for the other chip shipped without them. `scripts/mac-natives.mjs` fetches the
+  missing variant at the same version before every Mac build, locally and in CI. Two DMGs, not one
+  universal app: universal would be about 1.4 GB because of the local AI runtimes.
+- **For friends.** "Atlas for Mac.zip" holds both DMGs and "Start Here.html", an offline,
+  one-screen-at-a-time setup guide (guesses the chip, shows drag-to-Applications and Open Anyway,
+  lists what to have ready, explains updates) with a Handbook sheet for every button and fix. The
+  guide is built outside the repo; it carries no school address.

@@ -1,7 +1,7 @@
 {
   "name": "atlas",
   "productName": "Atlas",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "An open-source, local-first AI study assistant for any subject.",
   "license": "MIT",
   "private": true,
@@ -21,7 +21,7 @@
     "test:watch": "vitest",
     "e2e": "electron-vite build && playwright test",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run test",
-    "dist:mac": "electron-vite build && electron-builder --mac --publish never",
+    "dist:mac": "electron-vite build && node scripts/mac-natives.mjs && electron-builder --mac --publish never",
     "dist:win": "electron-vite build && electron-builder --win --publish never",
     "release": "npm run check && npm version patch -m \"Release v%s\" && git push --follow-tags"
   },

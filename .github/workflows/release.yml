@@ -57,7 +57,22 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - name: Native parts for both Mac chips
+        if: runner.os == 'macOS'
+        run: node scripts/mac-natives.mjs
       - name: Build and upload installers
         run: npx electron-builder ${{ matrix.args }} --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publish:
+    name: Publish the release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      # The in-app updater only sees published releases, so publish once every installer is up.
+      - run: gh release edit "$TAG" --repo "$REPO" --draft=false --latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}

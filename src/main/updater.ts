@@ -4,6 +4,7 @@ import {
   createWriteStream,
   existsSync,
   mkdirSync,
+  readdirSync,
   rmSync,
   writeFileSync,
   accessSync,
@@ -47,6 +48,10 @@ interface Release {
  * the new `Atlas.app` is unzipped next to the old one and a small script swaps them once this
  * process exits. Windows runs the NSIS installer silently, which is what electron-updater does.
  *
+ * Housekeeping, so updates never pile up: the version being replaced is kept (one copy only) in
+ * `userData/Previous version`, in case the new one misbehaves; only the newest pre-update data copy
+ * is kept in Documents/Atlas Backups; and downloaded installers are deleted once the swap is done.
+ *
  * The only request made is to api.github.com and GitHub's download host. Nothing is sent about
  * the person or their data.
  */
@@ -82,8 +87,21 @@ export class Updater {
       return
     }
     if (!app.isPackaged || process.env['ATLAS_USER_DATA']) return
+    this.cleanDownloads()
     setTimeout(() => void this.check(), FIRST_CHECK_MS)
     this.timer = setInterval(() => void this.check(), CHECK_EVERY_MS)
+  }
+
+  /** Removes leftovers of earlier updates (downloads that were never installed). */
+  private cleanDownloads(): void {
+    try {
+      const temp = app.getPath('temp')
+      for (const name of readdirSync(temp))
+        if (name.startsWith('atlas-update-'))
+          rmSync(join(temp, name), { recursive: true, force: true })
+    } catch (error) {
+      this.deps.log.warn('could not tidy old update downloads', error)
+    }
   }
 
   stop(): void {
@@ -168,6 +186,7 @@ export class Updater {
       mkdirSync(root, { recursive: true })
       const backupPath = this.deps.profiles.copyEverythingTo(root, `v${version}`)
       this.deps.log.info(`pre-update copy written to ${backupPath}`)
+      pruneBackups(root, backupPath)
 
       // 2. The installer for this machine, checked against the published hash.
       const names = release.assets.map((a) => a.name)
@@ -239,18 +258,25 @@ export class Updater {
     await run('/usr/bin/ditto', ['-x', '-k', zip, unpacked])
     const fresh = join(unpacked, 'Atlas.app')
     if (!existsSync(fresh)) throw new Error('The update did not contain Atlas.app.')
-    const script = join(work, 'swap.sh')
+    const previous = join(app.getPath('userData'), 'Previous version')
+    const keep = join(previous, `Atlas ${app.getVersion()}.app`)
+    const script = join(app.getPath('temp'), `atlas-swap-${process.pid}.sh`)
     writeFileSync(
       script,
       [
         '#!/bin/bash',
         `while kill -0 ${process.pid} 2>/dev/null; do sleep 0.3; done`,
-        `OLD="${bundle}"; NEW="${fresh}"`,
-        'rm -rf "$OLD.previous"',
-        'mv "$OLD" "$OLD.previous" && mv "$NEW" "$OLD" || { mv "$OLD.previous" "$OLD"; open "$OLD"; exit 1; }',
+        `OLD=${q(bundle)}; NEW=${q(fresh)}; PREV=${q(previous)}; KEEP=${q(keep)}; WORK=${q(work)}`,
+        // Park the running version next to the data (one copy only), then put the new one in place.
+        'mkdir -p "$PREV" && rm -rf "$PREV"/*.app',
+        'if mv "$OLD" "$KEEP" && mv "$NEW" "$OLD"; then :; else',
+        '  [ -d "$OLD" ] || mv "$KEEP" "$OLD"; open "$OLD"; exit 1',
+        'fi',
         'xattr -dr com.apple.quarantine "$OLD" 2>/dev/null',
-        'rm -rf "$OLD.previous"',
+        // The downloaded zip and its unpacked copy are no longer needed.
+        'rm -rf "$WORK"',
         'open "$OLD"',
+        'rm -f "$0"',
       ].join('\n'),
       { mode: 0o755 },
     )
@@ -263,6 +289,20 @@ export class Updater {
       detached: true,
       stdio: 'ignore',
     }).unref()
+  }
+}
+
+/** Single-quotes a path for the swap script. */
+function q(path: string): string {
+  return `'${path.replace(/'/g, `'\\''`)}'`
+}
+
+/** Keeps only the newest pre-update copy of everyone's data; older ones are removed. */
+export function pruneBackups(root: string, keep: string): void {
+  for (const name of readdirSync(root)) {
+    const path = join(root, name)
+    if (name.startsWith('Atlas-before-v') && path !== keep)
+      rmSync(path, { recursive: true, force: true })
   }
 }
 

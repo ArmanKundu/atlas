@@ -217,8 +217,8 @@ export function AppShell() {
             onToggleChat={canDock ? toggleChat : null}
           />
         )}
-        <UpdateBanner />
-        <div className="flex min-h-0 flex-1">
+        <div className="relative flex min-h-0 flex-1">
+          <UpdateBanner />
           <main className="min-h-0 min-w-0 flex-1 overflow-hidden bg-surface">
             <RouteBoundary key={location.pathname} name={location.pathname}>
               <Outlet />
