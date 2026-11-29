@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { OfficialLibrarySchema } from './vcaa'
 import { LESSON_LOOK_IDS } from './lesson-looks'
 import { UpdateStatusSchema } from './update'
 import { ScanSessionSchema } from './scanner'
@@ -236,6 +237,15 @@ export const ipcContract = {
   },
   'shared:remix': { request: z.object({ id }), response: RemixResultSchema },
   'shared:capacity': { request: none, response: CapacitySchema },
+  'vcaa:list': {
+    request: z.object({ subjectKey: z.string().max(40) }),
+    response: OfficialLibrarySchema,
+  },
+  'vcaa:import': {
+    request: z.object({ subjectId: id, ids: z.array(z.string().uuid()).min(1).max(120) }),
+    response: z.object({ count: z.number() }),
+  },
+  'vcaa:open': { request: z.object({ id: z.string().uuid() }), response: none },
   'shared:recheckAccess': { request: none, response: CommunityStatusSchema },
   'admin:access': { request: none, response: z.array(AccessEntrySchema) },
   'admin:setAccess': {

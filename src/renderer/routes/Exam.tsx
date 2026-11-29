@@ -28,6 +28,7 @@ import {
   tokens,
 } from '@/features/paper/data'
 import { SitSetup } from '@/features/paper/SitSetup'
+import { VcaaLibrary } from '@/features/exam/VcaaLibrary'
 import { db, useLive } from '@/lib/api'
 import { useSubjects } from '@/lib/app-state'
 import { cn } from '@/lib/cn'
@@ -309,6 +310,8 @@ export function Exam() {
             ))}
           </div>
         </section>
+
+        <VcaaLibrary subject={subject} />
 
         <section>
           <div className="mb-3 flex items-baseline justify-between">

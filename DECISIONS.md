@@ -595,3 +595,19 @@ mistaken for a sign-out.
   bubbles.
 - **Study and Calendar.** Study groups wear their specialist's colour, Khan/Brilliant-style.
   The calendar shows day names over numbers (today in a red circle) and a red current-time line.
+
+## D-061 VCAA exams on the Exam page (2026-11-29)
+
+- **Where they live.** Official exams, examiner reports, specifications, sample exams, formula
+  sheets, data books and study designs for English, Chemistry, Mathematical Methods, Specialist
+  Maths, General Maths, Accounting and Biology sit in the private `vcaa` bucket of the shared
+  Supabase project, with an index in `vcaa_documents`. Only approved accounts can read them.
+  Nothing is committed to the repo.
+- **Scope.** The current and previous study designs (Accounting from 2013). The older "Archive"
+  years were left out.
+- **Word reports.** Most reports are Word files. They were converted to PDF once, so they open in
+  the paper viewer. Reports full of MathType equations (mostly maths) are not converted yet; for
+  now they open in the computer's own app.
+- **Exam page.** A "VCAA exams and reports" panel lists every year. One tap, or "Add all",
+  downloads the PDFs into the library under official-style names, so each paper pairs with its
+  report. General Maths is now a recognised subject.

@@ -31,6 +31,12 @@ export const SUBJECT_KEYS: { key: string; name: RegExp; file: RegExp; since: num
     file: /\bsm ?[12]|sm[12]|spec(ialist)?maths?|specmath/i,
     since: 2023,
   },
+  {
+    key: 'general',
+    name: /general/i,
+    file: /general ?maths?|genmaths?|\bgm ?[12]|furmaths?|further ?maths?/i,
+    since: 2023,
+  },
   { key: 'chemistry', name: /chem/i, file: /chem/i, since: 2024 },
   { key: 'english', name: /^english$|english(?! ?lang)/i, file: /english(?!-?lang)/i, since: 2024 },
   { key: 'accounting', name: /account/i, file: /account/i, since: 2023 },
@@ -56,13 +62,16 @@ export function classifyFile(name: string): FileGuess | null {
   if (/report|examrep|exam-rep|markguide|marking/.test(lower)) role = 'report'
   else if (/solution|answers|suggested/.test(lower)) role = 'solutions'
   else if (/data ?book|formula/.test(lower)) role = 'aid'
-  else if (!/-w\b|exam|paper|\bw$/.test(lower) && !/(mm|sm|specmaths?|chem|english)/.test(lower))
+  else if (
+    !/-w\b|exam|paper|\bw$/.test(lower) &&
+    !/(mm|sm|specmaths?|generalmaths?|chem|english)/.test(lower)
+  )
     return null
 
   const sitting = /nht|\bnh-/.test(lower) ? 'nht' : 'main'
   const withoutYear = lower.replace(/20\d\d/g, ' ')
   const examMatch =
-    /(?:mm|sm|methods|mathmethods|mathsmethods|specmaths?|specialistmaths?)[ _-]?([12])(?!\d)/.exec(
+    /(?:mm|sm|gm|methods|mathmethods|mathsmethods|specmaths?|specialistmaths?|generalmaths?|genmaths?|furmaths?)[ _-]?([12])(?!\d)/.exec(
       withoutYear,
     )
   const subjectKey = SUBJECT_KEYS.find((s) => s.file.test(lower))?.key ?? null
@@ -87,7 +96,11 @@ export interface PairedPaper {
   group: PaperGroup
 }
 
-const SHORT: Record<string, string> = { methods: 'Methods', specialist: 'Specialist' }
+const SHORT: Record<string, string> = {
+  methods: 'Methods',
+  specialist: 'Specialist',
+  general: 'General',
+}
 
 /** The title a paper is shown under, like "2024 VCAA Exam 2" or "2023 VCAA Exam (NHT)". */
 export function paperTitle(year: number, sitting: string, exam: string | null): string {
@@ -108,7 +121,11 @@ export function pairPapers(files: PaperFile[]): PairedPaper[] {
   })
   const key = (g: FileGuess): string => `${g.subjectKey}|${g.year}|${g.sitting}|${g.exam ?? ''}`
   const find = (role: FileRole, k: string): PaperFile | null =>
-    guesses.find((x) => x.guess.role === role && key(x.guess) === k)?.file ?? null
+    // The examiner report wins over a maths assessment guide for the same exam.
+    guesses
+      .filter((x) => x.guess.role === role && key(x.guess) === k)
+      .sort((a, b) => Number(/guide/i.test(a.file.name)) - Number(/guide/i.test(b.file.name)))[0]
+      ?.file ?? null
   return guesses
     .filter((x) => x.guess.role === 'paper')
     .map(({ file, guess }) => {

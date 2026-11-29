@@ -14,6 +14,8 @@ create table public.vcaa_documents (
   source_url text not null,
   size_bytes bigint,
   mime text,
+  -- A PDF copy (Word reports converted once with docx-preview); null when there is none yet.
+  pdf_path text,
   created_at timestamptz not null default now(),
   unique (subject, storage_path)
 );

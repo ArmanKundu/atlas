@@ -107,7 +107,15 @@ export async function syncPapers(
     const mine = pair.paper.subjectId
       ? pair.paper.subjectId === subject.id
       : key !== null && pair.subjectKey === key
-    if (!mine || known.has(pair.paper.id)) continue
+    if (!mine) continue
+    if (known.has(pair.paper.id)) {
+      // A report added after its paper still gets attached.
+      const existing = papers.find((p) => p.paperSourceId === pair.paper.id)
+      if (existing && !existing.reportSourceId && pair.report) {
+        await db.update('papers', existing.id, { reportSourceId: pair.report.id })
+      }
+      continue
+    }
     await db.create('papers', {
       subjectId: subject.id,
       title: pair.title,
@@ -118,7 +126,14 @@ export async function syncPapers(
       paperSourceId: pair.paper.id,
       reportSourceId: pair.report?.id ?? null,
       solutionsSourceId: pair.solutions?.id ?? null,
-      minutes: key === 'methods' || key === 'specialist' ? (pair.exam === '1' ? 60 : 120) : 150,
+      minutes:
+        key === 'methods' || key === 'specialist'
+          ? pair.exam === '1'
+            ? 60
+            : 120
+          : key === 'general'
+            ? 90
+            : 150,
       readingMinutes: 15,
     })
     made++

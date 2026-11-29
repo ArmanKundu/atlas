@@ -2,11 +2,17 @@ import type { z } from 'zod'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
-import { BrowserWindow, app, dialog } from 'electron'
+import { BrowserWindow, app, dialog, shell } from 'electron'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { AtlasError } from '@shared/errors'
 import { LIBRARY_KEY, LIBRARY_URL } from '@shared/constants'
 import { GROUP_SUBJECTS } from '@shared/group-subjects'
+import {
+  VCAA_SUBJECTS,
+  officialFileName,
+  type OfficialDoc,
+  type OfficialLibrary,
+} from '@shared/vcaa'
 import {
   AI_PENDING_TAG,
   FeedbackInputSchema,
@@ -1249,6 +1255,113 @@ export class CommunityLibrary {
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
+  }
+
+  /* ---------- Official VCAA library ---------- */
+
+  /** Every VCAA exam, report and study design for a subject, marked with what is already added. */
+  async official(subjectKey: string): Promise<OfficialLibrary> {
+    const subject = VCAA_SUBJECTS[subjectKey]
+    if (!subject) return { state: 'unknownSubject', docs: [] }
+    if (!this.config()) return { state: 'unavailable', docs: [] }
+    const sb = this.supabase()
+    const { data: session } = await sb.auth.getSession()
+    if (!session.session) return { state: 'signedOut', docs: [] }
+    const { data, error } = await sb
+      .from('vcaa_documents')
+      .select('id, subject, kind, year, sitting, exam_no, title, pdf_path')
+      .eq('subject', subject)
+      .order('year', { ascending: false, nullsFirst: true })
+    if (error) throw friendly(error, 'Could not load the VCAA library.')
+    const rows = (data ?? []) as Row[]
+    if (rows.length === 0) {
+      // Signed in but not approved: the table reads as empty.
+      const { data: ok } = await sb.rpc('has_access')
+      if (ok !== true) return { state: 'noAccess', docs: [] }
+    }
+    const names = new Set(
+      this.deps
+        .db()
+        .list('sources', {})
+        .map((r) => String(r['fileName'] ?? '')),
+    )
+    const docs = rows.map((r): OfficialDoc => {
+      const doc = {
+        id: String(r['id']),
+        subject: String(r['subject']),
+        kind: r['kind'] as OfficialDoc['kind'],
+        year: r['year'] === null ? null : Number(r['year']),
+        sitting: r['sitting'] === 'nht' ? ('nht' as const) : ('main' as const),
+        examNo: r['exam_no'] === null ? null : Number(r['exam_no']),
+        title: String(r['title']),
+        hasPdf: Boolean(r['pdf_path']),
+        added: false,
+      }
+      return { ...doc, added: doc.hasPdf && names.has(officialFileName(doc)) }
+    })
+    return { state: 'ready', docs }
+  }
+
+  private async officialRows(ids: string[]): Promise<Row[]> {
+    const { data, error } = await this.supabase()
+      .from('vcaa_documents')
+      .select('id, subject, kind, year, sitting, exam_no, title, storage_path, pdf_path')
+      .in('id', ids)
+    if (error) throw friendly(error, 'Could not load the VCAA library.')
+    return (data ?? []) as Row[]
+  }
+
+  private async officialDownload(path: string): Promise<Buffer> {
+    const { data, error } = await this.supabase().storage.from('vcaa').download(path)
+    if (error) throw friendly(error, 'Could not download that VCAA file.')
+    return Buffer.from(await data.arrayBuffer())
+  }
+
+  /** Adds VCAA PDFs to the student's library under a subject, where they pair into papers. */
+  async importOfficial(input: { subjectId: string; ids: string[] }): Promise<{ count: number }> {
+    await this.userId()
+    const rows = (await this.officialRows(input.ids)).filter((r) => r['pdf_path'])
+    if (rows.length === 0) return { count: 0 }
+    const dir = join(app.getPath('temp'), `atlas-vcaa-${Date.now().toString(36)}`)
+    await mkdir(dir, { recursive: true })
+    try {
+      const paths: string[] = []
+      for (const r of rows) {
+        const name = officialFileName({
+          subject: String(r['subject']),
+          kind: r['kind'] as OfficialDoc['kind'],
+          year: r['year'] === null ? null : Number(r['year']),
+          sitting: r['sitting'] === 'nht' ? 'nht' : 'main',
+          examNo: r['exam_no'] === null ? null : Number(r['exam_no']),
+          title: String(r['title']),
+        })
+        const file = join(dir, name)
+        await writeFile(file, await this.officialDownload(String(r['pdf_path'])))
+        paths.push(file)
+      }
+      await importPaths(this.deps.db(), this.deps.filesDir(), {
+        subjectId: input.subjectId,
+        paths,
+      })
+      this.deps.onLibraryChanged()
+      return { count: paths.length }
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  }
+
+  /** Opens a VCAA file in the computer's own app (for Word-only reports and study designs). */
+  async openOfficial(id: string): Promise<void> {
+    await this.userId()
+    const [r] = await this.officialRows([id])
+    if (!r) throw new AtlasError('not_found', 'That VCAA file is no longer available.')
+    const path = String(r['pdf_path'] ?? r['storage_path'])
+    const dir = join(app.getPath('temp'), 'atlas-vcaa-open')
+    await mkdir(dir, { recursive: true })
+    const file = join(dir, basename(path).replace(/[\\/]/g, '-'))
+    await writeFile(file, await this.officialDownload(path))
+    const failed = await shell.openPath(file)
+    if (failed) throw new AtlasError('unavailable', `Could not open the file: ${failed}`)
   }
 
   /**
