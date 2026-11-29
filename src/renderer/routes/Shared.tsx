@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import {
+  ArrowLeft,
   Bell,
   LayoutGrid,
   List,
@@ -31,6 +32,7 @@ import { Menu } from '@/design/Menu'
 import { Segmented } from '@/design/Segmented'
 import { EmptyState, ErrorState, SkeletonList } from '@/design/States'
 import { useToast } from '@/design/Toast'
+import { VcaaShelf } from '@/features/exam/VcaaShelf'
 import { AdminDialog } from '@/features/shared/AdminDialog'
 import { EmailSignIn } from '@/features/shared/EmailSignIn'
 import { InboxDialog } from '@/features/shared/InboxDialog'
@@ -38,7 +40,7 @@ import { KindIcon } from '@/features/shared/KindIcon'
 import { KIND_LABEL, timeAgo } from '@/features/shared/kinds'
 import { ShareDialog } from '@/features/shared/ShareDialog'
 import { SharedPreview } from '@/features/shared/SharedPreview'
-import { Avatar } from '@/features/shared/SpaceBits'
+import { Avatar, SpaceTile } from '@/features/shared/SpaceBits'
 import { useSharedStatus } from '@/features/shared/useSharedStatus'
 import { changed, useAction, useLive } from '@/lib/api'
 import { cn } from '@/lib/cn'
@@ -225,6 +227,24 @@ function Browser({
   const [unit, setUnit] = useState<number | null>(null)
   const [material, setMaterial] = useState<Material | null>(null)
   const [teacher, setTeacher] = useState<string | null>(null)
+  const [spaceId, setSpaceId] = useState<string | null>(null)
+  /** "See all" from a home section: the full list with no filter. */
+  const [all, setAll] = useState(false)
+  const browsing = Boolean(
+    query || kind !== 'all' || subject || mine || unit || material || teacher || spaceId || all,
+  )
+  const goHome = (): void => {
+    setText('')
+    setKind('all')
+    setSubject(null)
+    setMine(false)
+    setUnit(null)
+    setMaterial(null)
+    setTeacher(null)
+    setSpaceId(null)
+    setAll(false)
+    setSort('new')
+  }
   // An AI summary written in the background: refresh the list and any open preview.
   useEffect(() => subscribe('shared:changed', () => changed('shared')), [])
   const [view, setView] = useSetting<'grid' | 'list'>('shared.view', 'grid')
@@ -235,7 +255,7 @@ function Browser({
     ['shared'],
     () =>
       call('shared:list', {
-        spaceId: null,
+        spaceId,
         text: query,
         kind: kind === 'all' ? null : kind,
         subject,
@@ -245,8 +265,14 @@ function Browser({
         material,
         teacher,
       }),
-    [query, kind, subject, sort, mine, unit, material, teacher],
+    [query, kind, subject, sort, mine, unit, material, teacher, spaceId],
   )
+  const top = useLive(
+    ['shared'],
+    async () => (browsing ? null : call('shared:list', { sort: 'top', limit: 8 })),
+    [browsing],
+  )
+  const space = spaces.find((sp) => sp.id === spaceId)
 
   const data = list.data
   const used = data?.storageUsed ?? 0
@@ -257,10 +283,17 @@ function Browser({
         <div className="flex shrink-0 items-start gap-4 px-8 pt-7">
           <div className="min-w-0 flex-1">
             <h1 className="text-[1.5rem] font-semibold tracking-[-0.02em] text-ink">
-              The Atlas library
+              {browsing ? (
+                <button type="button" onClick={goHome} className="hover:text-ink-2">
+                  Shared library
+                </button>
+              ) : (
+                'Shared library'
+              )}
             </h1>
             <p className="mt-1 text-ink-2">
-              Everything everyone has shared: notes, files, flashcards and lessons. Open to all.
+              Every VCAA exam and report, plus the notes, files, flashcards and lessons everyone has
+              shared.
             </p>
           </div>
           <div className="flex items-center gap-1.5">
@@ -377,33 +410,72 @@ function Browser({
               </Select>
             ) : null}
             <div className="flex-1" />
-            <Select
-              aria-label="Sort"
-              value={sort}
-              onChange={(e) => setSort(e.target.value as 'new' | 'top')}
-              className="w-36"
-            >
-              <option value="new">Newest</option>
-              <option value="top">Most helpful</option>
-            </Select>
-            <Segmented
-              label="View"
-              value={view}
-              onChange={setView}
-              options={[
-                {
-                  value: 'grid',
-                  label: 'Cards',
-                  icon: <LayoutGrid className="size-3.5" aria-hidden />,
-                },
-                { value: 'list', label: 'List', icon: <List className="size-3.5" aria-hidden /> },
-              ]}
-            />
+            {browsing ? (
+              <>
+                <Select
+                  aria-label="Sort"
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value as 'new' | 'top')}
+                  className="w-36"
+                >
+                  <option value="new">Newest</option>
+                  <option value="top">Most helpful</option>
+                </Select>
+                <Segmented
+                  label="View"
+                  value={view}
+                  onChange={setView}
+                  options={[
+                    {
+                      value: 'grid',
+                      label: 'Cards',
+                      icon: <LayoutGrid className="size-3.5" aria-hidden />,
+                    },
+                    {
+                      value: 'list',
+                      label: 'List',
+                      icon: <List className="size-3.5" aria-hidden />,
+                    },
+                  ]}
+                />
+              </>
+            ) : null}
           </div>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-8 py-5">
-          {list.error ? (
+          {browsing && (space || all) ? (
+            <div className="mb-4 flex items-center gap-2 text-2xs text-ink-3">
+              <button
+                type="button"
+                onClick={goHome}
+                className="inline-flex items-center gap-1 font-medium text-ink-2 hover:text-ink"
+              >
+                <ArrowLeft className="size-3.5" aria-hidden />
+                Library home
+              </button>
+              {space ? (
+                <>
+                  <span aria-hidden>·</span>
+                  <span className="text-ink">{space.name}</span>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+          {!browsing ? (
+            <LibraryHome
+              newest={data?.items.slice(0, 8) ?? null}
+              top={top.data?.items ?? null}
+              spaces={spaces}
+              selected={selected}
+              onOpen={setSelected}
+              onSeeAll={(by) => {
+                setSort(by)
+                setAll(true)
+              }}
+              onOpenSpace={setSpaceId}
+            />
+          ) : list.error ? (
             <ErrorState>{list.error}</ErrorState>
           ) : !data ? (
             <SkeletonList rows={5} />
@@ -486,6 +558,103 @@ function Browser({
         defaultSpaceId={null}
         teachers={data?.teachers ?? []}
       />
+    </div>
+  )
+}
+
+/** The library's front page: VCAA papers by subject, newest, most helpful and your spaces. */
+function LibraryHome({
+  newest,
+  top,
+  spaces,
+  selected,
+  onOpen,
+  onSeeAll,
+  onOpenSpace,
+}: {
+  newest: SharedCard[] | null
+  top: SharedCard[] | null
+  spaces: Space[]
+  selected: string | null
+  onOpen: (id: string) => void
+  onSeeAll: (by: 'new' | 'top') => void
+  onOpenSpace: (id: string) => void
+}) {
+  const shelf = (title: string, blurb: string, items: SharedCard[] | null, by: 'new' | 'top') => (
+    <section>
+      <div className="mb-3 flex items-end justify-between gap-4">
+        <div>
+          <h2 className="text-[1.0625rem] font-semibold text-ink">{title}</h2>
+          <p className="text-2xs text-ink-3">{blurb}</p>
+        </div>
+        {items?.length ? (
+          <button
+            type="button"
+            onClick={() => onSeeAll(by)}
+            className="shrink-0 text-2xs font-medium text-ink-2 hover:text-ink"
+          >
+            See all
+          </button>
+        ) : null}
+      </div>
+      {!items ? (
+        <SkeletonList rows={2} />
+      ) : items.length === 0 ? (
+        <p className="rounded-xl p-4 text-ink-3 ring-1 ring-line ring-inset">
+          Nothing shared yet. Share a note, file or flashcards and it shows up here.
+        </p>
+      ) : (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
+          {items.slice(0, 8).map((item) => (
+            <GridCard
+              key={item.id}
+              item={item}
+              showSpace
+              active={selected === item.id}
+              onOpen={() => onOpen(item.id)}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  )
+  return (
+    <div className="flex flex-col gap-10 pb-6">
+      <VcaaShelf />
+      {shelf('Newest', 'Just shared by people in your spaces', newest, 'new')}
+      {shelf('Most helpful', 'What people found most useful', top, 'top')}
+      <section>
+        <div className="mb-3">
+          <h2 className="text-[1.0625rem] font-semibold text-ink">Your spaces</h2>
+          <p className="text-2xs text-ink-3">Groups of friends sharing with each other</p>
+        </div>
+        {spaces.length === 0 ? (
+          <p className="rounded-xl p-4 text-ink-3 ring-1 ring-line ring-inset">
+            You are not in any spaces yet. Ask a friend for a join code from your inbox.
+          </p>
+        ) : (
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2.5">
+            {spaces.map((sp) => (
+              <li key={sp.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpenSpace(sp.id)}
+                  className="flex w-full items-center gap-3 rounded-[16px] p-3 text-left ring-1 ring-line transition-[transform,background-color] duration-150 ease-out ring-inset hover:bg-sunken active:scale-[0.985]"
+                >
+                  <SpaceTile icon={sp.icon} color={sp.color} size={40} />
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium text-ink">{sp.name}</span>
+                    <span className="block truncate text-2xs text-ink-3 tabular-nums">
+                      {sp.memberCount} {sp.memberCount === 1 ? 'member' : 'members'} ·{' '}
+                      {sp.itemCount} shared
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   )
 }

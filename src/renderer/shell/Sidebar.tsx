@@ -174,7 +174,7 @@ function Recents() {
 }
 
 /**
- * The sidebar, ChatGPT-style: new chat and search, four places, the team, subjects and recent
+ * The sidebar, ChatGPT-style: new chat and search, five places, the team, subjects and recent
  * chats, and the student at the bottom. Everything else lives in Study (D-059, D-060).
  */
 export function Sidebar({
@@ -273,7 +273,7 @@ export function Sidebar({
               item={item}
               collapsed={collapsed}
               badge={
-                item.to === '/study' && unread > 0 ? (
+                item.to === '/shared' && unread > 0 ? (
                   <span className="rounded-full bg-blue px-1.5 text-2xs font-medium text-white tabular-nums">
                     {unread}
                     <span className="sr-only"> new shared</span>

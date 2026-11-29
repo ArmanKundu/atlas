@@ -71,9 +71,20 @@ const NAV_PLACES: NavItem[] = [
   },
   {
     to: '/shared',
-    label: 'Shared',
+    label: 'Shared library',
     icon: Users,
-    keywords: ['community', 'friends', 'share', 'remix', 'public library', 'group', 'studocu'],
+    keywords: [
+      'community',
+      'friends',
+      'share',
+      'remix',
+      'public library',
+      'group',
+      'studocu',
+      'vcaa',
+      'past exams',
+      'examiner reports',
+    ],
   },
   {
     to: '/planner',
@@ -230,8 +241,14 @@ export const NAV_STUDY: NavItem = {
   keywords: ['tools', 'all tools', 'practice', 'revise', 'hub'],
 }
 
-/** The sidebar: four places. Everything else lives in Study (D-059). */
-export const NAV_PRIMARY: NavItem[] = [NAV_TODAY, byPath('/planner'), byPath('/school'), NAV_STUDY]
+/** The sidebar: five places. Everything else lives in Study (D-059, D-062). */
+export const NAV_PRIMARY: NavItem[] = [
+  NAV_TODAY,
+  byPath('/planner'),
+  byPath('/school'),
+  NAV_STUDY,
+  byPath('/shared'),
+]
 
 /** The Study hub's groups, in order. */
 export const STUDY_GROUPS: { title: string; blurb: string; items: NavItem[] }[] = [

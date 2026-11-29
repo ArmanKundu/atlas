@@ -257,3 +257,8 @@ Notion, and a Grok-like bot character. What we took:
   outlined cards with tinted icons.
 - Apple Calendar: day names over numbers, today in a red circle, and a red current-time line.
 - Notion: big, tight page titles with lots of white space.
+
+## Shared library home (2026-11-29)
+
+- Same outlined 16 px cards and section rhythm as the Study hub: a semibold section title, a grey
+  one-line blurb, a quiet "See all" on the right. Subject cards reuse the sidebar's subject dot.

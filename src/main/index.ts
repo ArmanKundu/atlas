@@ -288,6 +288,8 @@ async function main(): Promise<void> {
   registry.handle('vcaa:list', ({ subjectKey }) => shared.official(subjectKey))
   registry.handle('vcaa:import', (input) => shared.importOfficial(input))
   registry.handle('vcaa:open', ({ id }) => shared.openOfficial(id))
+  registry.handle('vcaa:overview', () => shared.officialOverview())
+  registry.handle('vcaa:autoAdd', () => shared.autoAddOfficial())
   registry.handle('shared:capacity', () => shared.capacity())
   registry.handle('shared:recheckAccess', () => shared.recheckAccess())
   registry.handle('admin:access', () => shared.adminAccess())

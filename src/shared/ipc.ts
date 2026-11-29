@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { OfficialLibrarySchema } from './vcaa'
+import { OfficialLibrarySchema, OfficialOverviewSchema } from './vcaa'
 import { LESSON_LOOK_IDS } from './lesson-looks'
 import { UpdateStatusSchema } from './update'
 import { ScanSessionSchema } from './scanner'
@@ -246,6 +246,8 @@ export const ipcContract = {
     response: z.object({ count: z.number() }),
   },
   'vcaa:open': { request: z.object({ id: z.string().uuid() }), response: none },
+  'vcaa:overview': { request: none, response: OfficialOverviewSchema },
+  'vcaa:autoAdd': { request: none, response: z.object({ count: z.number() }) },
   'shared:recheckAccess': { request: none, response: CommunityStatusSchema },
   'admin:access': { request: none, response: z.array(AccessEntrySchema) },
   'admin:setAccess': {

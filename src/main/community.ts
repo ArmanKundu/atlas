@@ -12,7 +12,9 @@ import {
   officialFileName,
   type OfficialDoc,
   type OfficialLibrary,
+  type OfficialOverview,
 } from '@shared/vcaa'
+import { subjectKeyFor } from '@shared/papers'
 import {
   AI_PENDING_TAG,
   FeedbackInputSchema,
@@ -1279,27 +1281,96 @@ export class CommunityLibrary {
       const { data: ok } = await sb.rpc('has_access')
       if (ok !== true) return { state: 'noAccess', docs: [] }
     }
-    const names = new Set(
+    const names = this.localFileNames()
+    const docs = rows.map((r): OfficialDoc => {
+      const doc = officialDoc(r)
+      return { ...doc, added: doc.hasPdf && names.has(officialFileName(doc)) }
+    })
+    return { state: 'ready', docs }
+  }
+
+  /** How many official papers each VCAA subject has, for the Shared library home. */
+  async officialOverview(): Promise<OfficialOverview> {
+    if (!this.config()) return { state: 'unavailable', subjects: [] }
+    const sb = this.supabase()
+    const { data: session } = await sb.auth.getSession()
+    if (!session.session) return { state: 'signedOut', subjects: [] }
+    const { data, error } = await sb
+      .from('vcaa_documents')
+      .select('id, subject, kind, year, sitting, exam_no, title, pdf_path')
+      .in('kind', ['exam', 'report'])
+    if (error) throw friendly(error, 'Could not load the VCAA library.')
+    const rows = (data ?? []) as Row[]
+    if (rows.length === 0) {
+      const { data: ok } = await sb.rpc('has_access')
+      if (ok !== true) return { state: 'noAccess', subjects: [] }
+    }
+    const names = this.localFileNames()
+    const subjects = Object.entries(VCAA_SUBJECTS).map(([key, subject]) => {
+      const docs = rows.filter((r) => r['subject'] === subject).map(officialDoc)
+      const years = docs.map((d) => d.year ?? 0).filter((y) => y > 0)
+      return {
+        key,
+        exams: docs.filter((d) => d.kind === 'exam').length,
+        reports: docs.filter((d) => d.kind === 'report').length,
+        added: docs.filter((d) => d.hasPdf && names.has(officialFileName(d))).length,
+        from: years.length ? Math.min(...years) : null,
+        to: years.length ? Math.max(...years) : null,
+      }
+    })
+    return { state: 'ready', subjects }
+  }
+
+  private localFileNames(): Set<string> {
+    return new Set(
       this.deps
         .db()
         .list('sources', {})
         .map((r) => String(r['fileName'] ?? '')),
     )
-    const docs = rows.map((r): OfficialDoc => {
-      const doc = {
-        id: String(r['id']),
-        subject: String(r['subject']),
-        kind: r['kind'] as OfficialDoc['kind'],
-        year: r['year'] === null ? null : Number(r['year']),
-        sitting: r['sitting'] === 'nht' ? ('nht' as const) : ('main' as const),
-        examNo: r['exam_no'] === null ? null : Number(r['exam_no']),
-        title: String(r['title']),
-        hasPdf: Boolean(r['pdf_path']),
-        added: false,
-      }
-      return { ...doc, added: doc.hasPdf && names.has(officialFileName(doc)) }
+  }
+
+  private autoAdding: Promise<{ count: number }> | null = null
+
+  /**
+   * Adds every official exam and report that is not in the library yet to each of the student's
+   * subjects that VCAA covers, so they show up as papers without a tap. Safe to call often.
+   */
+  autoAddOfficial(): Promise<{ count: number }> {
+    this.autoAdding ??= this.runAutoAdd().finally(() => {
+      this.autoAdding = null
     })
-    return { state: 'ready', docs }
+    return this.autoAdding
+  }
+
+  private async runAutoAdd(): Promise<{ count: number }> {
+    if (!this.config()) return { count: 0 }
+    const sb = this.supabase()
+    const { data: session } = await sb.auth.getSession()
+    if (!session.session) return { count: 0 }
+    const names = this.localFileNames()
+    let count = 0
+    for (const s of this.deps.db().list('subjects', {})) {
+      const key = subjectKeyFor(String(s['name'] ?? ''))
+      const subject = key ? VCAA_SUBJECTS[key] : undefined
+      if (!subject) continue
+      const { data, error } = await sb
+        .from('vcaa_documents')
+        .select('id, subject, kind, year, sitting, exam_no, title, pdf_path')
+        .eq('subject', subject)
+        .in('kind', ['exam', 'report'])
+        .not('pdf_path', 'is', null)
+      if (error) throw friendly(error, 'Could not load the VCAA library.')
+      const ids = ((data ?? []) as Row[])
+        .map(officialDoc)
+        .filter((d) => !names.has(officialFileName(d)))
+        .map((d) => d.id)
+      for (let i = 0; i < ids.length; i += 20) {
+        const chunk = ids.slice(i, i + 20)
+        count += (await this.importOfficial({ subjectId: String(s['id']), ids: chunk })).count
+      }
+    }
+    return { count }
   }
 
   private async officialRows(ids: string[]): Promise<Row[]> {
@@ -1327,14 +1398,7 @@ export class CommunityLibrary {
     try {
       const paths: string[] = []
       for (const r of rows) {
-        const name = officialFileName({
-          subject: String(r['subject']),
-          kind: r['kind'] as OfficialDoc['kind'],
-          year: r['year'] === null ? null : Number(r['year']),
-          sitting: r['sitting'] === 'nht' ? 'nht' : 'main',
-          examNo: r['exam_no'] === null ? null : Number(r['exam_no']),
-          title: String(r['title']),
-        })
+        const name = officialFileName(officialDoc(r))
         const file = join(dir, name)
         await writeFile(file, await this.officialDownload(String(r['pdf_path'])))
         paths.push(file)
@@ -1451,4 +1515,19 @@ function fallbackTitle(row: Row, input: { kind: string }): string {
     }
   }
   return 'Untitled'
+}
+
+/** A vcaa_documents row as the renderer sees it. */
+function officialDoc(r: Row): OfficialDoc {
+  return {
+    id: String(r['id']),
+    subject: String(r['subject']),
+    kind: r['kind'] as OfficialDoc['kind'],
+    year: r['year'] === null ? null : Number(r['year']),
+    sitting: r['sitting'] === 'nht' ? 'nht' : 'main',
+    examNo: r['exam_no'] === null ? null : Number(r['exam_no']),
+    title: String(r['title']),
+    hasPdf: Boolean(r['pdf_path']),
+    added: false,
+  }
 }

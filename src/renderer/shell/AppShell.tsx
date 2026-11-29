@@ -4,6 +4,7 @@ import { Bug, Focus, Lightbulb, Monitor, Moon, Palette, PanelLeft, Sun } from 'l
 import type { FeedbackKind } from '@shared/community'
 import type { Theme } from '@shared/ipc'
 import { CHANGELOG } from '@shared/changelog'
+import { useVcaaAutoAdd } from '@/features/exam/useVcaaAutoAdd'
 import { useFeatures } from '@/features/access/useFeatures'
 import { ChatView } from '@/features/chat/ChatView'
 import { FeedbackDialog } from '@/features/feedback/FeedbackDialog'
@@ -142,6 +143,7 @@ export function AppShell() {
     [navigate, collapsed, focus, toggleSidebar, setPrefs, openFeedback],
   )
   useRegisterCommands('shell', commands)
+  useVcaaAutoAdd()
 
   // Make imported PDFs searchable: on launch, and whenever the library changes.
   useEffect(() => {

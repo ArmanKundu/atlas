@@ -7,9 +7,10 @@ import { officialYears, type OfficialDoc } from '@shared/vcaa'
 import { Button } from '@/design/Button'
 import { SkeletonList } from '@/design/States'
 import { useToast } from '@/design/Toast'
-import { useLive } from '@/lib/api'
+import { changed, useLive } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { call } from '@/lib/ipc'
+import { syncAllPapers } from './useVcaaAutoAdd'
 
 const KIND_LABEL: Partial<Record<OfficialDoc['kind'], string>> = {
   study_design: 'Study design',
@@ -28,11 +29,20 @@ function docLabel(doc: OfficialDoc): string {
 /**
  * Every official VCAA exam and examiner report for the subject, from the shared library. One tap
  * adds a paper (and its report) to this profile's library, where it becomes a paper to sit and
- * mark. Reports that only exist as Word files open in the computer's own app.
+ * mark. Without a local subject (the Shared library home, for a subject the student does not
+ * take) each file opens instead. Reports that only exist as Word files open in the computer's app.
  */
-export function VcaaLibrary({ subject }: { subject: Subject }) {
+export function VcaaLibrary({
+  subject,
+  subjectKey,
+  title = 'VCAA exams and reports',
+}: {
+  subject?: Subject
+  subjectKey?: string
+  title?: string | null
+}) {
   const toast = useToast()
-  const key = subjectKeyFor(subject.name)
+  const key = subjectKey ?? (subject ? subjectKeyFor(subject.name) : null)
   const lib = useLive(
     ['sources'],
     async () => (key ? call('vcaa:list', { subjectKey: key }) : null),
@@ -46,13 +56,13 @@ export function VcaaLibrary({ subject }: { subject: Subject }) {
   if (state === 'unknownSubject' || state === 'unavailable') return null
 
   const run = async (docs: OfficialDoc[]): Promise<void> => {
-    const add = docs.filter((d) => d.hasPdf && !d.added)
-    const open = docs.filter((d) => !d.hasPdf)
+    const add = subject ? docs.filter((d) => d.hasPdf && !d.added) : []
+    const open = subject ? docs.filter((d) => !d.hasPdf) : docs
     const ids = [...add, ...open].map((d) => d.id)
     setBusy((b) => new Set([...b, ...ids]))
     try {
       for (const d of open) await call('vcaa:open', { id: d.id })
-      if (add.length) {
+      if (add.length && subject) {
         const { count } = await call('vcaa:import', {
           subjectId: subject.id,
           ids: add.map((d) => d.id),
@@ -61,6 +71,8 @@ export function VcaaLibrary({ subject }: { subject: Subject }) {
           title: `Added ${count} VCAA ${count === 1 ? 'file' : 'files'} to ${subject.name}`,
           tone: 'success',
         })
+        await syncAllPapers()
+        changed('papers')
         lib.reload()
       }
     } catch (e) {
@@ -75,18 +87,26 @@ export function VcaaLibrary({ subject }: { subject: Subject }) {
   const shown = showAll ? years : years.slice(0, 6)
   const pending = years
     .flatMap((y) => [...y.exams, ...y.reports])
-    .filter((d) => d.hasPdf && !d.added)
+    .filter((d) => d.hasPdf && !d.added && subject)
   const resources = docs.filter((d) => KIND_LABEL[d.kind])
 
   return (
-    <section className="mb-10">
+    <section className={title ? 'mb-10' : undefined}>
       <div className="mb-3 flex items-baseline justify-between gap-3">
-        <div>
-          <h2 className="text-[1.0625rem] font-semibold text-ink">VCAA exams and reports</h2>
+        {title ? (
+          <div>
+            <h2 className="text-[1.0625rem] font-semibold text-ink">{title}</h2>
+            <p className="text-2xs text-ink-3">
+              Every official {subject?.name ?? ''} paper, ready to add to your library and sit.
+            </p>
+          </div>
+        ) : (
           <p className="text-2xs text-ink-3">
-            Every official {subject.name} paper, ready to add to your library and sit.
+            {subject
+              ? `Tap a paper to add it to ${subject.name}.`
+              : 'Not one of your subjects: tap a paper to open it.'}
           </p>
-        </div>
+        )}
         {state === 'ready' && pending.length ? (
           <Button
             size="sm"
@@ -141,12 +161,12 @@ export function VcaaLibrary({ subject }: { subject: Subject }) {
                       <button
                         key={doc.id}
                         type="button"
-                        disabled={doc.added || working}
+                        disabled={(doc.added && Boolean(subject)) || working}
                         onClick={() => void run([doc])}
                         title={
-                          doc.added
+                          doc.added && subject
                             ? 'In your library'
-                            : doc.hasPdf
+                            : doc.hasPdf && subject
                               ? `Add ${doc.title}`
                               : `Open ${doc.title} (Word file)`
                         }
@@ -161,7 +181,7 @@ export function VcaaLibrary({ subject }: { subject: Subject }) {
                           <Loader2 className="size-3 animate-spin" aria-hidden />
                         ) : doc.added ? (
                           <Check className="size-3" aria-hidden />
-                        ) : doc.hasPdf ? (
+                        ) : doc.hasPdf && subject ? (
                           <Download className="size-3" aria-hidden />
                         ) : (
                           <ExternalLink className="size-3" aria-hidden />
@@ -190,11 +210,11 @@ export function VcaaLibrary({ subject }: { subject: Subject }) {
                   key={doc.id}
                   size="sm"
                   variant="ghost"
-                  disabled={doc.added || busy.has(doc.id)}
+                  disabled={(doc.added && Boolean(subject)) || busy.has(doc.id)}
                   icon={
                     doc.added ? (
                       <Check className="size-3.5" />
-                    ) : doc.hasPdf ? (
+                    ) : doc.hasPdf && subject ? (
                       <Download className="size-3.5" />
                     ) : (
                       <ExternalLink className="size-3.5" />

@@ -49,6 +49,33 @@ export const OfficialLibrarySchema = z.object({
 })
 export type OfficialLibrary = z.infer<typeof OfficialLibrarySchema>
 
+/** Per VCAA subject: how many exams and reports there are, and how many are already added. */
+export const OfficialOverviewSchema = z.object({
+  state: z.enum(['ready', 'signedOut', 'noAccess', 'unavailable']),
+  subjects: z.array(
+    z.object({
+      key: z.string(),
+      exams: z.number(),
+      reports: z.number(),
+      added: z.number(),
+      from: z.number().nullable(),
+      to: z.number().nullable(),
+    }),
+  ),
+})
+export type OfficialOverview = z.infer<typeof OfficialOverviewSchema>
+
+/** Display names for the VCAA subjects, by Atlas subject key. */
+export const VCAA_SUBJECT_NAMES: Record<string, string> = {
+  english: 'English',
+  chemistry: 'Chemistry',
+  methods: 'Mathematical Methods',
+  specialist: 'Specialist Mathematics',
+  general: 'General Mathematics',
+  accounting: 'Accounting',
+  biology: 'Biology',
+}
+
 /** How each subject is written in an official file name, so classifyFile() reads it back. */
 const FILE_TOKEN: Record<string, string> = {
   english: 'english',

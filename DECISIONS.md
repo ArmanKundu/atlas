@@ -611,3 +611,18 @@ mistaken for a sign-out.
 - **Exam page.** A "VCAA exams and reports" panel lists every year. One tap, or "Add all",
   downloads the PDFs into the library under official-style names, so each paper pairs with its
   report. General Maths is now a recognised subject.
+
+## D-062 Shared library home and automatic VCAA papers (2026-11-29)
+
+- **Sidebar.** The Shared library joins the sidebar as a fifth place, with the inbox badge. It stays
+  in Study as well.
+- **Home.** With no search or filter, the page shows a home: VCAA exams and reports by subject (each
+  card says how many are already in your library and opens that subject's years), Newest, Most
+  helpful and Your spaces. Search and filters stay at the top. Typing, filtering, "See all" or a
+  space switches to the full list, with "Library home" to go back. Sort and View only show then.
+- **Auto-add.** Once per launch, when signed in, every exam and report PDF for each of your
+  subjects that VCAA covers is downloaded into your library and paired into papers. A checkbox
+  on the home turns it off (`vcaa.autoAdd`). Subjects you do not take still open from the home.
+- **Maths reports.** The MathType Word reports were converted with LibreOffice (headless, run
+  once on the maintainer's machine), which draws the equations faithfully, so every report now
+  has a PDF.
