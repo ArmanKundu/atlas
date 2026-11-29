@@ -422,6 +422,13 @@ export type Source = EntityRow<'sources'> & {
   ingestStatus: 'queued' | 'extracting' | 'ready' | 'error'
   ingestError: string | null
   checksum: string | null
+  /** Set when the file came from a linked folder (see `FolderLink`). */
+  linkId?: string | null
+  /** Its full path in that folder. */
+  originPath?: string | null
+  originMtime?: number | null
+  /** The file has been deleted from the linked folder; the library copy stays. */
+  originMissing?: boolean
 }
 
 /* ---------- Profiles ---------- */

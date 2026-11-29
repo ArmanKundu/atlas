@@ -4,6 +4,7 @@ import { LESSON_LOOK_IDS } from './lesson-looks'
 import { UpdateStatusSchema } from './update'
 import { ScanSessionSchema } from './scanner'
 import { CompanionStatusSchema } from './companion'
+import { FolderLinkStatusSchema } from './folder-links'
 import {
   AccessEntrySchema,
   CapacitySchema,
@@ -411,6 +412,34 @@ export const ipcContract = {
   },
   'library:pages': { request: z.object({ sourceId: id }), response: z.array(PageTextSchema) },
   'library:remove': { request: z.object({ sourceId: id }), response: none },
+
+  // Linked folders (e.g. a Google Drive for desktop folder shared with friends)
+  'folders:list': { request: none, response: z.array(FolderLinkStatusSchema) },
+  /** Opens a folder picker, starting in Google Drive if Drive for desktop is installed. */
+  'folders:pick': {
+    request: none,
+    response: z.object({ path: z.string().nullable(), driveFound: z.boolean() }),
+  },
+  'folders:link': {
+    request: z.object({ path: z.string().min(1).max(4000), subjectId: id.nullable() }),
+    response: FolderLinkStatusSchema,
+  },
+  'folders:unlink': { request: z.object({ id }), response: none },
+  'folders:setSubject': { request: z.object({ id, subjectId: id.nullable() }), response: none },
+  'folders:sync': { request: z.object({ id }), response: none },
+  'folders:download': {
+    request: z.object({ id }),
+    response: z.object({ downloaded: z.number(), failed: z.number() }),
+  },
+  /** Writes a file into a linked folder; returns where it went. */
+  'folders:saveInto': {
+    request: z.object({
+      linkId: id,
+      name: z.string().min(1).max(160),
+      bytes: z.instanceof(Uint8Array),
+    }),
+    response: z.object({ path: z.string() }),
+  },
   'search:query': {
     request: z.object({
       query: z.string().max(300),
@@ -601,6 +630,7 @@ export const ipcEvents = {
     error: z.string().nullable(),
   }),
   'library:changed': z.object({ sourceId: z.string().nullable() }),
+  'folders:changed': z.object({ at: z.number() }),
   'calendar:changed': z.object({ at: z.number() }),
   'compass:changed': z.object({ at: z.number() }),
   'update:changed': UpdateStatusSchema,

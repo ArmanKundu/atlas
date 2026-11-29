@@ -425,6 +425,17 @@ export const MISTAKE_COLS_V6 = { review_count: 'int' } as const satisfies Record
 export const ANNOTATION_COLS_V7 = { width: 'real' } as const satisfies Record<string, ColumnType>
 
 /**
+ * v8 additions to sources: the linked folder a file came from (a Google Drive for desktop folder,
+ * say), its full path there, its modified time when last imported, and whether it has since gone.
+ */
+export const SOURCE_COLS_V8 = {
+  link_id: 'text',
+  origin_path: 'text',
+  origin_mtime: 'real',
+  origin_missing: 'bool',
+} as const satisfies Record<string, ColumnType>
+
+/**
  * The current shape of every table: v1 plus later migrations.
  * v2 adds `questions.regions`, the boxes drawn around a question on its source's pages.
  * v3 adds `papers` and more question fields for the paper workspace.
@@ -432,9 +443,15 @@ export const ANNOTATION_COLS_V7 = { width: 'real' } as const satisfies Record<st
  * v5 adds `assessments.weight`.
  * v6 adds `mistakes.review_count`.
  * v7 adds `annotations.width`.
+ * v8 adds the linked-folder columns to `sources`.
  */
 export const TABLES: Record<string, TableDef> = {
   ...SCHEMA_V1,
+  sources: {
+    ...SCHEMA_V1.sources,
+    indexes: [...SCHEMA_V1.sources.indexes, ['link_id']],
+    cols: { ...SCHEMA_V1.sources.cols, ...SOURCE_COLS_V8 },
+  },
   questions: {
     ...SCHEMA_V1.questions,
     cols: { ...SCHEMA_V1.questions.cols, regions: 'json[]', ...QUESTION_COLS_V3 },

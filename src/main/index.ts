@@ -35,6 +35,8 @@ import { Hearing } from './hearing'
 import { PhoneScanner } from './scanner'
 import { PhoneCompanion } from './companion'
 import { importPaths } from './library'
+import { FolderLinks } from './folder-links'
+import { registerFolderHandlers } from './ipc/handlers/folders'
 import { localModels } from './ai/local-model'
 import {
   allowScreenRecording,
@@ -135,6 +137,25 @@ async function main(): Promise<void> {
   const calendar = new CalendarSync(profiles, secrets, log, () =>
     broadcast(windows(), 'calendar:changed', { at: Date.now() }),
   )
+  const folders = new FolderLinks({
+    profile: () => {
+      const current = profiles.current
+      return current
+        ? {
+            db: current.db,
+            filesDir: profiles.filesDir(current.id),
+            dataDir: app.getPath('userData'),
+          }
+        : null
+    },
+    log,
+    onChanged: (what) =>
+      what === 'library'
+        ? broadcast(windows(), 'library:changed', { sourceId: null })
+        : broadcast(windows(), 'folders:changed', { at: Date.now() }),
+  })
+  registerFolderHandlers({ registry, folders })
+  app.on('will-quit', () => folders.stop())
   registerDataHandlers({
     registry,
     profiles,
@@ -143,7 +164,10 @@ async function main(): Promise<void> {
     calendar,
     log,
     emit: {
-      profileChanged: (activeId) => broadcast(windows(), 'profile:changed', { activeId }),
+      profileChanged: (activeId) => {
+        folders.restart()
+        broadcast(windows(), 'profile:changed', { activeId })
+      },
       libraryChanged: (sourceId) => broadcast(windows(), 'library:changed', { sourceId }),
     },
     printRoute: (hash) => printRouteToPdf({ devServerUrl, hash }),

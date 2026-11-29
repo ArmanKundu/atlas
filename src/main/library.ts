@@ -104,6 +104,51 @@ export async function importPaths(
   return results
 }
 
+/**
+ * Swaps a source's stored copy for the current bytes at `path`, keeping its id so annotations,
+ * questions and papers stay attached. Used when a file in a linked folder is edited.
+ */
+export async function replaceSourceFile(
+  db: Database,
+  filesDir: string,
+  sourceId: string,
+  path: string,
+): Promise<Row | undefined> {
+  const source = db.get('sources', sourceId)
+  if (!source) return undefined
+  const ext = extname(path).toLowerCase()
+  if (!MIME[ext]) return source
+  const checksum = await sha256(path)
+  if (checksum === source['checksum']) return source
+  const stored = join(checksum.slice(0, 2), `${checksum}${ext}`)
+  await mkdir(join(filesDir, checksum.slice(0, 2)), { recursive: true })
+  await copyFile(path, join(filesDir, stored))
+  const info = await stat(path)
+  const isPdf = ext === '.pdf'
+  const pages = isPdf ? [] : splitTextIntoPages(await readFile(path, 'utf8'))
+  const old = source['filePath']
+  const row = db.tx(() => {
+    db.run('DELETE FROM pages WHERE source_id = ?', sourceId)
+    pages.forEach((text, index) => db.insert('pages', { sourceId, number: index + 1, text }))
+    return db.update('sources', sourceId, {
+      filePath: stored,
+      fileName: basename(path),
+      mime: MIME[ext],
+      size: info.size,
+      pageCount: isPdf ? null : pages.length,
+      ingestStatus: isPdf ? 'queued' : 'ready',
+      ingestError: null,
+      checksum,
+    })
+  })
+  // The old copy goes unless another row (even a removed one) still points at it.
+  if (typeof old === 'string' && old !== stored) {
+    const shared = db.one('SELECT id FROM sources WHERE file_path = ? AND id != ?', old, sourceId)
+    if (!shared) await rm(join(filesDir, old), { force: true })
+  }
+  return row
+}
+
 export function savePages(db: Database, sourceId: string, pages: PageText[]): void {
   const source = db.get('sources', sourceId)
   if (!source) throw new AtlasError('not_found', 'That file is no longer in the library.')

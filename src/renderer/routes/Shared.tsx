@@ -33,6 +33,7 @@ import { Segmented } from '@/design/Segmented'
 import { EmptyState, ErrorState, SkeletonList } from '@/design/States'
 import { useToast } from '@/design/Toast'
 import { VcaaShelf } from '@/features/exam/VcaaShelf'
+import { LinkedFolders } from '@/features/library/LinkedFolders'
 import { AdminDialog } from '@/features/shared/AdminDialog'
 import { EmailSignIn } from '@/features/shared/EmailSignIn'
 import { InboxDialog } from '@/features/shared/InboxDialog'
@@ -623,6 +624,15 @@ function LibraryHome({
       <VcaaShelf />
       {shelf('Newest', 'Just shared by people in your spaces', newest, 'new')}
       {shelf('Most helpful', 'What people found most useful', top, 'top')}
+      <section>
+        <div className="mb-3">
+          <h2 className="text-[1.0625rem] font-semibold text-ink">Google Drive folders</h2>
+          <p className="text-2xs text-ink-3">
+            Folders you and friends share in Drive, opened in Atlas
+          </p>
+        </div>
+        <LinkedFolders />
+      </section>
       <section>
         <div className="mb-3">
           <h2 className="text-[1.0625rem] font-semibold text-ink">Your spaces</h2>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { FileText, FolderUp, Lock, ScanLine, Trash2, Upload } from 'lucide-react'
+import { FileText, FolderSync, FolderUp, Lock, ScanLine, Trash2, Upload } from 'lucide-react'
 import { SOURCE_KINDS, SOURCE_KIND_LABELS, type Source, type SourceKind } from '@shared/models'
 import { Button, IconButton } from '@/design/Button'
 import { Badge, Select, SubjectDot } from '@/design/Form'
@@ -177,6 +177,15 @@ export function LibraryView({ subjectId }: { subjectId?: string }) {
                       <span>{formatSize(source.size)}</span>
                     </p>
                   </div>
+                  {source.linkId ? (
+                    source.originMissing ? (
+                      <Badge tone="warn">Deleted from folder</Badge>
+                    ) : (
+                      <span title={source.originPath ?? undefined} className="text-ink-3">
+                        <FolderSync className="size-3.5" aria-label="From a linked folder" />
+                      </span>
+                    )
+                  ) : null}
                   {source.personal ? (
                     <Badge>
                       <Lock className="size-3" aria-hidden /> Personal

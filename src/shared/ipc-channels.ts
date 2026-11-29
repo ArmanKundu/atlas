@@ -13,6 +13,7 @@ export const IPC_EVENTS = [
   'ai:delta',
   'ai:finished',
   'library:changed',
+  'folders:changed',
   'calendar:changed',
   'compass:changed',
   'update:changed',

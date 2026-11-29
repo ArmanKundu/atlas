@@ -648,3 +648,36 @@ mistaken for a sign-out.
 - **Typed out.** PDF text scrambles maths, so the Overview has a "Type it out" card: a new `typeset` AI task rewrites the question word for word as Markdown with KaTeX. It is saved per question (`typed.<id>`), so it runs once. The question list cleans its previews and gains a difficulty filter.
 - **Scrolling.** The PDF pane's root needed `h-full min-h-0`; without it the scroller grew to the full document height, so neither the wheel nor the page box could scroll.
 - **Also:** Specialist Maths formula sheet; Year 11 subjects can be hidden from Compass (`compass.hiddenSubjects`); onboarding asks for teachers' names and requires Compass; the Exam page uses subject tabs instead of a drop-down.
+
+## D-065 Google Drive shared folders through Drive for desktop (2026-11-29)
+
+- **Why this way.** Friends share notes in a Google Drive folder and open them in Atlas. Google blocks
+  sign-in inside an embedded webview, and an embedded drive.google.com would only be the website.
+  Google Drive for desktop already keeps a copy of the folder at
+  `~/Library/CloudStorage/GoogleDrive-*/…`, so Atlas links that folder: no Google sign-in, no
+  tokens, nothing new online. Atlas stays local-first. Any other folder works the same way.
+- **Linking.** Settings → Linked folders, or "Google Drive folders" on the Shared library home. The
+  picker opens in Google Drive when Drive for desktop is installed. Each link sends its files to one
+  subject or to the Shared library (no subject). Links are per profile (`folderLinks` setting).
+  Atlas's own data folder, and folders inside or around another link, are refused.
+- **Syncing** (`src/main/folder-links.ts`). A recursive `fs.watch` per folder, debounced 1.2 s, plus a
+  full rescan every two minutes and on profile open. New files go through `importPaths`, so they
+  are copied, hashed and de-duplicated like any import. Migration 8 adds `link_id`, `origin_path`,
+  `origin_mtime` and `origin_missing` to `sources`. An edited file replaces the stored copy in place
+  (`replaceSourceFile`), keeping its id, so annotations, questions and papers stay attached.
+- **Deletions.** A file deleted from the folder stays in Atlas with a "Deleted from folder" badge. If
+  the folder itself cannot be reached (Drive not running), nothing is marked deleted. A file the
+  student removes in Atlas is remembered and not imported again; Atlas never deletes from the folder.
+- **Online-only files.** Drive for desktop leaves these "dataless": a size but no blocks on disk.
+  Atlas counts them instead of importing an empty file, and "Download n" reads each one to the end,
+  which makes Drive fetch it (one at a time, three-minute limit each); the next sync imports them.
+- **Saving back.** "Save annotated copy" offers the folder the PDF came from, then folders linked to
+  its subject or the Shared library, then "Somewhere else…". The copy is written into the folder
+  (never overwriting: "Name 2.pdf"), Drive uploads it, and the watcher imports it.
+- **Unlinking** stops watching and keeps the imported files, no longer linked.
+- **Phase 2** (connect to Drive directly with Google's sign-in, Picker and the `drive.file` scope) is
+  written up in the roadmap, not built.
+- **Tests.** `tests/unit/folder-links.test.ts`; `tests/e2e/folders.spec.ts` drives the real app
+  against a temporary folder (a sparse file stands in for an online-only one). That spec skips
+  onboarding through IPC, because onboarding now needs a Compass sign-in, and the shared
+  `launchReady` helper and the first-run test no longer get past it.

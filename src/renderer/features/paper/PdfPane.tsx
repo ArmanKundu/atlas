@@ -62,6 +62,9 @@ import type { PDFDocumentProxy } from '@/lib/pdf'
 import { AnnotationLayer } from './AnnotationLayer'
 import { SWATCHES, type AnnotationsApi, type Tool } from './annotations'
 import { annotatedCopy } from './export-annotated'
+import { SaveCopyDialog } from './SaveCopyDialog'
+import { foldersFor } from './save-targets'
+import type { FolderLinkStatus } from '@shared/folder-links'
 import type { Size } from './ink'
 
 export type TextAction = 'ask' | 'explain' | 'define' | 'examiner'
@@ -367,24 +370,52 @@ export const PdfPane = forwardRef<PdfPaneHandle, PdfPaneProps>(function PdfPane(
   const [size, setSize] = useSetting<Size>('pdf.inkSize', 1)
   const [saving, setSaving] = useState(false)
   const toast = useToast()
-  /** Saves a separate copy of the PDF with the student's marks drawn in. The original stays as is. */
+  const [saveChoice, setSaveChoice] = useState<{
+    bytes: Uint8Array<ArrayBuffer>
+    name: string
+    folders: FolderLinkStatus[]
+  } | null>(null)
+  /** Writes the copy into a linked folder (and so back into Drive), or wherever the student picks. */
+  const writeCopy = async (bytes: Uint8Array<ArrayBuffer>, name: string, linkId: string | null) => {
+    if (linkId) {
+      await call('folders:saveInto', { linkId, name, bytes })
+      toast({
+        title: 'Annotated copy saved',
+        description: 'It is in the linked folder.',
+        tone: 'success',
+      })
+    } else if (await call('files:saveBytes', { bytes, name })) {
+      toast({ title: 'Annotated copy saved', tone: 'success' })
+    }
+  }
+  /**
+   * Saves a separate copy of the PDF with the student's marks drawn in. The original stays as is.
+   * With a linked folder (a Google Drive one, say) the student is offered that first.
+   */
   const saveCopy = async (): Promise<void> => {
     if (!doc || saving) return
     setSaving(true)
     try {
-      const bytes = await annotatedCopy(await doc.getData(), annotations.list)
+      const bytes = new Uint8Array(await annotatedCopy(await doc.getData(), annotations.list))
       const title = (props.title ?? 'Paper').replace(/[^\w .()-]+/g, ' ').trim() || 'Paper'
-      if (
-        await call('files:saveBytes', {
-          bytes: new Uint8Array(bytes),
-          name: `${title} (annotated).pdf`,
-        })
-      )
-        toast({ title: 'Annotated copy saved', tone: 'success' })
+      const name = `${title} (annotated).pdf`
+      const folders = await foldersFor(sourceId).catch(() => [])
+      if (folders.length) setSaveChoice({ bytes, name, folders })
+      else await writeCopy(bytes, name, null)
     } catch (e) {
       toast({ title: e instanceof Error ? e.message : 'Could not save the annotated copy' })
     } finally {
       setSaving(false)
+    }
+  }
+  const pickSaveTarget = async (linkId: string | null): Promise<void> => {
+    const choice = saveChoice
+    setSaveChoice(null)
+    if (!choice) return
+    try {
+      await writeCopy(choice.bytes, choice.name, linkId)
+    } catch (e) {
+      toast({ title: e instanceof Error ? e.message : 'Could not save the annotated copy' })
     }
   }
   const root = useRef<HTMLDivElement>(null)
@@ -1028,6 +1059,13 @@ export const PdfPane = forwardRef<PdfPaneHandle, PdfPaneProps>(function PdfPane(
           ) : null}
         </div>
       </div>
+      <SaveCopyDialog
+        open={saveChoice !== null}
+        onOpenChange={(open) => (open ? undefined : setSaveChoice(null))}
+        name={saveChoice?.name ?? ''}
+        folders={saveChoice?.folders ?? []}
+        onPick={(linkId) => void pickSaveTarget(linkId)}
+      />
     </div>
   )
 })

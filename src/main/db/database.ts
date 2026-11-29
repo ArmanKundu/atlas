@@ -6,6 +6,7 @@ import {
   ASSESSMENT_COLS_V5,
   MISTAKE_COLS_V6,
   ANNOTATION_COLS_V7,
+  SOURCE_COLS_V8,
   LESSONS_V4,
   PAPERS_V3,
   QUESTION_COLS_V3,
@@ -93,6 +94,14 @@ ${Object.entries(QUESTION_COLS_V3)
     sql: Object.entries(ANNOTATION_COLS_V7)
       .map(([name, type]) => `ALTER TABLE annotations ADD COLUMN ${columnDdl(name, type)};`)
       .join('\n'),
+  },
+  {
+    version: 8,
+    name: 'linked folders',
+    sql: `${Object.entries(SOURCE_COLS_V8)
+      .map(([name, type]) => `ALTER TABLE sources ADD COLUMN ${columnDdl(name, type)};`)
+      .join('\n')}
+CREATE INDEX idx_sources_link_id ON sources (link_id);`,
   },
 ]
 

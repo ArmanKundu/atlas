@@ -16,6 +16,7 @@ import { useToast } from '@/design/Toast'
 import { AiProviders } from '@/features/ai/AiProviders'
 import { onPhone } from '@/features/companion/on-phone'
 import { PhoneTab } from '@/features/companion/PhoneTab'
+import { LinkedFolders } from '@/features/library/LinkedFolders'
 import { EmailSignIn } from '@/features/shared/EmailSignIn'
 import { useSharedStatus } from '@/features/shared/useSharedStatus'
 import { changed, useAction, useLive } from '@/lib/api'
@@ -38,6 +39,7 @@ const TABS = [
   'subjects',
   'ai',
   'calendar',
+  'folders',
   'phone',
   'backups',
   'appearance',
@@ -49,6 +51,7 @@ const TAB_LABELS: Record<Tab, string> = {
   subjects: 'Subjects',
   ai: 'AI',
   calendar: 'School calendar',
+  folders: 'Linked folders',
   phone: 'Phone and iPad',
   backups: 'Backups and export',
   appearance: 'Appearance',
@@ -740,6 +743,14 @@ export function Settings() {
             </Section>
           ) : null}
           {tab === 'calendar' ? <CalendarTab /> : null}
+          {tab === 'folders' ? (
+            <Section
+              title="Linked folders"
+              description="Share notes with friends through a Google Drive folder. Atlas imports what lands in it, keeps up as files are added, and can save your annotated copies back into it."
+            >
+              <LinkedFolders />
+            </Section>
+          ) : null}
           {tab === 'phone' ? <PhoneTab /> : null}
           {tab === 'backups' ? <BackupsTab /> : null}
           {tab === 'appearance' ? <AppearanceTab /> : null}
