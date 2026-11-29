@@ -435,7 +435,7 @@ export class CompassConnection {
 
   /**
    * Lessons for every class (not just the one opened while mapping), and the text of the plans
-   * teachers attached to lessons from a few days back to a week ahead.
+   * teachers attached to lessons from a week back to a week ahead.
    */
   private async syncLessons(map: CompassMap, results: Record<string, unknown>): Promise<void> {
     const template = map.requests[LESSONS_PATH]
@@ -468,7 +468,7 @@ export class CompassConnection {
     const wanted = lessons.filter(
       (l) =>
         l.plan &&
-        Date.parse(l.start) > now - 3 * DAY &&
+        Date.parse(l.start) > now - 7 * DAY &&
         Date.parse(l.start) < now + 8 * DAY &&
         plans[l.plan.fileAssetId] === undefined,
     )
