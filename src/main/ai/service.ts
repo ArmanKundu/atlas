@@ -133,6 +133,15 @@ export interface AiServiceDeps {
  * Everything AI: which providers are connected, which one handles a request, grounded chat with
  * streaming, and one-shot jobs. Runs only in the main process; keys never leave it.
  */
+/**
+ * Chat is a conversation: a quick first word matters more than the deepest model. When the
+ * student hasn't picked a model, chat through Claude Code uses Sonnet, which starts answering
+ * about a second sooner than the CLI's default. Marking, explainers and notes keep the default.
+ */
+function fastDefault(provider: ProviderId, task: string): string | null {
+  return provider === 'claude-code' && task === 'chat' ? 'claude-sonnet-5-5' : null
+}
+
 export class AiService {
   private readonly running = new Map<string, AbortController>()
   /** Text streamed so far for each reply in progress, by message id. */
@@ -157,7 +166,7 @@ export class AiService {
   /** The shared-library context, or nothing if it is slow, offline or signed out. */
   private async shared(question: string): Promise<string | null> {
     if (!this.sharedContext) return null
-    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000))
+    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500))
     try {
       return await Promise.race([this.sharedContext(question), timeout])
     } catch (error) {
@@ -292,7 +301,9 @@ export class AiService {
       try {
         const ctx = this.ctx(provider)
         const chosen =
-          provider === input.preferred && input.model ? input.model : (models[provider] ?? null)
+          provider === input.preferred && input.model
+            ? input.model
+            : (models[provider] ?? fastDefault(provider, input.task))
         const model = await resolveModel(provider, chosen, ctx)
         const result = await streamFrom(
           provider,
@@ -467,7 +478,8 @@ export class AiService {
     if (!chat) throw new AtlasError('not_found', 'That chat no longer exists.')
     if (this.running.has(chatId))
       throw new AtlasError('conflict', 'Wait for the current reply to finish, or stop it.')
-    const shared = await this.shared(content)
+    // The shared library is looked up while the message is saved, never before it.
+    const sharedLookup = this.shared(content)
     const db = this.db()
 
     const subjectId = (chat['subjectId'] as string | null) ?? null
@@ -513,33 +525,37 @@ export class AiService {
       })
     } else db.update('chats', chatId, {})
 
-    const system = [
-      agentSystemPrompt(String(chat['agent'])),
-      this.studentContext(subjectId, true),
-      sources.length
-        ? `Sources from the student's own library. Cite them as [n].\n\n${sources.map((s) => `[${s.n}] ${s.title}, page ${s.page}\n${s.snippet}`).join('\n\n')}`
-        : "No matching pages were found in the student's library for this message.",
-      ...(designQuestion ? [studyDesignRule(design.map((_, i) => i + 1))] : []),
-      ...(shared ? [shared] : []),
-    ].join('\n\n')
-
     const controller = new AbortController()
     this.running.set(chatId, controller)
     let text = ''
 
-    void this.run({
-      task: 'chat',
-      system,
-      messages: [...history, { role: 'user', content }],
-      preferred: (chat['provider'] as string | null) ?? null,
-      model: (chat['model'] as string | null) ?? null,
-      signal: controller.signal,
-      onText: (chunk) => {
-        text += chunk
-        this.partial.set(assistant.id, text)
-        this.deps.emitDelta({ chatId, messageId: assistant.id, text: chunk })
-      },
-    })
+    const systemFor = (shared: string | null): string =>
+      [
+        agentSystemPrompt(String(chat['agent'])),
+        this.studentContext(subjectId, true),
+        sources.length
+          ? `Sources from the student's own library. Cite them as [n].\n\n${sources.map((s) => `[${s.n}] ${s.title}, page ${s.page}\n${s.snippet}`).join('\n\n')}`
+          : "No matching pages were found in the student's library for this message.",
+        ...(designQuestion ? [studyDesignRule(design.map((_, i) => i + 1))] : []),
+        ...(shared ? [shared] : []),
+      ].join('\n\n')
+
+    void sharedLookup
+      .then((shared) =>
+        this.run({
+          task: 'chat',
+          system: systemFor(shared),
+          messages: [...history, { role: 'user', content }],
+          preferred: (chat['provider'] as string | null) ?? null,
+          model: (chat['model'] as string | null) ?? null,
+          signal: controller.signal,
+          onText: (chunk) => {
+            text += chunk
+            this.partial.set(assistant.id, text)
+            this.deps.emitDelta({ chatId, messageId: assistant.id, text: chunk })
+          },
+        }),
+      )
       .then((result) => ({
         contentMd: result.text || text,
         status: 'done',

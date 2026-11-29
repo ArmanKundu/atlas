@@ -347,7 +347,15 @@ export function ChatView({
     if (!activeId) return
     let cancelled = false
     void call('ai:messages', { chatId: activeId }).then((rows) => {
-      if (!cancelled) setLoaded({ chatId: activeId, items: rows })
+      if (cancelled) return
+      // A message sent while this was loading must not be wiped by the older list.
+      setLoaded((current) => {
+        if (current.chatId !== activeId) return { chatId: activeId, items: rows }
+        const known = new Set(rows.map((r) => r.id))
+        const extra = current.items.filter((m) => !known.has(m.id) && !m.id.startsWith('pending:'))
+        const pending = rows.length ? [] : current.items.filter((m) => m.id.startsWith('pending:'))
+        return { chatId: activeId, items: [...rows, ...extra, ...pending] }
+      })
     })
     return () => {
       cancelled = true
@@ -370,7 +378,11 @@ export function ChatView({
         if (!finishedAt.has(message.id)) finishedAt.set(message.id, Date.now())
         changed('chats')
         if (chatId !== activeId) return
-        setMessages((current) => current.map((m) => (m.id === message.id ? message : m)))
+        setMessages((current) =>
+          current.some((m) => m.id === message.id)
+            ? current.map((m) => (m.id === message.id ? message : m))
+            : [...current.filter((m) => !m.id.startsWith('pending:assistant')), message],
+        )
       }),
     [activeId, setMessages],
   )
@@ -401,12 +413,53 @@ export function ChatView({
       }
     }
     setDraft('')
-    const { user, assistant } = await call('ai:send', { chatId, content })
-    setMessages((current) => [
-      ...current.filter((m) => m.id !== user.id && m.id !== assistant.id),
-      user,
-      assistant,
-    ])
+    // Show the question straight away, with "Thinking", while it is saved and sent.
+    const target = chatId
+    const startedAt = Date.now()
+    const optimistic: ChatMessage[] = [
+      {
+        id: `pending:user:${startedAt}`,
+        chatId: target,
+        role: 'user',
+        contentMd: content,
+        status: 'done',
+        sources: [],
+        error: null,
+        provider: null,
+        model: null,
+        createdAt: startedAt,
+      },
+      {
+        id: `pending:assistant:${startedAt}`,
+        chatId: target,
+        role: 'assistant',
+        contentMd: '',
+        status: 'streaming',
+        sources: [],
+        error: null,
+        provider: null,
+        model: null,
+        createdAt: startedAt,
+      },
+    ]
+    setMessages((current) => [...current, ...optimistic], target)
+    try {
+      const { user, assistant } = await call('ai:send', { chatId: target, content })
+      setMessages(
+        (current) => [
+          ...current.filter(
+            (m) => !m.id.startsWith('pending:') && m.id !== user.id && m.id !== assistant.id,
+          ),
+          user,
+          assistant,
+        ],
+        target,
+      )
+    } catch (error) {
+      setMessages((current) => current.filter((m) => !m.id.startsWith('pending:')), target)
+      setDraft(content)
+      throw error
+    }
     changed('chats')
   })
 
