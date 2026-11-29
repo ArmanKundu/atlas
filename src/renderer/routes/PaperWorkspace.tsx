@@ -36,6 +36,7 @@ import { useSubjects } from '@/lib/app-state'
 import { cn } from '@/lib/cn'
 import { platform } from '@/lib/ipc'
 import { isMac } from '@/lib/keys'
+import { useNarrow } from '@/lib/narrow'
 import { useSetting } from '@/lib/settings'
 
 type View = 'paper' | 'report' | 'solutions' | 'mine'
@@ -111,8 +112,16 @@ export function PaperWorkspace() {
   const subject = subjects.find((s) => s.id === paper?.subjectId)
 
   const [mine] = useSetting<Record<string, string>>('paper.mine', {})
-  const [navOpen, setNavOpen] = useSetting<boolean>(`paper.nav.${paper?.subjectId ?? 'none'}`, true)
-  const [inspectorOpen, setInspectorOpen] = useSetting<boolean>('paper.inspector', true)
+  const narrow = useNarrow()
+  const [navSetting, setNavSetting] = useSetting<boolean>(
+    `paper.nav.${paper?.subjectId ?? 'none'}`,
+    true,
+  )
+  const [inspectorSetting, setInspectorOpen] = useSetting<boolean>('paper.inspector', true)
+  // On a phone the panels slide over the paper instead of sitting beside it, and start closed.
+  const [phoneNav, setPhoneNav] = useState(false)
+  const navOpen = narrow ? phoneNav : navSetting
+  const setNavOpen = narrow ? setPhoneNav : setNavSetting
   const [revealed, setRevealed] = useSetting<string[]>('paper.revealed', [])
   const [color, setColor] = useSetting<string>('paper.colour', SWATCHES[0])
   const [tool, setTool] = useState<Tool>('select')
@@ -180,6 +189,8 @@ export function PaperWorkspace() {
   const answers: Answer[] = detail.data?.answers ?? []
   const attempts = (data.data?.attempts ?? []).filter((a) => a.questionId === selected?.id)
   const isRevealed = selected ? revealed.includes(selected.id) : false
+  // On a phone the inspector covers the paper while a question is picked.
+  const inspectorOpen = narrow ? Boolean(selected) || Boolean(ask) : inspectorSetting
   const sectionNames = [
     ...new Set(paperQuestions.map((q) => q.section).filter((s): s is string => Boolean(s))),
   ]
@@ -476,7 +487,7 @@ export function PaperWorkspace() {
             <ListTree className="size-4" />
           </IconButton>
         </Tooltip>
-        <div className="mr-2 min-w-0">
+        <div className={cn('mr-2 min-w-0', narrow && 'hidden')}>
           <h1 className="truncate text-[0.875rem] leading-5 font-semibold text-ink">
             {paper.title}
           </h1>
@@ -485,7 +496,7 @@ export function PaperWorkspace() {
             {structureLine(paper, paperQuestions, source?.pageCount ?? null)}
           </p>
         </div>
-        <div className="mx-auto">
+        <div className={cn('mx-auto', narrow && 'min-w-0 overflow-x-auto')}>
           <Segmented label="Document" value={view} onChange={setView} options={viewOptions} />
         </div>
         <Tooltip label="Previous question" shortcut="[">
@@ -502,7 +513,7 @@ export function PaperWorkspace() {
             <ChevronRight className="size-4" />
           </IconButton>
         </Tooltip>
-        {paper.paperSourceId ? (
+        {paper.paperSourceId && !narrow ? (
           <Tooltip label="A lesson that goes through every question, marking up the paper">
             <Button
               variant="secondary"
@@ -523,13 +534,19 @@ export function PaperWorkspace() {
           icon={<Buddy size={18} />}
           onClick={() => setAsk({ prompt: null, extra: '' })}
         >
-          Ask Atlas
+          {narrow ? null : 'Ask Atlas'}
         </Button>
         <Tooltip label={inspectorOpen ? 'Hide inspector' : 'Show inspector'}>
           <IconButton
             label="Inspector"
             aria-pressed={inspectorOpen}
-            onClick={() => setInspectorOpen(!inspectorOpen)}
+            onClick={() => {
+              if (!narrow) setInspectorOpen(!inspectorOpen)
+              else if (inspectorOpen) {
+                setAsk(null)
+                setParam({ q: null })
+              } else select(paperQuestions[Math.max(0, index)])
+            }}
             className={cn(inspectorOpen && 'bg-active')}
           >
             <PanelRight className="size-4" />
@@ -537,10 +554,13 @@ export function PaperWorkspace() {
         </Tooltip>
       </header>
 
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         {navOpen ? (
           <aside
-            className="w-[300px] shrink-0 border-r border-line bg-surface"
+            className={cn(
+              'w-[300px] shrink-0 border-r border-line bg-surface',
+              narrow && 'absolute inset-y-0 left-0 z-30 w-[86vw] max-w-[320px] shadow-xl',
+            )}
             aria-label="Questions"
           >
             <Navigator
@@ -553,7 +573,10 @@ export function PaperWorkspace() {
               revisit={paperQuestions.filter((q) => q.bookmarked).map((q) => q.id)}
               sectionNames={sectionNames}
               onPaper={(id) => void navigate(`/paper/${id}`)}
-              onSelect={(q) => select(q)}
+              onSelect={(q) => {
+                select(q)
+                if (narrow) setPhoneNav(false)
+              }}
               onClose={() => setNavOpen(false)}
             />
           </aside>
@@ -602,7 +625,10 @@ export function PaperWorkspace() {
 
         {inspectorOpen ? (
           <aside
-            className="relative flex w-[430px] shrink-0 flex-col border-l border-line bg-surface"
+            className={cn(
+              'relative flex w-[430px] shrink-0 flex-col border-l border-line bg-surface',
+              narrow && 'absolute inset-0 z-20 w-full border-l-0',
+            )}
             aria-label="Question inspector"
           >
             {selected ? (
