@@ -4,7 +4,7 @@ import type { Attempt, Paper, Question, Topic } from '@shared/models'
 import { Segmented } from '@/design/Segmented'
 import { cn } from '@/lib/cn'
 import { statusOf } from '@/features/questions/data'
-import { DIFFICULTY_CLASS, difficultyOf, isMultipleChoice, termsOf } from './data'
+import { DIFFICULTY_CLASS, difficultyOf, isMultipleChoice, termsOf, type Difficulty } from './data'
 
 type Status = '' | 'new' | 'attempted' | 'right' | 'revisit'
 
@@ -43,6 +43,7 @@ export function Navigator({
   const [topic, setTopic] = useState('')
   const [status, setStatus] = useState<Status>('')
   const [term, setTerm] = useState('')
+  const [level, setLevel] = useState<Difficulty | ''>('')
   const list = useRef<HTMLDivElement>(null)
 
   const topicName = useMemo(() => new Map(topics.map((t) => [t.id, t.title])), [topics])
@@ -53,6 +54,7 @@ export function Navigator({
     if (section !== 'all' && (q.section ?? '') !== section) return false
     if (topic && !q.topicIds.includes(topic)) return false
     if (term && !termsOf(q).includes(term)) return false
+    if (level && difficultyOf(q) !== level) return false
     if (status) {
       const s = statusOf(attemptsOf(q.id))
       if (status === 'new' && s !== 'new') return false
@@ -197,6 +199,19 @@ export function Navigator({
               </option>
             ))}
           </select>
+          <select
+            value={level}
+            onChange={(e) => setLevel(e.target.value as Difficulty | '')}
+            aria-label="Difficulty"
+            className="h-7 rounded-md bg-sunken px-1.5 text-2xs text-ink-2 outline-none"
+          >
+            <option value="">Any difficulty</option>
+            {(['Easy', 'Medium', 'Hard', 'Very hard'] as const).map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </select>
           <span className="ml-auto text-2xs text-ink-3 tabular-nums">
             {filtered.length}/{questions.length}
           </span>
@@ -258,7 +273,7 @@ export function Navigator({
                         ) : null}
                       </span>
                       <span className="mt-0.5 line-clamp-2 text-2xs leading-4 text-ink-2">
-                        {q.stemMd}
+                        {previewOf(q.stemMd)}
                       </span>
                       <span
                         className={cn(
@@ -283,4 +298,13 @@ export function Navigator({
       </div>
     </aside>
   )
+}
+
+/** A readable one-line preview: no "Question 3 (4 marks)" heading and no scraps of broken maths. */
+function previewOf(stem: string): string {
+  const words = stem
+    .replace(/^\s*question\s+\d+[a-z]?\s*(\(\s*\d+\s*marks?\s*\))?[.:]?/i, '')
+    .split(/\s+/)
+    .filter((w) => /[A-Za-z]{2,}/.test(w) || /^\d+(\.\d+)?[.,]?$/.test(w))
+  return words.join(' ').slice(0, 200)
 }

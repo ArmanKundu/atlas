@@ -1,5 +1,5 @@
 import { GroupSubjectPicker } from '@/features/subjects/GroupSubjectPicker'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import { STUDY_SYSTEMS, type StudySystem } from '@shared/models'
 import { SYSTEM_PRESETS } from '@shared/presets'
@@ -7,9 +7,10 @@ import { Button } from '@/design/Button'
 import { Field, Input, Select } from '@/design/Form'
 import { AiProviders } from '@/features/ai/AiProviders'
 import { EmailSignIn } from '@/features/shared/EmailSignIn'
-import { useAction, useLive } from '@/lib/api'
-import { call } from '@/lib/ipc'
-import { useAppState } from '@/lib/app-state'
+import { changed, useAction, useLive } from '@/lib/api'
+import { call, subscribe } from '@/lib/ipc'
+import { useAppState, useSubjects } from '@/lib/app-state'
+import { useSetting } from '@/lib/settings'
 import { cn } from '@/lib/cn'
 import { Mascot } from '@/mascot/Mascot'
 import {
@@ -24,6 +25,7 @@ const STEPS = [
   'Welcome',
   'About you',
   'Subjects',
+  'Compass',
   'Connect AI',
   'Shared library',
   'Goals',
@@ -71,7 +73,75 @@ function SubjectsStep() {
         take; you can change this later in Settings.
       </p>
       <GroupSubjectPicker tone="paper" />
+      <TeacherNames />
     </div>
+  )
+}
+
+/** Each ticked subject's teacher, so Atlas can name them and file shared resources by teacher. */
+function TeacherNames() {
+  const subjects = useSubjects()
+  const [teachers, setTeachers] = useSetting<Record<string, string>>('subjects.teachers', {})
+  if (!subjects.length) return null
+  return (
+    <div className="mt-6 max-w-xl">
+      <p className="eyebrow mb-2 text-paper-ink-2">Your teachers</p>
+      <div className="grid grid-cols-2 gap-3">
+        {subjects.map((s) => (
+          <Field key={s.id} label={s.name}>
+            <Input
+              defaultValue={teachers[s.id] ?? ''}
+              maxLength={80}
+              placeholder="Teacher’s name"
+              onBlur={(e) => setTeachers({ ...teachers, [s.id]: e.target.value.trim() })}
+            />
+          </Field>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Compass is required: Atlas reads classes, tasks and results from it. */
+function CompassStep() {
+  const status = useLive(['compass'], () => call('compass:status'))
+  const [address, setAddress] = useState('')
+  const connect = useAction(async () => {
+    await call('compass:connect', { baseUrl: address || status.data?.baseUrl || '' })
+    status.reload()
+  })
+  const s = status.data
+  if (s?.connected)
+    return (
+      <div className="flex max-w-xl items-center gap-3 rounded-xl bg-canvas p-5 text-ink">
+        <span className="size-2 rounded-full bg-success" aria-hidden />
+        <p className="flex-1">
+          <span className="font-semibold">Compass is connected</span>
+          <span className="text-ink-3"> · {s.baseUrl?.replace('https://', '')}</span>
+        </p>
+        <Button onClick={() => void connect.run()}>Show Compass window</Button>
+      </div>
+    )
+  return (
+    <form
+      className="flex max-w-xl items-end gap-2 rounded-xl bg-canvas p-5 text-ink"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void connect.run()
+      }}
+    >
+      <Field label="Your school’s Compass address" className="flex-1">
+        <Input
+          value={address || s?.baseUrl?.replace('https://', '') || ''}
+          onChange={(e) => setAddress(e.target.value)}
+          placeholder="yourschool.compass.education"
+        />
+      </Field>
+      <Button type="submit" variant="primary" disabled={connect.pending}>
+        {connect.pending ? 'Opening…' : 'Open Compass and sign in'}
+      </Button>
+      {connect.error ? <p className="text-danger">{connect.error}</p> : null}
+    </form>
   )
 }
 
@@ -83,6 +153,9 @@ export function Onboarding() {
   const { meta, updateMeta } = useAppState()
   const [step, setStep] = useState(Math.min(meta?.onboardingStep ?? 0, STEPS.length - 1))
   const save = useAction(updateMeta)
+  const compass = useLive(['compass'], () => call('compass:status'))
+  // The app shell is not mounted yet; pass Compass sign-ins on so the step unlocks.
+  useEffect(() => subscribe('compass:changed', () => changed('compass')), [])
   if (!meta) return null
 
   const go = (next: number): void => {
@@ -220,6 +293,17 @@ export function Onboarding() {
 
             {step === 3 ? (
               <>
+                <Heading eyebrow="Compass" title="Connect your school’s Compass">
+                  Sign in to Compass yourself in an Atlas window; Atlas never sees your password. It
+                  then reads your classes, learning tasks, results and lesson plans, and keeps them
+                  on this computer. Close the Compass window when you are signed in.
+                </Heading>
+                <CompassStep />
+              </>
+            ) : null}
+
+            {step === 4 ? (
+              <>
                 <Heading eyebrow="Connect AI" title="Bring your own AI">
                   Optional. Connect one or more, then choose which one Atlas uses. Skip this to use
                   Atlas without AI.
@@ -230,7 +314,7 @@ export function Onboarding() {
               </>
             ) : null}
 
-            {step === 4 ? (
+            {step === 5 ? (
               <>
                 <Heading eyebrow="Shared library" title="Share notes with your friends">
                   Optional. Sign in with your email to join spaces with friends, swap notes, files
@@ -243,7 +327,7 @@ export function Onboarding() {
               </>
             ) : null}
 
-            {step === 5 ? (
+            {step === 6 ? (
               <>
                 <Heading eyebrow="Goals" title="What are you aiming for?">
                   Goals steer what Atlas suggests you study next. Any score or rank Atlas shows from
@@ -306,7 +390,7 @@ export function Onboarding() {
               </>
             ) : null}
 
-            {step === 6 ? (
+            {step === 7 ? (
               <>
                 <Heading eyebrow="Your mascot" title="Pick a study companion">
                   It keeps you company in the timer, thinks while AI works and celebrates finished
@@ -357,7 +441,7 @@ export function Onboarding() {
               </>
             ) : null}
 
-            {step === 7 ? (
+            {step === 8 ? (
               <Heading eyebrow="Ready" title="Your study space is set up">
                 Next, import your own resources in the Library: study designs, past exams,
                 solutions, examiner reports, textbooks and notes. Atlas copies them onto this
@@ -383,7 +467,7 @@ export function Onboarding() {
             Back
           </Button>
           <div className="flex items-center gap-2">
-            {step > 0 && step < STEPS.length - 1 ? (
+            {step > 0 && step < STEPS.length - 1 && step !== 3 ? (
               <Button variant="ghost" onClick={() => go(step + 1)}>
                 Skip
               </Button>
@@ -391,6 +475,7 @@ export function Onboarding() {
             {step < STEPS.length - 1 ? (
               <Button
                 variant="primary"
+                disabled={step === 3 && !compass.data?.connected}
                 onClick={() => go(step + 1)}
                 trailingIcon={<ArrowRight className="size-3.5" aria-hidden />}
               >

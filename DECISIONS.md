@@ -639,3 +639,12 @@ mistaken for a sign-out.
   the percentages without an answer rather than a guess.
 - The 2024 papers were scans; their copies in the shared library now carry an OCR text layer.
 - Exam is its own sidebar place. Specialist Mathematics joins the group subjects (seven).
+
+## D-064 PDF annotation tools, annotated copies, typed-out maths (2026-11-29)
+
+- **Tools.** The paper toolbar gains strike-out, a highlighter pen, a ruler (a straight line that shows its length in cm, A4 width; Shift snaps to 15°), arrow, rectangle, circle, text box and an eraser that removes any of your marks it touches. Pens, shapes and text have three sizes; nine colours plus a picker. Tools sit in four bars that wrap on a narrow window, so none is ever hidden off-screen.
+- **Storage.** New annotation kinds (`strike`, `line`, `arrow`, `rect`, `ellipse`, `text`) and a `width` column (migration 7), in 1/1000ths of the page width so marks scale with zoom. The PDF file itself is never changed.
+- **Annotated copy.** "Save annotated copy" draws your marks into a new PDF with pdf-lib, in the renderer, and saves it where you pick. The original in the library stays clean, so you can keep several marked-up copies.
+- **Typed out.** PDF text scrambles maths, so the Overview has a "Type it out" card: a new `typeset` AI task rewrites the question word for word as Markdown with KaTeX. It is saved per question (`typed.<id>`), so it runs once. The question list cleans its previews and gains a difficulty filter.
+- **Scrolling.** The PDF pane's root needed `h-full min-h-0`; without it the scroller grew to the full document height, so neither the wheel nor the page box could scroll.
+- **Also:** Specialist Maths formula sheet; Year 11 subjects can be hidden from Compass (`compass.hiddenSubjects`); onboarding asks for teachers' names and requires Compass; the Exam page uses subject tabs instead of a drop-down.

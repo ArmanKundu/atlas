@@ -3,9 +3,34 @@ import type { Annotation, EntityInput } from '@shared/models'
 import { db, useLive } from '@/lib/api'
 
 export type Tool =
-  'select' | 'highlight' | 'underline' | 'comment' | 'flag' | 'area' | 'pen' | 'marker' | 'question'
+  | 'select'
+  | 'highlight'
+  | 'underline'
+  | 'strike'
+  | 'pen'
+  | 'marker'
+  | 'line'
+  | 'arrow'
+  | 'rect'
+  | 'ellipse'
+  | 'text'
+  | 'eraser'
+  | 'comment'
+  | 'flag'
+  | 'area'
+  | 'question'
 
-export const SWATCHES = ['#facc15', '#4ade80', '#60a5fa', '#f472b6', '#f87171', '#18181b'] as const
+export const SWATCHES = [
+  '#facc15',
+  '#fb923c',
+  '#4ade80',
+  '#60a5fa',
+  '#a78bfa',
+  '#f472b6',
+  '#ef4444',
+  '#2563eb',
+  '#18181b',
+] as const
 
 type Op =
   | { kind: 'add'; id: string; values: EntityInput<'annotations'> }
@@ -19,6 +44,7 @@ function inputOf(a: Annotation): EntityInput<'annotations'> {
     rect: a.rect,
     kind: a.kind,
     color: a.color,
+    width: a.width,
     path: a.path,
     bodyMd: a.bodyMd,
   }

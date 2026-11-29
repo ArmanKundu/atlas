@@ -144,7 +144,7 @@ export function FormulaSheetRoute() {
     <Page width="full" className="max-w-[1280px]">
       <PageHeader
         title="Formula sheet"
-        description="The standard results for Mathematical Methods and General Mathematics, set out the way you will use them."
+        description="The standard results for Mathematical Methods, Specialist Mathematics and General Mathematics, set out the way you will use them."
       />
       <FormulaSheet />
     </Page>

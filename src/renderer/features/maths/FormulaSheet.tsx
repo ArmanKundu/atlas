@@ -4,13 +4,22 @@ import {
   FORMULA_SHEETS,
   type FormulaCourse,
 } from '@shared/formula-sheet'
+import { useEffect } from 'react'
+import { useSearchParams } from 'react-router'
 import { Markdown } from '@/design/Markdown'
 import { Segmented } from '@/design/Segmented'
 import { useSetting } from '@/lib/settings'
 
-/** The Maths formula sheet for Methods or General, each result set as display maths. */
+/** The Maths formula sheet for Methods, Specialist or General, each result set as display maths. */
 export function FormulaSheet() {
-  const [course, setCourse] = useSetting<FormulaCourse>('formulas.course', 'methods')
+  const [stored, setCourse] = useSetting<FormulaCourse>('formulas.course', 'methods')
+  const [params] = useSearchParams()
+  const asked = params.get('course') as FormulaCourse | null
+  // Opening the sheet from a subject (…?course=specialist) shows that subject's sheet.
+  useEffect(() => {
+    if (asked && FORMULA_COURSES.includes(asked)) setCourse(asked)
+  }, [asked, setCourse])
+  const course = FORMULA_COURSES.includes(stored) ? stored : 'methods'
   return (
     <div>
       <Segmented

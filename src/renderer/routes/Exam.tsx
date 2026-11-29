@@ -15,7 +15,7 @@ import { PAPER_GROUPS } from '@shared/models'
 import { parseReference } from '@shared/papers'
 import { Button } from '@/design/Button'
 import { Dialog } from '@/design/Dialog'
-import { Field, Select, Textarea } from '@/design/Form'
+import { Field, Select, SubjectDot, Textarea } from '@/design/Form'
 import { EmptyState, SkeletonList } from '@/design/States'
 import { useToast } from '@/design/Toast'
 import {
@@ -173,25 +173,6 @@ export function Exam() {
       <div className="mx-auto max-w-[760px] px-6 pt-10 pb-16">
         <header className="mb-9 flex items-end justify-between gap-6">
           <div className="min-w-0">
-            <label className="relative mb-1 inline-flex items-center gap-1 text-ink-3">
-              <span className="sr-only">Subject</span>
-              <select
-                value={subject.id}
-                onChange={(e) => {
-                  setRemembered(e.target.value)
-                  setParams({ subject: e.target.value }, { replace: true })
-                  synced.current = null
-                }}
-                className="appearance-none bg-transparent pr-4 font-medium outline-none hover:text-ink"
-              >
-                {subjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-0 size-3" aria-hidden />
-            </label>
             <h1 className="text-[2rem] leading-10 font-semibold tracking-[-0.025em] text-ink">
               Exam
             </h1>
@@ -218,104 +199,36 @@ export function Exam() {
           </div>
         </header>
 
-        <section className="mb-10">
-          <div className="mb-2 flex items-baseline justify-between">
-            <h2 className="text-[1.0625rem] font-semibold text-ink">Find a question</h2>
-            <span className="text-2xs text-ink-3 tabular-nums">
-              {questions.length.toLocaleString()} questions · {papers.length} papers
-            </span>
-          </div>
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute top-3 left-3 size-4 text-ink-3"
-              aria-hidden
-            />
-            <Textarea
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              aria-label="Find a question"
-              placeholder={
-                'Paste or type any question, even half-remembered: "how do …", "2019 B4", "question 9 NHT"…'
-              }
-              className="min-h-20 rounded-lg pl-9 text-[0.9375rem]"
-            />
-          </div>
-          <div className="mt-2 flex items-center gap-2 text-ink-3">
-            <span>Or browse:</span>
-            <Select
-              value={browse}
-              onChange={(e) => setBrowse(e.target.value)}
-              aria-label="Browse a paper"
-              className="h-8 w-56"
-            >
-              <option value="">All papers</option>
-              {papers.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title}
-                </option>
-              ))}
-            </Select>
-          </div>
-          {query.trim() || browse ? (
-            <ul className="mt-3 divide-y divide-line rounded-lg ring-1 ring-line ring-inset">
-              {results.length ? (
-                results.map(({ question, score }) => {
-                  const paper = question.sourceId ? paperBySource.get(question.sourceId) : undefined
-                  return (
-                    <li key={question.id}>
-                      <button
-                        type="button"
-                        onClick={() => openQuestion(question)}
-                        className="flex w-full items-start gap-3 px-3 py-2.5 text-left hover:bg-hover"
-                      >
-                        {score !== null ? (
-                          <span className="w-11 shrink-0 pt-px text-2xs font-semibold text-blue tabular-nums">
-                            {score}%
-                          </span>
-                        ) : null}
-                        <span className="w-24 shrink-0 font-medium text-ink">
-                          {questionRef(paper, question)}
-                        </span>
-                        <span className="line-clamp-2 min-w-0 flex-1 text-ink-2">
-                          {question.stemMd}
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })
-              ) : (
-                <li className="px-3 py-4 text-ink-3">
-                  {questions.length
-                    ? 'No question matches that yet.'
-                    : 'No questions marked yet. Open a paper and mark its questions to search them here.'}
-                </li>
+        <nav
+          aria-label="Subject"
+          className="sticky top-0 z-10 -mx-6 mb-8 flex gap-1.5 overflow-x-auto border-b border-line bg-surface/95 px-6 py-2.5 backdrop-blur"
+        >
+          {subjects.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              aria-pressed={s.id === subject.id}
+              onClick={() => {
+                setRemembered(s.id)
+                setParams({ subject: s.id }, { replace: true })
+                synced.current = null
+              }}
+              className={cn(
+                'inline-flex h-8 shrink-0 items-center gap-2 rounded-full px-3 text-[0.8125rem] font-medium transition-colors',
+                s.id === subject.id
+                  ? 'bg-ink text-surface'
+                  : 'text-ink-2 ring-1 ring-line ring-inset hover:bg-hover hover:text-ink',
               )}
-            </ul>
-          ) : null}
-        </section>
+            >
+              <SubjectDot colour={s.colour} className="size-2" />
+              {s.name}
+            </button>
+          ))}
+        </nav>
 
         <section className="mb-10">
-          <h2 className="mb-3 text-[1.0625rem] font-semibold text-ink">More practice</h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {cards.map((card) => (
-              <Link
-                key={card.title}
-                to={card.to}
-                className="flex flex-col gap-2 rounded-xl p-3.5 ring-1 ring-line ring-inset transition-colors hover:bg-hover"
-              >
-                <card.icon className="size-4 text-ink-2" aria-hidden />
-                <span className="font-medium text-ink">{card.title}</span>
-                <span className="text-2xs leading-4 text-ink-3">{card.body}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-
-        <VcaaLibrary subject={subject} />
-
-        <section>
           <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="text-[1.0625rem] font-semibold text-ink">Paper library</h2>
+            <h2 className="text-[1.0625rem] font-semibold text-ink">{subject.name} papers</h2>
             <span className="text-2xs text-ink-3">
               Official papers are kept apart from edited copies
             </span>
@@ -415,6 +328,101 @@ export function Exam() {
             })}
           </div>
         </section>
+
+        <section className="mb-10">
+          <div className="mb-2 flex items-baseline justify-between">
+            <h2 className="text-[1.0625rem] font-semibold text-ink">Find a question</h2>
+            <span className="text-2xs text-ink-3 tabular-nums">
+              {questions.length.toLocaleString()} questions · {papers.length} papers
+            </span>
+          </div>
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-3 left-3 size-4 text-ink-3"
+              aria-hidden
+            />
+            <Textarea
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Find a question"
+              placeholder={
+                'Paste or type any question, even half-remembered: "how do …", "2019 B4", "question 9 NHT"…'
+              }
+              className="min-h-20 rounded-lg pl-9 text-[0.9375rem]"
+            />
+          </div>
+          <div className="mt-2 flex items-center gap-2 text-ink-3">
+            <span>Or browse:</span>
+            <Select
+              value={browse}
+              onChange={(e) => setBrowse(e.target.value)}
+              aria-label="Browse a paper"
+              className="h-8 w-56"
+            >
+              <option value="">All papers</option>
+              {papers.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title}
+                </option>
+              ))}
+            </Select>
+          </div>
+          {query.trim() || browse ? (
+            <ul className="mt-3 divide-y divide-line rounded-lg ring-1 ring-line ring-inset">
+              {results.length ? (
+                results.map(({ question, score }) => {
+                  const paper = question.sourceId ? paperBySource.get(question.sourceId) : undefined
+                  return (
+                    <li key={question.id}>
+                      <button
+                        type="button"
+                        onClick={() => openQuestion(question)}
+                        className="flex w-full items-start gap-3 px-3 py-2.5 text-left hover:bg-hover"
+                      >
+                        {score !== null ? (
+                          <span className="w-11 shrink-0 pt-px text-2xs font-semibold text-blue tabular-nums">
+                            {score}%
+                          </span>
+                        ) : null}
+                        <span className="w-24 shrink-0 font-medium text-ink">
+                          {questionRef(paper, question)}
+                        </span>
+                        <span className="line-clamp-2 min-w-0 flex-1 text-ink-2">
+                          {question.stemMd}
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })
+              ) : (
+                <li className="px-3 py-4 text-ink-3">
+                  {questions.length
+                    ? 'No question matches that yet.'
+                    : 'No questions marked yet. Open a paper and mark its questions to search them here.'}
+                </li>
+              )}
+            </ul>
+          ) : null}
+        </section>
+
+        <section className="mb-10">
+          <h2 className="mb-3 text-[1.0625rem] font-semibold text-ink">More practice</h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {cards.map((card) => (
+              <Link
+                key={card.title}
+                to={card.to}
+                className="flex flex-col gap-2 rounded-xl p-3.5 ring-1 ring-line ring-inset transition-colors hover:bg-hover"
+              >
+                <card.icon className="size-4 text-ink-2" aria-hidden />
+                <span className="font-medium text-ink">{card.title}</span>
+                <span className="text-2xs leading-4 text-ink-3">{card.body}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <VcaaLibrary subject={subject} />
       </div>
       {sitPaper ? (
         <SitSetup

@@ -57,7 +57,11 @@ function toolsFor(subject: Subject): { to: string; label: string; icon: typeof A
       { to: '/data-book', label: 'Data book', icon: FlaskConical },
     )
   if (subject.kind === 'maths' || /math/.test(name))
-    tools.push({ to: '/formulas', label: 'Formula sheet', icon: Sigma })
+    tools.push({
+      to: `/formulas?course=${/special/.test(name) ? 'specialist' : /general|further/.test(name) ? 'general' : 'methods'}`,
+      label: 'Formula sheet',
+      icon: Sigma,
+    })
   if (subject.kind === 'maths' || subject.kind === 'science' || subject.kind === 'accounting')
     tools.push({ to: '/calculator', label: 'Calculator', icon: Calculator })
   tools.push({ to: '/results', label: 'Results', icon: TrendingUp })

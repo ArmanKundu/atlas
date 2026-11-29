@@ -421,6 +421,9 @@ export const ASSESSMENT_COLS_V5 = { weight: 'real' } as const satisfies Record<s
 /** v6 addition to mistakes: how many spaced reviews in a row were answered right. */
 export const MISTAKE_COLS_V6 = { review_count: 'int' } as const satisfies Record<string, ColumnType>
 
+/** v7 addition to annotations: stroke width (or font size for text), in 1/1000ths of the page width. */
+export const ANNOTATION_COLS_V7 = { width: 'real' } as const satisfies Record<string, ColumnType>
+
 /**
  * The current shape of every table: v1 plus later migrations.
  * v2 adds `questions.regions`, the boxes drawn around a question on its source's pages.
@@ -428,6 +431,7 @@ export const MISTAKE_COLS_V6 = { review_count: 'int' } as const satisfies Record
  * v4 adds `lessons`, the Explainer's videos.
  * v5 adds `assessments.weight`.
  * v6 adds `mistakes.review_count`.
+ * v7 adds `annotations.width`.
  */
 export const TABLES: Record<string, TableDef> = {
   ...SCHEMA_V1,
@@ -442,6 +446,10 @@ export const TABLES: Record<string, TableDef> = {
   mistakes: {
     ...SCHEMA_V1.mistakes,
     cols: { ...SCHEMA_V1.mistakes.cols, ...MISTAKE_COLS_V6 },
+  },
+  annotations: {
+    ...SCHEMA_V1.annotations,
+    cols: { ...SCHEMA_V1.annotations.cols, ...ANNOTATION_COLS_V7 },
   },
   papers: PAPERS_V3,
   lessons: LESSONS_V4,

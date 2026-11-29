@@ -17,6 +17,7 @@ export type CompleteTask =
   | 'feynman'
   | 'essay'
   | 'scan_mistakes'
+  | 'typeset'
 
 /** System prompts for one-shot jobs. Each states the exact output format the app parses. */
 export const TASK_PROMPTS: Record<CompleteTask, string> = {
@@ -82,6 +83,15 @@ Task: extract the topic tree from the provided syllabus or study design text.
 Output ONLY JSON, with no commentary and no code fence:
 [{"title": "Unit or area title", "code": "short code or empty", "children": [{"title": "...", "code": "...", "children": []}]}]
 Use the document's own wording and codes. Do not add topics that are not in the text.`,
+
+  typeset: `Task: the text below was pulled out of an exam PDF, so its maths is scrambled (symbols split across lines, fractions flattened, stray characters). Rewrite the question so a student can read it, exactly as the exam asks it.
+Rules:
+- Keep every word, number, value and part label (a., b., i., ii.) of the original. Do not solve it, hint at it or add anything.
+- Write all maths in LaTeX: inline as $...$, displayed equations on their own line as $$...$$. Use \\frac, \\sqrt, ^, _, \\int, \\sum, \\begin{cases} and similar so it renders cleanly.
+- Put each part on its own line, starting with the bold label, with its marks in brackets at the end, like **a.** Find $f'(x)$. (2 marks)
+- Drop page furniture: page numbers, "Do not write in this area", "Question N continues", barcodes, answer lines.
+- If something in a diagram cannot be read from the text, write [diagram] in its place.
+Output only the rewritten question in Markdown, with no heading and no commentary.`,
 
   explain_options: `${HOUSE_RULES}
 

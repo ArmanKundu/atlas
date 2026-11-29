@@ -616,7 +616,10 @@ export class CompassConnection {
         at?: number
         results?: Record<string, unknown>
       }
-      return { at: data.at ?? null, tasks: parseLearningTasks(data.results ?? {}) }
+      // Subjects the student removed (say, last year's Units 1&2) stay out on every sync.
+      const hidden = new Set(this.profiles.db().getSetting<string[]>('compass.hiddenSubjects', []))
+      const tasks = parseLearningTasks(data.results ?? {}).filter((t) => !hidden.has(t.subject))
+      return { at: data.at ?? null, tasks }
     } catch {
       return { at: null, tasks: [] }
     }

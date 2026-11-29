@@ -9,6 +9,7 @@ import {
   RefreshCw,
   Search,
   Upload,
+  X,
 } from 'lucide-react'
 import { localDay } from '@shared/compass-lessons'
 import { shortSubject, summariseBySubject, type CompassTask } from '@shared/compass-tasks'
@@ -17,9 +18,10 @@ import { Badge, Input, Select } from '@/design/Form'
 import { Card, Page, PageHeader } from '@/design/Page'
 import { EmptyState, ErrorState, SkeletonList } from '@/design/States'
 import { useToast } from '@/design/Toast'
-import { useAction, useLive } from '@/lib/api'
+import { changed, useAction, useLive } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { call } from '@/lib/ipc'
+import { useSetting } from '@/lib/settings'
 import type { IpcResponse } from '@shared/ipc'
 
 const dateFmt = new Intl.DateTimeFormat('en-AU', {
@@ -70,46 +72,109 @@ function Bar({ value }: { value: number }) {
   )
 }
 
+/** Year 11 classes on Compass: "Accounting 1&2", "Units 1 and 2", "Unit 1/2". */
+const UNITS_1_2 = /\b1\s*(&|and|\/|-)\s*2\b/i
+
 function SubjectCards({ tasks }: { tasks: CompassTask[] }) {
   const summary = summariseBySubject(tasks)
+  const [hidden, setHidden] = useSetting<string[]>('compass.hiddenSubjects', [])
+  const [confirm, setConfirm] = useState<string | null>(null)
+  const update = (next: string[]): void => {
+    setHidden(next)
+    // The main process filters on its next read; tell the page to read again.
+    setTimeout(() => changed('compass'), 50)
+  }
+  const year11 = summary.filter((s) => UNITS_1_2.test(s.subject)).map((s) => s.subject)
   return (
-    <div className="mb-6 grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3">
-      {summary.map((s) => {
-        const headline = s.assessmentAverage ?? s.average
-        return (
-          <Card key={s.subject} className="px-4 py-3">
-            <div className="truncate font-medium text-ink" title={s.subject}>
-              {shortSubject(s.subject)}
-            </div>
-            <div className="mt-1 flex items-baseline gap-1.5">
-              <span className="text-[1.375rem] font-semibold tabular-nums text-ink">
-                {pct(headline)}
-              </span>
-              <span className="text-2xs text-ink-3">
-                {s.assessmentAverage !== null
-                  ? 'assessment avg'
-                  : s.average !== null
-                    ? 'task avg'
-                    : 'no marks yet'}
-              </span>
-            </div>
-            {headline !== null ? (
-              <div className="mt-2">
-                <Bar value={headline} />
-              </div>
-            ) : null}
-            <div className="mt-2 flex gap-3 text-2xs text-ink-2">
-              <span>
-                {s.graded}/{s.tasks} with feedback
-              </span>
-              {s.outstanding ? (
-                <span className="text-danger">{s.outstanding} to submit</span>
+    <>
+      {year11.length || hidden.length ? (
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-2xs text-ink-3">
+          {year11.length ? (
+            <Button size="sm" variant="ghost" onClick={() => update([...hidden, ...year11])}>
+              Remove Year 11 (Units 1&2)
+            </Button>
+          ) : null}
+          {hidden.length ? (
+            <>
+              <span>Removed: {hidden.map(shortSubject).join(', ')}</span>
+              <button
+                type="button"
+                className="font-medium text-ink-2 hover:text-ink"
+                onClick={() => update([])}
+              >
+                Bring back
+              </button>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="mb-6 grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3">
+        {summary.map((s) => {
+          const headline = s.assessmentAverage ?? s.average
+          return (
+            <Card key={s.subject} className="group relative px-4 py-3">
+              {confirm === s.subject ? (
+                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-[inherit] bg-surface/95 p-3 text-center">
+                  <span className="text-2xs text-ink-2">
+                    Remove {shortSubject(s.subject)} and its results?
+                  </span>
+                  <span className="flex gap-2">
+                    <Button size="sm" variant="secondary" onClick={() => setConfirm(null)}>
+                      Keep
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setConfirm(null)
+                        update([...hidden, s.subject])
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  </span>
+                </div>
               ) : null}
-            </div>
-          </Card>
-        )
-      })}
-    </div>
+              <button
+                type="button"
+                aria-label={`Remove ${shortSubject(s.subject)}`}
+                onClick={() => setConfirm(s.subject)}
+                className="absolute top-2 right-2 grid size-6 place-items-center rounded-md text-ink-3 opacity-0 group-hover:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100"
+              >
+                <X className="size-3.5" />
+              </button>
+              <div className="truncate pr-5 font-medium text-ink" title={s.subject}>
+                {shortSubject(s.subject)}
+              </div>
+              <div className="mt-1 flex items-baseline gap-1.5">
+                <span className="text-[1.375rem] font-semibold tabular-nums text-ink">
+                  {pct(headline)}
+                </span>
+                <span className="text-2xs text-ink-3">
+                  {s.assessmentAverage !== null
+                    ? 'assessment avg'
+                    : s.average !== null
+                      ? 'task avg'
+                      : 'no marks yet'}
+                </span>
+              </div>
+              {headline !== null ? (
+                <div className="mt-2">
+                  <Bar value={headline} />
+                </div>
+              ) : null}
+              <div className="mt-2 flex gap-3 text-2xs text-ink-2">
+                <span>
+                  {s.graded}/{s.tasks} with feedback
+                </span>
+                {s.outstanding ? (
+                  <span className="text-danger">{s.outstanding} to submit</span>
+                ) : null}
+              </div>
+            </Card>
+          )
+        })}
+      </div>
+    </>
   )
 }
 

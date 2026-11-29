@@ -9,8 +9,12 @@ import {
   type ReactNode,
 } from 'react'
 import {
+  ArrowUpRight,
   Bookmark,
+  Brush,
   ChevronDown,
+  Circle,
+  Download,
   ChevronUp,
   Columns2,
   Ellipsis,
@@ -28,11 +32,15 @@ import {
   PanelLeft,
   PenLine,
   Plus,
+  Ruler,
   Redo2,
   RotateCw,
   ScanSearch,
   Search,
+  Square,
   SquareDashedMousePointer,
+  Strikethrough,
+  Type,
   Underline,
   Undo2,
   X,
@@ -42,15 +50,19 @@ import type { PageText, Region } from '@shared/models'
 import { Menu } from '@/design/Menu'
 import { PillBar, PillButton, PillDivider } from '@/design/Pill'
 import { ErrorState, Skeleton } from '@/design/States'
+import { useToast } from '@/design/Toast'
 import { Tooltip } from '@/design/Tooltip'
 import { useSharedPdf } from '@/features/questions/pdf-cache'
 import { useLive } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { call } from '@/lib/ipc'
 import { isMac } from '@/lib/keys'
+import { useSetting } from '@/lib/settings'
 import type { PDFDocumentProxy } from '@/lib/pdf'
 import { AnnotationLayer } from './AnnotationLayer'
 import { SWATCHES, type AnnotationsApi, type Tool } from './annotations'
+import { annotatedCopy } from './export-annotated'
+import type { Size } from './ink'
 
 export type TextAction = 'ask' | 'explain' | 'define' | 'examiner'
 
@@ -244,20 +256,66 @@ function Thumb({
   )
 }
 
-const TOOLS: { tool: Tool; label: string; icon: ReactNode }[] = [
+const TOOLS: { tool: Tool; label: string; icon: ReactNode; gap?: boolean }[] = [
   { tool: 'select', label: 'Select', icon: <MousePointer2 className="size-[18px]" /> },
-  { tool: 'highlight', label: 'Highlight', icon: <Highlighter className="size-[18px]" /> },
+  {
+    tool: 'highlight',
+    label: 'Highlight',
+    icon: <Highlighter className="size-[18px]" />,
+    gap: true,
+  },
   { tool: 'underline', label: 'Underline', icon: <Underline className="size-[18px]" /> },
-  { tool: 'comment', label: 'Comment', icon: <MessageSquare className="size-[18px]" /> },
+  { tool: 'strike', label: 'Strike out', icon: <Strikethrough className="size-[18px]" /> },
+  { tool: 'pen', label: 'Pen', icon: <PenLine className="size-[18px]" />, gap: true },
+  { tool: 'marker', label: 'Highlighter pen', icon: <Brush className="size-[18px]" /> },
+  {
+    tool: 'line',
+    label: 'Ruler: straight line with its length (hold Shift to snap)',
+    icon: <Ruler className="size-[18px]" />,
+  },
+  { tool: 'arrow', label: 'Arrow', icon: <ArrowUpRight className="size-[18px]" /> },
+  { tool: 'rect', label: 'Rectangle', icon: <Square className="size-[18px]" /> },
+  { tool: 'ellipse', label: 'Circle', icon: <Circle className="size-[18px]" /> },
+  { tool: 'text', label: 'Text box', icon: <Type className="size-[18px]" /> },
+  { tool: 'eraser', label: 'Eraser', icon: <Eraser className="size-[18px]" /> },
+  {
+    tool: 'comment',
+    label: 'Comment',
+    icon: <MessageSquare className="size-[18px]" />,
+    gap: true,
+  },
   { tool: 'flag', label: 'Flag', icon: <Flag className="size-[18px]" /> },
   {
     tool: 'area',
     label: 'Ask about the selected area',
     icon: <ScanSearch className="size-[18px]" />,
   },
-  { tool: 'pen', label: 'Pen', icon: <PenLine className="size-[18px]" /> },
-  { tool: 'marker', label: 'Marker', icon: <Eraser className="size-[18px] rotate-180" /> },
 ]
+
+/** The tools in bars of their own, so the row can wrap on a narrow window. */
+const TOOL_GROUPS = TOOLS.reduce<{ label: string; tools: typeof TOOLS }[]>((groups, t) => {
+  if (t.gap || !groups.length)
+    groups.push({
+      label: ['Select', 'Mark text', 'Draw', 'Notes'][groups.length] ?? 'Tools',
+      tools: [],
+    })
+  groups.at(-1)?.tools.push(t)
+  return groups
+}, [])
+
+const COLOURED: Tool[] = [
+  'highlight',
+  'underline',
+  'strike',
+  'pen',
+  'marker',
+  'line',
+  'arrow',
+  'rect',
+  'ellipse',
+  'text',
+]
+const SIZED: Tool[] = ['pen', 'marker', 'line', 'arrow', 'rect', 'ellipse', 'text']
 
 export interface PdfPaneProps {
   sourceId: string
@@ -283,6 +341,8 @@ export interface PdfPaneProps {
   compact?: boolean
   /** Owns the page and zoom keys. Only the main pane does. */
   keyboard?: boolean
+  /** Names the annotated copy when it is saved. */
+  title?: string
 }
 
 /**
@@ -304,6 +364,29 @@ export const PdfPane = forwardRef<PdfPaneHandle, PdfPaneProps>(function PdfPane(
   } = props
   const pdf = useSharedPdf(sourceId)
   const doc = pdf.doc
+  const [size, setSize] = useSetting<Size>('pdf.inkSize', 1)
+  const [saving, setSaving] = useState(false)
+  const toast = useToast()
+  /** Saves a separate copy of the PDF with the student's marks drawn in. The original stays as is. */
+  const saveCopy = async (): Promise<void> => {
+    if (!doc || saving) return
+    setSaving(true)
+    try {
+      const bytes = await annotatedCopy(await doc.getData(), annotations.list)
+      const title = (props.title ?? 'Paper').replace(/[^\w .()-]+/g, ' ').trim() || 'Paper'
+      if (
+        await call('files:saveBytes', {
+          bytes: new Uint8Array(bytes),
+          name: `${title} (annotated).pdf`,
+        })
+      )
+        toast({ title: 'Annotated copy saved', tone: 'success' })
+    } catch (e) {
+      toast({ title: e instanceof Error ? e.message : 'Could not save the annotated copy' })
+    } finally {
+      setSaving(false)
+    }
+  }
   const root = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const findInput = useRef<HTMLInputElement>(null)
@@ -513,9 +596,9 @@ export const PdfPane = forwardRef<PdfPaneHandle, PdfPaneProps>(function PdfPane(
       : void root.current?.closest('[data-workspace]')?.requestFullscreen()
 
   return (
-    <div ref={root} className="flex min-w-0 flex-1 flex-col bg-canvas">
+    <div ref={root} className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-canvas">
       {/* Row 1: pages, find, zoom */}
-      <div className="flex shrink-0 items-center justify-center gap-2 overflow-x-auto px-3 pt-2.5 [scrollbar-width:none]">
+      <div className="flex shrink-0 items-center justify-center-safe gap-2 overflow-x-auto px-3 pt-2.5 [scrollbar-width:none]">
         <PillBar label="Pages">
           {compact ? null : (
             <PillButton
@@ -643,32 +726,63 @@ export const PdfPane = forwardRef<PdfPaneHandle, PdfPaneProps>(function PdfPane(
 
       {/* Row 2: tools */}
       {compact ? null : (
-        <div className="flex shrink-0 items-center justify-center gap-2 overflow-x-auto px-3 pt-2 pb-1 [scrollbar-width:none]">
-          <PillBar label="Tools">
-            {TOOLS.map((t) => (
-              <PillButton
-                key={t.tool}
-                label={t.label}
-                active={tool === t.tool}
-                icon={t.icon}
-                onClick={() => onTool(t.tool)}
-                disabled={locked && t.tool !== 'select'}
-              />
-            ))}
-            {props.canMarkQuestions ? (
-              <>
-                <PillDivider />
+        <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 px-3 pt-2 pb-1">
+          {TOOL_GROUPS.map((group, g) => (
+            <PillBar key={group.label} label={group.label}>
+              {group.tools.map((t) => (
                 <PillButton
-                  label="Mark a question (draw a box around it)"
-                  active={tool === 'question'}
-                  icon={<SquareDashedMousePointer className="size-[18px]" />}
-                  onClick={() => onTool('question')}
-                  disabled={locked}
+                  key={t.tool}
+                  label={t.label}
+                  active={tool === t.tool}
+                  icon={t.icon}
+                  onClick={() => onTool(t.tool)}
+                  disabled={locked && t.tool !== 'select'}
                 />
-              </>
-            ) : null}
-          </PillBar>
-          {['highlight', 'underline', 'pen', 'marker'].includes(tool) ? (
+              ))}
+              {g === TOOL_GROUPS.length - 1 && props.canMarkQuestions ? (
+                <>
+                  <PillDivider />
+                  <PillButton
+                    label="Mark a question (draw a box around it)"
+                    active={tool === 'question'}
+                    icon={<SquareDashedMousePointer className="size-[18px]" />}
+                    onClick={() => onTool('question')}
+                    disabled={locked}
+                  />
+                </>
+              ) : null}
+            </PillBar>
+          ))}
+          {SIZED.includes(tool) ? (
+            <PillBar label="Size" className="px-1.5">
+              {([0, 1, 2] as const).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  aria-label={['Thin', 'Medium', 'Thick'][n]}
+                  title={['Thin', 'Medium', 'Thick'][n]}
+                  aria-pressed={size === n}
+                  onClick={() => setSize(n)}
+                  className={cn(
+                    'flex size-7 items-center justify-center rounded-full text-ink hover:bg-hover',
+                    size === n && 'bg-hover ring-1 ring-line-strong',
+                  )}
+                >
+                  {tool === 'text' ? (
+                    <span className="font-semibold" style={{ fontSize: 10 + n * 3 }}>
+                      A
+                    </span>
+                  ) : (
+                    <span
+                      className="rounded-full bg-current"
+                      style={{ width: 4 + n * 4, height: 4 + n * 4 }}
+                    />
+                  )}
+                </button>
+              ))}
+            </PillBar>
+          ) : null}
+          {COLOURED.includes(tool) ? (
             <PillBar label="Colour" className="px-2">
               {SWATCHES.map((c) => (
                 <button
@@ -734,6 +848,11 @@ export const PdfPane = forwardRef<PdfPaneHandle, PdfPaneProps>(function PdfPane(
                     checked: locked,
                   },
                   {
+                    label: 'Save annotated copy',
+                    icon: <Download className="size-4" />,
+                    onSelect: () => void saveCopy(),
+                  },
+                  {
                     label: 'Clear my annotations',
                     icon: <X className="size-4" />,
                     onSelect: clearAll,
@@ -757,6 +876,12 @@ export const PdfPane = forwardRef<PdfPaneHandle, PdfPaneProps>(function PdfPane(
               />
             ) : (
               <>
+                <PillButton
+                  label={saving ? 'Saving…' : 'Save annotated copy (a separate PDF)'}
+                  icon={<Download className="size-[18px]" />}
+                  disabled={saving || !doc}
+                  onClick={() => void saveCopy()}
+                />
                 <PillButton
                   label="Clear my annotations"
                   icon={<X className="size-[18px]" />}
@@ -840,6 +965,7 @@ export const PdfPane = forwardRef<PdfPaneHandle, PdfPaneProps>(function PdfPane(
                     annotations={annotations.list}
                     tool={tool}
                     color={color}
+                    size={size}
                     locked={locked}
                     ratio={ratio}
                     onAdd={(v) => void annotations.add(v)}

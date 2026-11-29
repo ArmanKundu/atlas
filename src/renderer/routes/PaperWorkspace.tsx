@@ -589,6 +589,7 @@ export function PaperWorkspace() {
                 ref={pane}
                 key={sourceId}
                 sourceId={sourceId}
+                title={`${paper.title}${view === 'report' ? ' report' : ''}`}
                 overlay={view === 'paper' || view === 'report' ? overlay : undefined}
                 annotations={annotations}
                 tool={tool}

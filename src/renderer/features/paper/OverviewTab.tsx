@@ -64,6 +64,75 @@ function AiCard({
   )
 }
 
+/**
+ * The question typed out as clean Markdown with KaTeX maths. Text pulled from a PDF scrambles
+ * fractions, powers and symbols, so the AI rewrites it word for word with proper LaTeX. Saved per
+ * question, so it only runs once.
+ */
+function TypedQuestion({ question }: { question: Question }) {
+  const [typed, setTyped] = useSetting<string | null>(`typed.${question.id}`, null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const source = question.stemMd.trim()
+  if (!source) return null
+  const run = async (): Promise<void> => {
+    setBusy(true)
+    setError(null)
+    try {
+      const parts = question.parts
+        .map((p) =>
+          [p.part, p.text ?? '', typeof p.marks === 'number' ? `(${p.marks} marks)` : '']
+            .join(' ')
+            .trim(),
+        )
+        .filter(Boolean)
+        .join('\n')
+      const res = await call('ai:complete', {
+        task: 'typeset',
+        prompt: `Question ${question.number ?? ''}${question.marks !== null ? ` (${question.marks} marks)` : ''}\n\n${source}${parts ? `\n\nParts:\n${parts}` : ''}`,
+      })
+      setTyped(res.text.trim())
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'The AI could not type this out.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="rounded-lg p-3 ring-1 ring-line ring-inset">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <p className="flex items-center gap-1.5 text-2xs font-semibold text-ink-2">
+          <Sparkles className="size-3.5 text-blue" aria-hidden />
+          Typed out
+        </p>
+        {typed ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void run()}
+            className="text-2xs text-ink-3 hover:text-ink"
+          >
+            {busy ? 'Retyping…' : 'Retype'}
+          </button>
+        ) : null}
+      </div>
+      {typed ? (
+        <div className="select-text">
+          <Markdown>{typed}</Markdown>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-ink-3">Read the question with clean maths, as typed text.</p>
+          <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run()}>
+            {busy ? 'Typing…' : 'Type it out'}
+          </Button>
+        </div>
+      )}
+      {error ? <p className="mt-1.5 text-danger">{error}</p> : null}
+    </div>
+  )
+}
+
 function ReportPill() {
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-warn-soft px-2 py-0.5 text-[0.6875rem] font-semibold text-warn">
@@ -334,6 +403,7 @@ export function OverviewTab({
           <RegionImage sourceId={paper.paperSourceId} regions={question.regions} width={400} />
         </div>
       ) : null}
+      <TypedQuestion question={question} />
       {terms.length ? (
         <div className="rounded-lg bg-sunken p-3">
           {terms.map((t) => (
