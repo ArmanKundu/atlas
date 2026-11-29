@@ -13,7 +13,7 @@ import {
   type CompassLesson,
   type LessonPlanRef,
 } from '@shared/compass-lessons'
-import { parseLearningTasks, stripHtml, type CompassTask } from '@shared/compass-tasks'
+import { parseLearningTasks, stripHtml, tidyText, type CompassTask } from '@shared/compass-tasks'
 import { refreshBody } from '@shared/compass-requests'
 import { AtlasError } from '@shared/errors'
 import type { CompassStatus } from '@shared/ipc'
@@ -499,7 +499,11 @@ export class CompassConnection {
     }
     // Keep plans only for lessons still in the window, so the file stays small.
     const keep = new Set(lessons.flatMap((l) => (l.plan ? [l.plan.fileAssetId] : [])))
-    const kept = Object.fromEntries(Object.entries(plans).filter(([key]) => keep.has(key)))
+    const kept = Object.fromEntries(
+      Object.entries(plans)
+        .filter(([key]) => keep.has(key))
+        .map(([key, text]) => [key, tidyText(text)]),
+    )
     if (working && working !== map.lessonPlan) {
       const latest = this.readMap()
       if (latest) this.writeMap({ ...latest, lessonPlan: working })

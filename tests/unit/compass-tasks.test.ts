@@ -194,3 +194,16 @@ describe('compass subject names', () => {
     expect(shortSubject('Year 10 Science')).toBe('Year 10 Science')
   })
 })
+
+describe('compass text tidying', () => {
+  it('decodes entities and joins lone bullets to their text', async () => {
+    const { tidyText, stripHtml } = await import('@shared/compass-tasks')
+    expect(tidyText('Exercises 3.1&ndash;3.2 &amp; &#8220;more&#8221;')).toBe(
+      'Exercises 3.1–3.2 & “more”',
+    )
+    expect(tidyText('Today:\n •\n Work through 3.4\n•\nSection 3')).toBe(
+      'Today:\n• Work through 3.4\n• Section 3',
+    )
+    expect(stripHtml('<ul><li><p>One</p></li></ul>')).toBe('• One')
+  })
+})
