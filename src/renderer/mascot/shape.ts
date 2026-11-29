@@ -1,12 +1,12 @@
 /**
- * Geometry for the mascot: the app icon's soft spiky blob, generated instead of hand-traced so
- * the silhouette stays consistent at any size and is easy to tune.
+ * Geometry for the mascot: the Atlas character, a soft blue squircle with two eyes (D-059).
+ * Generated rather than hand-traced so the silhouette stays consistent at any size.
  *
  * All coordinates are in a 200 × 200 view box.
  */
 
 export const VIEW_BOX = 200
-export const BODY_CENTRE = { x: 100, y: 112 } as const
+export const BODY_CENTRE = { x: 100, y: 104 } as const
 
 export interface Eye {
   cx: number
@@ -15,35 +15,30 @@ export interface Eye {
   pupil: number
 }
 
-/** As on the icon: the right eye is a little larger and sits a little higher. */
+/** Level eyes, a little above the middle. */
 export const EYES: readonly [Eye, Eye] = [
-  { cx: 80, cy: 114, r: 17, pupil: 8 },
-  { cx: 119, cy: 106, r: 19.5, pupil: 9 },
+  { cx: 76, cy: 98, r: 16, pupil: 8 },
+  { cx: 124, cy: 98, r: 16, pupil: 8 },
 ]
 
-/** The icon's resting glance: up and to the right. */
+/** The resting glance: up and to the right. */
 export const REST_GAZE = { x: 0.62, y: -0.5 } as const
 
-const SPIKES = 7
-const SAMPLES = 420
-const INNER_RADIUS = 47
-const SPIKE_LENGTH = 50
-/** Relative spike lengths, clockwise from the top. Slightly uneven, like the icon. */
-const SPIKE_SCALE = [1, 0.84, 0.94, 0.8, 0.78, 0.9, 0.86] as const
+const SAMPLES = 360
+const HALF_WIDTH = 84
+const HALF_HEIGHT = 80
+/** Superellipse exponent: 2 is an ellipse, higher is squarer. */
+const SQUARENESS = 3.6
 
 /**
- * Radius of the blob at `angle` (radians, 0 = straight up, clockwise), before smoothing.
- * A sharpened triangle wave gives narrow spikes and wide valleys; spikes shrink toward the
- * bottom so the character sits instead of floating.
+ * Radius of the body at `angle` (radians, 0 = straight up, clockwise): a squircle, a touch
+ * flatter at the bottom so the character sits.
  */
 export function rawRadius(angle: number): number {
-  const turn = angle / (2 * Math.PI)
-  const position = turn * SPIKES
-  const phase = position - Math.floor(position)
-  const wave = Math.abs(2 * phase - 1) ** 1.25
-  const spike = Math.round(position) % SPIKES
-  const sit = 0.55 + 0.45 * ((1 + Math.cos(angle)) / 2)
-  return INNER_RADIUS + SPIKE_LENGTH * wave * (SPIKE_SCALE[spike] ?? 1) * sit
+  const sx = Math.abs(Math.sin(angle)) / HALF_WIDTH
+  const below = Math.cos(angle) < 0
+  const sy = Math.abs(Math.cos(angle)) / (below ? HALF_HEIGHT * 1.04 : HALF_HEIGHT)
+  return (sx ** SQUARENESS + sy ** SQUARENESS) ** (-1 / SQUARENESS)
 }
 
 /** Circular moving average: rounds both the spike tips and the valleys. */
@@ -74,7 +69,7 @@ function round(value: number): string {
 /** The closed SVG path of the body. */
 export function buildBodyPath(): string {
   const raw = Array.from({ length: SAMPLES }, (_, i) => rawRadius((i / SAMPLES) * 2 * Math.PI))
-  const radii = smoothCircular(raw, 9, 2)
+  const radii = smoothCircular(raw, 5, 1)
   const points = radii.map((radius, i) => {
     const angle = (i / SAMPLES) * 2 * Math.PI
     const x = BODY_CENTRE.x + radius * Math.sin(angle)

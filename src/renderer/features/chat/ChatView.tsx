@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
 import {
   ArrowUp,
   BookOpen,
@@ -34,7 +34,7 @@ import { ShareActionCard } from '@/features/shared/ShareActionCard'
 import { BoardCard } from '@/features/whiteboard/BoardCard'
 import { ActionCard, HANDOFF_EVENT } from '@/features/agents/ActionCard'
 import { AgentAvatar } from '@/features/agents/AgentAvatar'
-import { CHARACTERS, characterForHelper } from '@shared/characters'
+import { CHARACTERS, characterForHelper, helperForPath } from '@shared/characters'
 import { closeBoard, useOpenBoard } from '@/features/whiteboard/store'
 import { WhiteboardPanel } from '@/features/whiteboard/WhiteboardPanel'
 
@@ -316,7 +316,11 @@ export function ChatView({
   })
   // Another page can start a question, e.g. “Check my work” after a scan.
   const [draft, setDraft] = useState(() => (dock ? '' : (params.get('ask') ?? '')))
-  const [agentId, setAgentId] = useState(AUTO_HELPER)
+  const location = useLocation()
+  // Beside a page, the specialist for that page answers (Planner beside the calendar).
+  const [agentId, setAgentId] = useState(
+    () => (dock ? helperForPath(location.pathname) : null) ?? AUTO_HELPER,
+  )
   const bottom = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
 
@@ -597,9 +601,14 @@ export function ChatView({
                   thinking={streaming}
                 />
                 {dock ? (
-                  <h2 className="mt-3 text-[1.0625rem] font-semibold tracking-[-0.01em]">
-                    Ask anything while you work
-                  </h2>
+                  <>
+                    <h2 className="mt-3 text-[1.0625rem] font-semibold tracking-[-0.01em]">
+                      Ask {characterForHelper(active?.agent ?? agentId).name}
+                    </h2>
+                    <p className="mt-0.5 text-2xs text-ink-3">
+                      {characterForHelper(active?.agent ?? agentId).role}
+                    </p>
+                  </>
                 ) : (
                   <>
                     {home ? (

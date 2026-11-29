@@ -216,19 +216,19 @@ export function AppShell() {
         )}
         <UpdateBanner />
         <div className="flex min-h-0 flex-1">
-          {docked && canDock && !focus ? (
-            <aside
-              aria-label="Chat"
-              className="flex w-[380px] shrink-0 flex-col border-r border-line bg-surface"
-            >
-              <ChatView mode="dock" />
-            </aside>
-          ) : null}
           <main className="min-h-0 min-w-0 flex-1 overflow-hidden bg-surface">
             <RouteBoundary key={location.pathname} name={location.pathname}>
               <Outlet />
             </RouteBoundary>
           </main>
+          {docked && canDock && !focus ? (
+            <aside
+              aria-label="Chat"
+              className="flex w-[380px] shrink-0 flex-col border-l border-line bg-surface"
+            >
+              <ChatView mode="dock" />
+            </aside>
+          ) : null}
         </div>
       </div>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />

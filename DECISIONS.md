@@ -571,3 +571,11 @@ mistaken for a sign-out.
   calendar event, add a to-do, save a note, make flashcards, or hand off. Each shows as a card
   that runs only when the student taps it, and every change can be undone. Reminders come from
   calendar events, so "remind me" becomes an event.
+- **Icon and buddy.** The new icon is a blue squircle tile with the white Atlas character,
+  drawn by `scripts/make-icon.mjs`. The study buddy now uses the same squircle body.
+- **Assistant beside pages.** "Ask" opens chat on the right with the specialist for that page:
+  Planner beside the calendar, Examiner beside exams, and so on.
+- **School notifications.** Each Compass class gets a "starts in 10 minutes" reminder. A newly
+  posted lesson plan or released result raises a notification, and results come with a tip
+  drawn from the teacher's comment. The first sync stays quiet. Seen items are kept in the
+  profile's `compass-seen.json`.

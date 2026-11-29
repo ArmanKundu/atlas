@@ -16,6 +16,7 @@ import { APP_NAME, APP_SCHEME } from '@shared/constants'
 import { extractText } from './extract-text'
 import { AiService } from './ai/service'
 import { CalendarSync } from './calendar/sync'
+import { lessonEvents } from '@shared/school-alerts'
 import { Reminders } from './reminders'
 import { CompassConnection } from './compass/connection'
 import { SecretStore } from './ai/secrets'
@@ -161,11 +162,13 @@ async function main(): Promise<void> {
       shell.showItemInFolder(path)
   })
   updater.start()
-  new Reminders(profiles, log).start()
-
-  const compass = new CompassConnection(profiles, log, () =>
-    broadcast(windows(), 'compass:changed', { at: Date.now() }),
-  )
+  const compass = new CompassConnection(profiles, log, () => {
+    broadcast(windows(), 'compass:changed', { at: Date.now() })
+    compass.announce()
+  })
+  new Reminders(profiles, log, (from, to) =>
+    lessonEvents(compass.lessons().lessons, from, to),
+  ).start()
   compass.start()
   registry.handle('compass:status', () => compass.status())
   registry.handle('compass:connect', ({ baseUrl }) =>

@@ -178,3 +178,20 @@ export function teamDirectory(): string {
     .map((c) => `- ${c.name} (${c.id}): ${c.role}`)
     .join('\n')
 }
+
+/** Who answers when chat is opened beside a page: the specialist for that page. */
+const PAGE_HELPERS: [RegExp, string][] = [
+  [/^\/(planner|calendar|school|today)/, 'planner'],
+  [/^\/(exam|questions|paper|sit|drills|exam-builder)/, 'examiner'],
+  [/^\/essay/, 'essay-coach'],
+  [/^\/accounting/, 'accounting-tutor'],
+  [/^\/(calculator|formulas)/, 'maths-coach'],
+  [/^\/(periodic-table|data-book)/, 'chem-partner'],
+  [/^\/flashcards/, 'cards'],
+  [/^\/notes/, 'notes'],
+  [/^\/explain/, 'tutor'],
+]
+
+export function helperForPath(path: string): string | null {
+  return PAGE_HELPERS.find(([re]) => re.test(path))?.[1] ?? null
+}

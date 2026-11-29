@@ -17,6 +17,8 @@ export class Reminders {
   constructor(
     private readonly profiles: ProfileManager,
     private readonly log: Logger,
+    /** Extra timed events (Compass lessons); when there are any, calendar copies are skipped. */
+    private readonly extra: (from: number, to: number) => ReminderEvent[] = () => [],
   ) {}
 
   start(): void {
@@ -38,19 +40,23 @@ export class Reminders {
       const db = this.profiles.db()
       if (!db.getSetting<boolean>('reminders.enabled', true)) return
       const rows = db.all(
-        `SELECT id, title, kind, starts_at, all_day, done FROM calendar_events
+        `SELECT id, title, kind, starts_at, all_day, done, source FROM calendar_events
          WHERE deleted_at IS NULL AND starts_at > ? AND starts_at < ?`,
         now,
         now + 2 * 86_400_000,
       )
-      const events: ReminderEvent[] = rows.map((r) => ({
-        id: String(r['id']),
-        title: String(r['title']),
-        kind: String(r['kind']),
-        startsAt: Number(r['starts_at']),
-        allDay: Boolean(r['all_day']),
-        done: Boolean(r['done']),
-      }))
+      const lessons = this.extra(now, now + 2 * 86_400_000)
+      const events: ReminderEvent[] = rows
+        .filter((r) => !(lessons.length && r['source'] === 'compass_ical'))
+        .map((r) => ({
+          id: String(r['id']),
+          title: String(r['title']),
+          kind: String(r['kind']),
+          startsAt: Number(r['starts_at']),
+          allDay: Boolean(r['all_day']),
+          done: Boolean(r['done']),
+        }))
+      events.push(...lessons)
       for (const reminder of dueReminders(events, from, now)) {
         const note = new Notification({ title: reminder.title, body: reminder.body })
         note.on('click', () => {
@@ -58,7 +64,11 @@ export class Reminders {
           if (!win) return
           if (win.isMinimized()) win.restore()
           win.focus()
-          void win.webContents.executeJavaScript("location.hash = '#/planner'")
+          void win.webContents.executeJavaScript(
+            reminder.eventId.startsWith('compass:')
+              ? "location.hash = '#/school'"
+              : "location.hash = '#/planner'",
+          )
         })
         note.show()
       }

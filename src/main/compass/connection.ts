@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { BrowserWindow, session } from 'electron'
+import { BrowserWindow, Notification, session } from 'electron'
 import {
   classIdsFrom,
   localDay,
@@ -15,6 +15,7 @@ import {
 } from '@shared/compass-lessons'
 import { parseLearningTasks, stripHtml, tidyText, type CompassTask } from '@shared/compass-tasks'
 import { refreshBody } from '@shared/compass-requests'
+import { schoolAlerts } from '@shared/school-alerts'
 import { AtlasError } from '@shared/errors'
 import type { CompassStatus } from '@shared/ipc'
 import { extractText } from '../extract-text'
@@ -518,6 +519,38 @@ export class CompassConnection {
     writeFileSync(this.file('compass-plans.json'), JSON.stringify(kept))
   }
 
+  /**
+   * System notifications for anything new from school: lesson plans posted and results
+   * released, each with a tip. The first run only records what is already there.
+   */
+  announce(): void {
+    if (!this.profiles.current || !Notification.isSupported()) return
+    try {
+      const path = this.file('compass-seen.json')
+      const seen = existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as string[]) : null
+      const { alerts, seen: next } = schoolAlerts({
+        seen,
+        tasks: this.tasks().tasks,
+        lessons: this.lessons().lessons,
+        now: Date.now(),
+      })
+      writeFileSync(path, JSON.stringify(next))
+      for (const alert of alerts.slice(0, 4)) {
+        const note = new Notification({ title: alert.title, body: alert.body })
+        note.on('click', () => {
+          const win = BrowserWindow.getAllWindows()[0]
+          if (!win) return
+          if (win.isMinimized()) win.restore()
+          win.focus()
+          void win.webContents.executeJavaScript(`location.hash = '#${alert.route}'`)
+        })
+        note.show()
+      }
+    } catch (error) {
+      this.log.warn('school alerts failed', { error: String(error) })
+    }
+  }
+
   /** Lessons near today with any plan text Atlas has read. */
   lessons(): {
     at: number | null
@@ -672,6 +705,7 @@ export class CompassConnection {
       'compass-data.json',
       'compass-lessons.json',
       'compass-plans.json',
+      'compass-seen.json',
     ])
       rmSync(this.file(name), { force: true })
     this.onChange()

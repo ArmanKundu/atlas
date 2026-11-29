@@ -189,7 +189,6 @@ export function Planner() {
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex shrink-0 items-end justify-between gap-4 px-8 pt-7 pb-5">
         <div>
-          <p className="mb-1 text-ink-3">Planner</p>
           <h1 className="text-[1.625rem] leading-8 font-semibold tracking-[-0.02em]">
             {weekStart.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
           </h1>

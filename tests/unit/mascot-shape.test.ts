@@ -32,20 +32,14 @@ describe('mascot body', () => {
     }
   })
 
-  it('has seven spikes, the tallest pointing up', () => {
-    const radii = pathPoints(BODY_PATH).map((p) =>
-      Math.hypot(p.x - BODY_CENTRE.x, p.y - BODY_CENTRE.y),
-    )
-    const n = radii.length
-    let peaks = 0
-    for (let i = 0; i < n; i++) {
-      const prev = radii[(i - 1 + n) % n] ?? 0
-      const next = radii[(i + 1) % n] ?? 0
-      const here = radii[i] ?? 0
-      if (here > prev && here >= next) peaks++
-    }
-    expect(peaks).toBe(7)
-    expect(radii.indexOf(Math.max(...radii))).toBe(0)
+  it('is a soft squircle: no spikes, a little wider than tall', () => {
+    const points = pathPoints(BODY_PATH)
+    const xs = points.map((p) => p.x)
+    const ys = points.map((p) => p.y)
+    const width = Math.max(...xs) - Math.min(...xs)
+    const height = Math.max(...ys) - Math.min(...ys)
+    expect(width).toBeGreaterThan(height)
+    expect(width / height).toBeLessThan(1.15)
   })
 
   it('keeps both eyes inside the body', () => {

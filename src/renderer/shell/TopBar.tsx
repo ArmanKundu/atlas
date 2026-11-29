@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import { Link, useMatches } from 'react-router'
+import { Link, useLocation, useMatches } from 'react-router'
 import {
   Bug,
   ChevronRight,
@@ -8,23 +8,21 @@ import {
   Lightbulb,
   PanelLeft,
   Search,
-  Sparkles,
   Timer,
 } from 'lucide-react'
 import type { FeedbackKind } from '@shared/community'
 import { IconButton } from '@/design/Button'
-import { Kbd } from '@/design/Kbd'
 import { Menu } from '@/design/Menu'
 import { Tooltip } from '@/design/Tooltip'
 import { providerName } from '@/features/ai/names'
 import { formatClock, useTimer } from '@/features/timer/TimerProvider'
 import { useLive } from '@/lib/api'
-import { useAppState, useSubjects } from '@/lib/app-state'
+import { useSubjects } from '@/lib/app-state'
 import { cn } from '@/lib/cn'
 import { call, platform } from '@/lib/ipc'
 import { isMac, modKey } from '@/lib/keys'
-import { MascotTile } from '@/mascot/Mascot'
-import type { MascotAccessory, MascotColour } from '@/mascot/options'
+import { character, helperForPath, characterForHelper } from '@shared/characters'
+import { AgentAvatar } from '@/features/agents/AgentAvatar'
 
 interface Crumb {
   label: string
@@ -76,7 +74,9 @@ export function TopBar({
 }) {
   const crumbs = useCrumbs()
   const timer = useTimer()
-  const { meta } = useAppState()
+  const { pathname } = useLocation()
+  const helper = helperForPath(pathname)
+  const askWho = helper ? characterForHelper(helper) : character('atlas')
   const config = useLive(['ai'], () => call('ai:config'))
   const provider = config.data?.defaultProvider ?? null
   const clock = formatClock(
@@ -184,15 +184,16 @@ export function TopBar({
         </>
       )}
 
-      <button
-        type="button"
-        onClick={onOpenPalette}
-        className="app-no-drag flex h-8 items-center gap-2 rounded-md px-2 text-ink-2 select-none hover:bg-hover hover:text-ink"
-      >
-        <Search className="size-4 shrink-0" aria-hidden />
-        <span className="max-[1100px]:hidden">Search</span>
-        {narrow ? null : <Kbd>{modKey('K')}</Kbd>}
-      </button>
+      {narrow ? (
+        <button
+          type="button"
+          onClick={onOpenPalette}
+          aria-label="Search"
+          className="app-no-drag flex h-8 items-center gap-2 rounded-md px-2 text-ink-2 select-none hover:bg-hover hover:text-ink"
+        >
+          <Search className="size-4 shrink-0" aria-hidden />
+        </button>
+      ) : null}
 
       {narrow && !timer.active ? null : (
         <Tooltip label={timer.active ? 'Open the timer' : 'Start a focus session'}>
@@ -225,24 +226,10 @@ export function TopBar({
           aria-pressed={chatDocked}
           className="app-no-drag ml-1 flex h-8 items-center gap-1.5 rounded-md bg-surface px-2.5 font-medium text-ink ring-1 ring-line-strong ring-inset select-none hover:bg-sunken aria-pressed:bg-active"
         >
-          <Sparkles className="size-4" aria-hidden />
-          {chatDocked ? 'Hide chat' : 'Ask'}
+          <AgentAvatar id={askWho.id} size={18} />
+          {chatDocked ? 'Hide chat' : `Ask ${askWho.name}`}
         </button>
       ) : null}
-
-      <Tooltip label="Profile and settings">
-        <Link
-          to="/settings"
-          aria-label="Profile and settings"
-          className="app-no-drag ml-1 rounded-md"
-        >
-          <MascotTile
-            size={28}
-            colour={(meta?.avatarColour ?? 'ink') as MascotColour}
-            accessory={(meta?.avatarAccessory ?? 'none') as MascotAccessory}
-          />
-        </Link>
-      </Tooltip>
     </header>
   )
 }
