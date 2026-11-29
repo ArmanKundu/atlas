@@ -129,16 +129,25 @@ export function runCli(run: CliRun): Promise<CliResult> {
       child.kill()
       finish(() => reject(new AiError('cancelled')))
     }
-    const timer = setTimeout(() => {
+    // Gives up only after this long with no output at all: a long lesson or walkthrough that
+    // keeps streaming is not cut off. The caller's signal still caps the total time.
+    const idleMs = run.timeoutMs ?? 180_000
+    const giveUp = (): void => {
       child.kill()
       finish(() => reject(new AiError('network', 'timed out')))
-    }, run.timeoutMs ?? 180_000)
+    }
+    let timer = setTimeout(giveUp, idleMs)
+    const stillAlive = (): void => {
+      clearTimeout(timer)
+      timer = setTimeout(giveUp, idleMs)
+    }
     if (run.signal.aborted) onAbort()
     else run.signal.addEventListener('abort', onAbort, { once: true })
 
     child.stdout.setEncoding('utf8')
     child.stderr.setEncoding('utf8')
     child.stdout.on('data', (chunk: string) => {
+      stillAlive()
       stdout += chunk
       run.onChunk?.(chunk)
       if (!run.onLine) return
@@ -166,7 +175,7 @@ export function classifyCliFailure(output: string): AiError {
   if (/usage limit|rate limit|quota|limit reached|too many requests|429/.test(text))
     return new AiError('usage_limit')
   if (
-    /not logged in|log ?in|sign ?in|unauthorized|authentication|credentials|api key|401|403/.test(
+    /not logged in|log ?in|sign ?in|unauthori[sz]ed|authenticat|oauth|session expired|credentials|api key|401|403/.test(
       text,
     )
   )
