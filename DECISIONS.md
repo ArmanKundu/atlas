@@ -723,3 +723,32 @@ mistaken for a sign-out.
   installer, drag to Applications, Open Anyway). Everything after install happens in Atlas's own
   onboarding, whose Shared library step now explains sending your @username, and whose last step
   is a map of the app (places, updates, help, shortcuts, importing your own files).
+
+## D-068 Screen helper in the menu bar (2026-11-30)
+
+- **What.** A menu bar buddy that works over any app (Classroom, Compass, YouTube, Docs, PDFs),
+  modelled on what Clicky does (github.com/farzaa/clicky, MIT) but in Atlas's own name, mascot and
+  look. A shortcut or the menu bar icon takes a screenshot of the screen under the mouse, then a
+  side panel asks what you want (typed, spoken or a quick action: Explain, Solve, Check my working,
+  Show it in 3D, Summarise, Copy the text, Translate, Quiz me). The answer plays on the real
+  screen: the mascot pointer flies along curves to each thing being explained, marks (circles,
+  underlines, ticks, crosses, arrows, highlights, handwritten notes) are drawn over the real page,
+  and a draggable board card shows working, graphs and live 3D models while the on-device voice
+  narrates. A written answer in the panel can be copied; follow-ups keep the conversation.
+- **Shortcuts.** ⌃⌥Space ask, ⌃⌥V ask out loud, ⌃⌥S pick an area (Lens-style drag), ⌃⌥E explain at
+  once, Esc closes. Control+Option avoids the common app and browser keys; ones another app has
+  taken are listed in Settings → Screen helper. Clicky's hold-to-talk needs a key-up event that
+  Electron's global shortcuts do not give, so voice stops on its own when you pause.
+- **One window.** A transparent, always-on-top, click-through panel window per display. It lets
+  clicks through except over its panel and card (hit-tested in the page), stays out of its own
+  screenshots and screen shares (content protection), and shows on full-screen spaces too.
+- **Same lesson format.** The AI writes an Explainer lesson with a "screen helper" rule: marks and
+  a per-scene `point` in percent of the screenshot (read off the same 10% grid as question pages),
+  plus `answer` and `followUps`. So the board card is the Explainer's own Player, saved answers
+  replay in the Explainer with the screenshot as their page, and 3D models are the same live
+  three.js models (written as JSON by the AI and drawn on the laptop; nothing pre-rendered, no
+  cloud). The card grows when a model shows. 3D still follows the admin's feature switch.
+- **Privacy.** It only looks when asked. The screenshot goes only to the user's own AI. Saving is a
+  button; sharing to the Shared library is a separate choice each time, with a confirmation, and
+  shares only what the tutor said and drew, never the screenshot. The phone link cannot call any
+  helper channel. Screen Recording permission is explained in the panel when macOS refuses.

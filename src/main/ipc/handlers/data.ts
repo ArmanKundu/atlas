@@ -307,6 +307,7 @@ export function registerDataHandlers(deps: DataHandlerDeps): void {
         walkthrough: (input.walkthrough ?? false) || input.look === 'walkthrough',
         look: input.look ?? 'auto',
         sheetPages: input.sheetPages ?? 0,
+        screen: input.screen ?? false,
       },
       files: [...(input.files ?? []), ...library],
       questionIds: input.questionIds ?? [],

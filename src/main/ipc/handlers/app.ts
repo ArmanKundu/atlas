@@ -18,6 +18,16 @@ export interface AppHandlerDeps {
 /** Other listeners for app events (the phone companion forwards them to paired phones). */
 export const eventTaps = new Set<(event: IpcEvent, data: unknown) => void>()
 
+/** Sends one event to one window (the screen helper's own events). */
+export function broadcastTo<E extends IpcEvent>(
+  window: BrowserWindow,
+  event: E,
+  payload: IpcEventPayload<E>,
+): void {
+  const data = ipcEvents[event].parse(payload)
+  if (!window.isDestroyed()) window.webContents.send(event, data)
+}
+
 export function broadcast<E extends IpcEvent>(
   windows: BrowserWindow[],
   event: E,

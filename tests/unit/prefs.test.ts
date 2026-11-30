@@ -24,6 +24,8 @@ describe('PrefsStore', () => {
       sidebarCollapsed: false,
       lastProfileId: null,
       localAiAuto: true,
+      buddyEnabled: true,
+      openAtLogin: false,
     })
   })
 
@@ -39,6 +41,8 @@ describe('PrefsStore', () => {
       sidebarCollapsed: true,
       lastProfileId: null,
       localAiAuto: true,
+      buddyEnabled: true,
+      openAtLogin: false,
     })
   })
 
@@ -54,6 +58,8 @@ describe('PrefsStore', () => {
       sidebarCollapsed: true,
       lastProfileId: null,
       localAiAuto: true,
+      buddyEnabled: true,
+      openAtLogin: false,
     })
     expect(await readdir(join(dir, 'nested'))).toEqual(['prefs.json'])
   })
@@ -66,6 +72,8 @@ describe('PrefsStore', () => {
       sidebarCollapsed: false,
       lastProfileId: null,
       localAiAuto: true,
+      buddyEnabled: true,
+      openAtLogin: false,
     })
     expect(await readFile(join(dir, 'prefs.json.corrupt'), 'utf8')).toBe('{ this is not json')
   })
@@ -84,6 +92,8 @@ describe('PrefsStore', () => {
       sidebarCollapsed: false,
       lastProfileId: null,
       localAiAuto: true,
+      buddyEnabled: true,
+      openAtLogin: false,
     })
   })
 })

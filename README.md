@@ -39,6 +39,7 @@ Every AI button has a manual way too: search, filters and tabs work with no AI c
 - **Chat and agents.** Ask anything from the home screen, or pick an agent (Tutor, Step-by-step solver, Marker, Notes maker, Quizmaster, Calendar helper and more). Chats are saved, and answers cite pages from your own library.
 - **Exam.** Every VCAA past paper with its examiner report. Work on a paper with pens, highlighters and boxes, keep an annotated copy, and get marked against the report.
 - **Notes** in Markdown with maths, **flashcards** with spaced repetition, a **focus timer** with stats and a yearly heatmap, a **week planner** with a to-do list, and an **exam builder** that writes a practice paper plus solutions and saves both as PDFs.
+- **Screen helper.** An icon in the menu bar and ⌃⌥Space over any app: Atlas looks at your screen, points at things, circles and ticks them on the real page, works it out on a floating board or builds a live 3D model, and talks you through it. ⌃⌥S picks part of the screen like Google Lens; answers can be copied, saved to Atlas or shared.
 - **Backups.** A daily backup of each profile (14 kept), restore from any of them, and "Export everything".
 - **Works without AI.** Everything except the assistant, AI summaries and the exam builder works with no AI connected.
 

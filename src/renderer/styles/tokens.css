@@ -114,3 +114,10 @@
     background: var(--atlas-canvas);
   }
 }
+
+/* The screen helper's window: see-through, so only its panel, marks and card cover the screen. */
+html.atlas-buddy,
+html.atlas-buddy body,
+html.atlas-buddy #root {
+  background: transparent !important;
+}

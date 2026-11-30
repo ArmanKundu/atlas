@@ -42,6 +42,7 @@ import {
 } from '@/routes/Tools'
 import { Viewer } from '@/routes/Viewer'
 import { AppShell } from './AppShell'
+import { BuddyApp } from '@/features/buddy/BuddyApp'
 
 /** /assistant?ask=… is now the home chat, with the same question. */
 function ToHome() {
@@ -112,9 +113,15 @@ const router = createHashRouter([
   },
 ])
 
+/** The screen helper's see-through window has its own tiny router (its links and Markdown need one). */
+const buddyRouter = createHashRouter([{ path: '*', element: <BuddyApp /> }])
+const isBuddy = window.location.hash.startsWith('#/buddy')
+
 /** Chooses what to show: the profile picker, first-run setup, or the app itself. */
 function Session() {
   const { meta } = useAppState()
+  // The helper works whenever a profile is open in Atlas; it never shows the profile picker.
+  if (isBuddy) return <RouterProvider router={buddyRouter} />
   if (!meta) return <ProfileGate />
   if (!meta.onboardingDone) return <Onboarding />
   return (

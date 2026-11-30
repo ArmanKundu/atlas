@@ -262,3 +262,13 @@ Notion, and a Grok-like bot character. What we took:
 
 - Same outlined 16 px cards and section rhythm as the Study hub: a semibold section title, a grey
   one-line blurb, a quiet "See all" on the right. Subject cards reuse the sidebar's subject dot.
+
+## Screen helper (2026-11-30)
+
+From Clicky (the video and its open-source code) we took the behaviour, not the look: a buddy that
+flies to what it is talking about on curved paths, marks drawn straight onto the real screen, a
+card that draws itself beside the content while a voice explains, live 3D models, and a quiet
+menu bar presence. Atlas's version uses its own mascot riding a small blue arrow tip, a label pill
+next to it, hand-drawn strokes with a white halo so they read on any page, Caveat for the
+handwritten notes, and a right-hand panel in the same surface, line and chip styles as the rest
+of Atlas. The board card picks the corner that covers the fewest marks.

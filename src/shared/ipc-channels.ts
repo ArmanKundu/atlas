@@ -24,6 +24,8 @@ export const IPC_EVENTS = [
   'explainer:delta',
   'explainer:done',
   'explainer:exportProgress',
+  'buddy:invoked',
+  'buddy:escape',
 ] as const
 
 export type IpcEvent = (typeof IPC_EVENTS)[number]

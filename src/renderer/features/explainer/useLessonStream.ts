@@ -23,6 +23,8 @@ export interface LessonRequest {
   look?: LessonLook
   /** How many question pages are on the board (their gridded copies are in `files`). */
   sheetPages?: number
+  /** The screen helper: marks and a pointer go on the student's real screen. */
+  screen?: boolean
 }
 
 export type StreamState =

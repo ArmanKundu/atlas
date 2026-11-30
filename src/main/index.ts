@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url'
 import {
   app,
   BrowserWindow,
+  clipboard,
   ipcMain,
   nativeTheme,
   net,
@@ -20,7 +21,7 @@ import { lessonEvents } from '@shared/school-alerts'
 import { Reminders } from './reminders'
 import { CompassConnection } from './compass/connection'
 import { SecretStore } from './ai/secrets'
-import { broadcast, registerAppHandlers } from './ipc/handlers/app'
+import { broadcast, eventTaps, registerAppHandlers } from './ipc/handlers/app'
 import { registerDataHandlers } from './ipc/handlers/data'
 import { createIpcRegistry } from './ipc/registry'
 import { createFileLogger } from './log'
@@ -49,6 +50,7 @@ import {
 } from './feedback'
 import { Updater } from './updater'
 import { createMainWindow, printRouteToPdf } from './window'
+import { ScreenBuddy } from './buddy'
 import { LessonThumbs } from './lesson-thumbs'
 import { VideoExporter } from './video-export'
 
@@ -83,7 +85,7 @@ async function main(): Promise<void> {
   let mainWindow: BrowserWindow | null = null
 
   app.on('second-instance', () => {
-    if (!mainWindow) return
+    if (!mainWindow || mainWindow.isDestroyed()) return
     if (mainWindow.isMinimized()) mainWindow.restore()
     mainWindow.focus()
   })
@@ -408,6 +410,41 @@ async function main(): Promise<void> {
   }
   openWindow()
 
+  // The screen helper: menu bar icon, global shortcuts and the see-through window over the screen.
+  const showMain = (hash?: string): void => {
+    if (!mainWindow || mainWindow.isDestroyed()) openWindow()
+    const window = mainWindow
+    if (!window) return
+    if (window.isMinimized()) window.restore()
+    window.show()
+    window.focus()
+    app.focus({ steal: true })
+    if (hash) void window.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`)
+  }
+  const buddy = new ScreenBuddy({ devServerUrl, log, openMain: showMain })
+  registry.handle('buddy:hide', () => buddy.hide())
+  registry.handle('buddy:interactive', ({ on }) => buddy.setInteractive(on))
+  registry.handle('buddy:focus', () => buddy.focus())
+  registry.handle('buddy:capture', async () => ({
+    shot: await buddy.capture(),
+    permission: buddy.permission(),
+  }))
+  registry.handle('buddy:openPermission', () => buddy.openPermissionSettings())
+  registry.handle('buddy:copy', ({ text }) => clipboard.writeText(text))
+  registry.handle('buddy:openMain', ({ hash }) => showMain(hash || undefined))
+  registry.handle('buddy:shortcuts', () => buddy.shortcuts())
+  registry.handle('buddy:try', ({ mode }) => buddy.invoke(mode))
+  const applyBuddyPrefs = (): void => {
+    const p = prefs.get()
+    buddy.setEnabled(p.buddyEnabled && !testUserData)
+    buddy.setOpenAtLogin(p.openAtLogin)
+  }
+  applyBuddyPrefs()
+  eventTaps.add((event) => {
+    if (event === 'prefs:changed') applyBuddyPrefs()
+  })
+  app.on('will-quit', () => buddy.stop())
+
   // First run: fetch the small on-device AI in the background, so dictation follow-ups, titles
   // and quick jobs work without an account. Only once; removing it in Settings keeps it removed.
   if (!testUserData && prefs.get().localAiAuto) {
@@ -423,8 +460,9 @@ async function main(): Promise<void> {
     }, 20_000)
   }
 
+  // The helper's window counts as a window, so check for the main one itself.
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) openWindow()
+    if (!mainWindow || mainWindow.isDestroyed()) openWindow()
   })
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit()

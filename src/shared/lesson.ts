@@ -455,6 +455,12 @@ export interface LessonScene {
   sheet: boolean | null
   /** How the tutor character looks in this scene. */
   mood: TutorMood | null
+  /**
+   * Screen helper only: where on the student's screen (percent of the screenshot, [x, y]) the
+   * pointer flies to while this scene is spoken, and a 1 to 3 word name for it.
+   */
+  point?: [number, number] | null
+  pointLabel?: string
 }
 
 export const TUTOR_MOODS = ['idle', 'thinking', 'happy', 'celebrating', 'concerned'] as const
@@ -479,6 +485,10 @@ export interface Lesson {
   scenes: LessonScene[]
   /** The student's question pages (a photo, a screenshot or a PDF's pages), in order. */
   sheets?: LessonSheet[]
+  /** Screen helper only: a short written answer to read and copy, in Markdown. */
+  answer?: string
+  /** Screen helper only: questions the student might ask next. */
+  followUps?: string[]
 }
 
 const SceneSchema = z.object({
@@ -503,6 +513,8 @@ const SceneSchema = z.object({
   glow: ids,
   sheet: z.boolean().nullable().optional().catch(null),
   mood: z.enum(TUTOR_MOODS).nullable().optional().catch(null),
+  point: z.tuple([num, num]).nullable().optional().catch(null),
+  pointLabel: words(60).catch('').default(''),
 })
 
 const SheetSchema = z.object({
@@ -521,6 +533,8 @@ const LessonSchema = z.object({
   question: words(600).catch('').default(''),
   scenes: z.array(z.unknown()).max(80),
   sheets: z.array(SheetSchema).max(40).optional().catch(undefined),
+  answer: words(8000).optional().catch(undefined),
+  followUps: z.array(words(200)).max(4).optional().catch(undefined),
 })
 
 function toScene(raw: unknown): LessonScene | null {
@@ -561,6 +575,12 @@ function toScene(raw: unknown): LessonScene | null {
     clearText: s.data.clearText,
     sheet: marks ? true : (s.data.sheet ?? null),
     mood: s.data.mood ?? null,
+    ...(s.data.point
+      ? {
+          point: [clampPct(s.data.point[0]), clampPct(s.data.point[1])] as [number, number],
+          pointLabel: s.data.pointLabel,
+        }
+      : {}),
     directions: {
       shot: s.data.shot ?? null,
       show: s.data.show,
@@ -583,8 +603,12 @@ function fromRaw(raw: unknown): Lesson | null {
     question: lesson.data.question,
     scenes,
     ...(lesson.data.sheets?.length ? { sheets: lesson.data.sheets } : {}),
+    ...(lesson.data.answer ? { answer: lesson.data.answer } : {}),
+    ...(lesson.data.followUps?.length ? { followUps: lesson.data.followUps } : {}),
   }
 }
+
+const clampPct = (v: number): number => Math.max(0, Math.min(100, v))
 
 /** The lesson without its page image, for sending back to the AI or sharing. */
 export function withoutSheet(lesson: Lesson): Lesson {

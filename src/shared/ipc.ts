@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { BuddyInvokeSchema } from './buddy'
 import { OfficialLibrarySchema, OfficialOverviewSchema } from './vcaa'
 import { LESSON_LOOK_IDS } from './lesson-looks'
 import { UpdateStatusSchema } from './update'
@@ -78,6 +79,10 @@ export const PrefsSchema = z.object({
   lastProfileId: z.string().nullable().default(null),
   /** Atlas downloads its small on-device AI once, on first run. Off once done or declined. */
   localAiAuto: z.boolean().default(true),
+  /** The screen helper in the menu bar, with its global shortcuts. */
+  buddyEnabled: z.boolean().default(true),
+  /** Start Atlas (in the menu bar) when the computer starts. */
+  openAtLogin: z.boolean().default(false),
 })
 export type Prefs = z.infer<typeof PrefsSchema>
 
@@ -87,6 +92,8 @@ export const PrefsPatchSchema = z
     sidebarCollapsed: z.boolean(),
     lastProfileId: z.string().nullable(),
     localAiAuto: z.boolean(),
+    buddyEnabled: z.boolean(),
+    openAtLogin: z.boolean(),
   })
   .partial()
   .strict()
@@ -490,6 +497,8 @@ export const ipcContract = {
       files: z.array(z.string().max(2000)).max(10).default([]),
       /** How many of the student's question pages are on the board for the tutor to mark up. */
       sheetPages: z.number().int().min(0).max(8).default(0),
+      /** The screen helper: the attached screenshot is the student's screen, marked up live. */
+      screen: z.boolean().default(false),
       /** Library files and questions to explain. */
       sourceIds: z.array(id).max(8).default([]),
       questionIds: z.array(id).max(8).default([]),
@@ -603,6 +612,26 @@ export const ipcContract = {
     response: z.object({ at: z.number().nullable(), tasks: z.array(CompassTaskSchema) }),
   },
 
+  // Screen helper (menu bar buddy)
+  'buddy:hide': { request: none, response: none },
+  'buddy:interactive': { request: z.object({ on: z.boolean() }), response: none },
+  'buddy:focus': { request: none, response: none },
+  'buddy:capture': {
+    request: none,
+    response: z.object({
+      shot: z.instanceof(Uint8Array).nullable(),
+      permission: BuddyInvokeSchema.shape.permission,
+    }),
+  },
+  'buddy:openPermission': { request: none, response: none },
+  'buddy:copy': { request: z.object({ text: z.string().max(200_000) }), response: none },
+  'buddy:openMain': { request: z.object({ hash: z.string().max(400) }), response: none },
+  'buddy:shortcuts': {
+    request: none,
+    response: z.object({ keys: z.record(z.string(), z.string()), failed: z.array(z.string()) }),
+  },
+  'buddy:try': { request: z.object({ mode: BuddyInvokeSchema.shape.mode }), response: none },
+
   // Exam builder
   'exam:exportPdf': {
     request: z.object({ examId: id, variant: z.enum(['paper', 'solutions']) }),
@@ -632,6 +661,8 @@ export const ipcEvents = {
     error: z.string().nullable(),
   }),
   'library:changed': z.object({ sourceId: z.string().nullable() }),
+  'buddy:invoked': BuddyInvokeSchema,
+  'buddy:escape': z.object({ at: z.number() }),
   'folders:changed': z.object({ at: z.number() }),
   'calendar:changed': z.object({ at: z.number() }),
   'compass:changed': z.object({ at: z.number() }),

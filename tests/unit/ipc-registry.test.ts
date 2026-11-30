@@ -11,6 +11,8 @@ const prefs = {
   sidebarCollapsed: false,
   lastProfileId: null,
   localAiAuto: false,
+  buddyEnabled: true,
+  openAtLogin: false,
 } as const
 
 describe('ipc contract', () => {

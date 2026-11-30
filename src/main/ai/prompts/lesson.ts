@@ -1,5 +1,6 @@
 import { LESSON_COLORS, LESSON_ICONS } from '@shared/lesson'
 import { lookRule } from '@shared/lesson-looks'
+import { screenRule } from './buddy'
 
 /** Options the student picks in the Explainer composer. */
 export interface LessonOptions {
@@ -18,6 +19,8 @@ export interface LessonOptions {
   look?: string
   /** How many of the student's question pages are on the board for the tutor to mark up. */
   sheetPages?: number
+  /** The screen helper: marks and a pointer go on the student's real screen. */
+  screen?: boolean
 }
 
 /** How to use the student's own question page on the board. */
@@ -117,10 +120,13 @@ ${
 `
 }
 ${
-  options.sheetPages
-    ? `${sheetRule(options.sheetPages)}
+  options.screen
+    ? `${screenRule()}
 `
-    : ''
+    : options.sheetPages
+      ? `${sheetRule(options.sheetPages)}
+`
+      : ''
 }${
     options.walkthrough
       ? `Exam walkthrough: the student wants the whole question explained in depth, part by part, like a great tutor walking through a past paper.

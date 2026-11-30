@@ -14,6 +14,7 @@ import { Segmented, type SegmentedOption } from '@/design/Segmented'
 import { ErrorState } from '@/design/States'
 import { useToast } from '@/design/Toast'
 import { AiProviders } from '@/features/ai/AiProviders'
+import { HelperSettings } from '@/features/buddy/HelperSettings'
 import { onPhone } from '@/features/companion/on-phone'
 import { PhoneTab } from '@/features/companion/PhoneTab'
 import { LinkedFolders } from '@/features/library/LinkedFolders'
@@ -41,6 +42,7 @@ const TABS = [
   'calendar',
   'folders',
   'phone',
+  'helper',
   'backups',
   'appearance',
   'about',
@@ -53,6 +55,7 @@ const TAB_LABELS: Record<Tab, string> = {
   calendar: 'School calendar',
   folders: 'Linked folders',
   phone: 'Phone and iPad',
+  helper: 'Screen helper',
   backups: 'Backups and export',
   appearance: 'Appearance',
   about: 'About',
@@ -702,7 +705,7 @@ function AboutTab() {
 export function Settings() {
   const [params, setParams] = useSearchParams()
   // On the phone itself, pairing phones makes no sense.
-  const tabs = onPhone() ? TABS.filter((t) => t !== 'phone') : TABS
+  const tabs = onPhone() ? TABS.filter((t) => t !== 'phone' && t !== 'helper') : TABS
   const tab = tabs.find((t) => t === params.get('tab')) ?? 'profile'
   return (
     <div className="flex h-full min-h-0 flex-col md:flex-row">
@@ -752,6 +755,7 @@ export function Settings() {
             </Section>
           ) : null}
           {tab === 'phone' ? <PhoneTab /> : null}
+          {tab === 'helper' ? <HelperSettings /> : null}
           {tab === 'backups' ? <BackupsTab /> : null}
           {tab === 'appearance' ? <AppearanceTab /> : null}
           {tab === 'about' ? <AboutTab /> : null}

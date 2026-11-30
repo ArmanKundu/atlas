@@ -7,6 +7,15 @@ import { ipcContract, type IpcChannel } from '@shared/ipc'
  * admin. Everything else runs on the computer exactly as it does for the desktop window.
  */
 const DENIED = new Set<string>([
+  'buddy:hide',
+  'buddy:interactive',
+  'buddy:focus',
+  'buddy:capture',
+  'buddy:openPermission',
+  'buddy:copy',
+  'buddy:openMain',
+  'buddy:shortcuts',
+  'buddy:try',
   'shell:openExternal',
   'shell:openWeb',
   'update:install',
