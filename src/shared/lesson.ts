@@ -199,7 +199,17 @@ export const LessonItemSchema = z.discriminatedUnion('t', [
     t: z.literal('mark'),
     id,
     shape: z
-      .enum(['circle', 'box', 'underline', 'highlight', 'arrow', 'tick', 'cross', 'bracket'])
+      .enum([
+        'circle',
+        'box',
+        'underline',
+        'highlight',
+        'arrow',
+        'tick',
+        'cross',
+        'bracket',
+        'sticky',
+      ])
       .catch('circle'),
     at: z.tuple([num, num, num, num]),
     /** Which page of the student's sheets (1 is the first). */
@@ -461,6 +471,10 @@ export interface LessonScene {
    */
   point?: [number, number] | null
   pointLabel?: string
+  /** Screen helper guide: the student should click what the pointer is on. */
+  click?: boolean
+  /** Screen helper: where this scene's 3D model sits on the screen (percent, [x0, y0, x1, y1]). */
+  modelAt?: [number, number, number, number]
 }
 
 export const TUTOR_MOODS = ['idle', 'thinking', 'happy', 'celebrating', 'concerned'] as const
@@ -487,6 +501,10 @@ export interface Lesson {
   sheets?: LessonSheet[]
   /** Screen helper only: a short written answer to read and copy, in Markdown. */
   answer?: string
+  /** Screen helper: where its paper goes on the screen (percent of the screenshot). */
+  board?: [number, number, number, number]
+  /** Screen helper: walking the student through an app, one click at a time. */
+  guide?: { goal: string; done: boolean }
   /** Screen helper only: questions the student might ask next. */
   followUps?: string[]
 }
@@ -515,6 +533,8 @@ const SceneSchema = z.object({
   mood: z.enum(TUTOR_MOODS).nullable().optional().catch(null),
   point: z.tuple([num, num]).nullable().optional().catch(null),
   pointLabel: words(60).catch('').default(''),
+  click: z.boolean().optional().catch(undefined),
+  modelAt: z.tuple([num, num, num, num]).optional().catch(undefined),
 })
 
 const SheetSchema = z.object({
@@ -534,6 +554,11 @@ const LessonSchema = z.object({
   scenes: z.array(z.unknown()).max(80),
   sheets: z.array(SheetSchema).max(40).optional().catch(undefined),
   answer: words(8000).optional().catch(undefined),
+  board: z.tuple([num, num, num, num]).optional().catch(undefined),
+  guide: z
+    .object({ goal: words(300), done: z.boolean().catch(false).default(false) })
+    .optional()
+    .catch(undefined),
   followUps: z.array(words(200)).max(4).optional().catch(undefined),
 })
 
@@ -581,6 +606,8 @@ function toScene(raw: unknown): LessonScene | null {
           pointLabel: s.data.pointLabel,
         }
       : {}),
+    ...(s.data.click ? { click: true } : {}),
+    ...(s.data.modelAt ? { modelAt: pctBox(s.data.modelAt) } : {}),
     directions: {
       shot: s.data.shot ?? null,
       show: s.data.show,
@@ -604,11 +631,19 @@ function fromRaw(raw: unknown): Lesson | null {
     scenes,
     ...(lesson.data.sheets?.length ? { sheets: lesson.data.sheets } : {}),
     ...(lesson.data.answer ? { answer: lesson.data.answer } : {}),
+    ...(lesson.data.board ? { board: pctBox(lesson.data.board) } : {}),
+    ...(lesson.data.guide ? { guide: lesson.data.guide } : {}),
     ...(lesson.data.followUps?.length ? { followUps: lesson.data.followUps } : {}),
   }
 }
 
 const clampPct = (v: number): number => Math.max(0, Math.min(100, v))
+const pctBox = (b: readonly [number, number, number, number]): [number, number, number, number] => [
+  clampPct(b[0]),
+  clampPct(b[1]),
+  clampPct(b[2]),
+  clampPct(b[3]),
+]
 
 /** The lesson without its page image, for sending back to the AI or sharing. */
 export function withoutSheet(lesson: Lesson): Lesson {

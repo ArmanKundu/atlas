@@ -499,6 +499,8 @@ export const ipcContract = {
       sheetPages: z.number().int().min(0).max(8).default(0),
       /** The screen helper: the attached screenshot is the student's screen, marked up live. */
       screen: z.boolean().default(false),
+      /** The screen helper's Quick setting: short and fast rather than in depth. */
+      quick: z.boolean().default(false),
       /** Library files and questions to explain. */
       sourceIds: z.array(id).max(8).default([]),
       questionIds: z.array(id).max(8).default([]),

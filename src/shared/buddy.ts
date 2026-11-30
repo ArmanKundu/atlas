@@ -285,3 +285,86 @@ export function lessonTranscript(lesson: Lesson): string {
     .join('\n\n')
   return lesson.answer?.trim() ? `${lesson.answer.trim()}\n\n${spoken}` : spoken
 }
+
+/**
+ * How much of the screen changed between two small greyscale pictures of it (0 to 1): the share
+ * of cells whose brightness moved by more than a little. Used to notice that the student did the
+ * step Atlas showed them, without reacting to a blinking caret.
+ */
+export function screenChange(a: ArrayLike<number>, b: ArrayLike<number>, tolerance = 22): number {
+  const n = Math.min(a.length, b.length)
+  if (!n) return 0
+  let changed = 0
+  for (let i = 0; i < n; i++) if (Math.abs((a[i] ?? 0) - (b[i] ?? 0)) > tolerance) changed++
+  return changed / n
+}
+
+/** The share of the screen that has to change before Atlas moves on to the next step. */
+export const STEP_CHANGE = 0.012
+/** Atlas stops guiding after this many steps and lets the student carry on. */
+export const MAX_GUIDE_STEPS = 8
+
+/** The question Atlas asks itself after the student did a step. */
+export function guidePrompt(prefix: string, goal: string, steps: string[]): string {
+  const done = steps.map((s, i) => `${i + 1}. ${s}`).join('\n')
+  return `${prefix} My goal: "${goal}".\nSteps I have done so far:\n${done}\nI just did the last one and this is my screen now. Show me only the next step: point at exactly where I click and set "click": true on that scene. Keep "guide" with the same goal. If I have reached the goal, say so briefly and set "guide": {"goal": the same, "done": true}.`
+}
+
+/** How busy each cell of the screen is (0 empty to 1 full of detail), row by row. */
+export interface BusyMap {
+  cols: number
+  rows: number
+  cells: ArrayLike<number>
+}
+
+/**
+ * Where to lay a sheet of size `want` so it covers as little of the student's page as possible:
+ * the emptiest spot (by `busy`), never over the marks or pointer targets (`avoid`) and clear of
+ * the helper's panel on the right (`right` pixels).
+ */
+export function placePaper(
+  want: { w: number; h: number },
+  size: { width: number; height: number },
+  busy: BusyMap | null,
+  avoid: Rect[],
+  right: number,
+): { x: number; y: number } {
+  const margin = 16
+  const maxX = Math.max(margin, size.width - right - want.w - margin)
+  const maxY = Math.max(margin, size.height - want.h - margin)
+  let best = { x: margin, y: Math.max(margin, (size.height - want.h) / 2), score: Infinity }
+  // A grid of spots, plus the spots just beside each thing to keep clear of.
+  const xs = new Set<number>([margin, maxX])
+  const ys = new Set<number>([margin, maxY])
+  for (let i = 0; i <= 24; i++) xs.add(margin + ((maxX - margin) * i) / 24)
+  for (let i = 0; i <= 16; i++) ys.add(margin + ((maxY - margin) * i) / 16)
+  for (const r of avoid) {
+    xs.add(r.x + r.w + 12)
+    xs.add(r.x - want.w - 12)
+    ys.add(r.y + r.h + 12)
+    ys.add(r.y - want.h - 12)
+  }
+  const inX = [...xs].filter((x) => x >= margin && x <= maxX)
+  const inY = [...ys].filter((y) => y >= margin && y <= maxY)
+  for (const y of inY)
+    for (const x of inX) {
+      let score = 0
+      for (const r of avoid) {
+        const ox = Math.max(0, Math.min(x + want.w, r.x + r.w) - Math.max(x, r.x))
+        const oy = Math.max(0, Math.min(y + want.h, r.y + r.h) - Math.max(y, r.y))
+        score += ((ox * oy) / Math.max(1, r.w * r.h)) * 1000
+      }
+      if (busy && busy.cols && busy.rows) {
+        const cw = size.width / busy.cols
+        const ch = size.height / busy.rows
+        const c0 = Math.floor(x / cw)
+        const c1 = Math.min(busy.cols - 1, Math.floor((x + want.w) / cw))
+        const r0 = Math.floor(y / ch)
+        const r1 = Math.min(busy.rows - 1, Math.floor((y + want.h) / ch))
+        for (let r = r0; r <= r1; r++)
+          for (let c = c0; c <= c1; c++) score += busy.cells[r * busy.cols + c] ?? 0
+      }
+      if (score < best.score) best = { x, y, score }
+    }
+  return { x: Math.round(best.x), y: Math.round(best.y) }
+}

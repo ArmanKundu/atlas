@@ -308,6 +308,7 @@ export function registerDataHandlers(deps: DataHandlerDeps): void {
         look: input.look ?? 'auto',
         sheetPages: input.sheetPages ?? 0,
         screen: input.screen ?? false,
+        quick: input.quick ?? false,
       },
       files: [...(input.files ?? []), ...library],
       questionIds: input.questionIds ?? [],

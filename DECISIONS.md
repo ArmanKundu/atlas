@@ -752,3 +752,26 @@ mistaken for a sign-out.
   button; sharing to the Shared library is a separate choice each time, with a confirmation, and
   shares only what the tutor said and drew, never the screenshot. The phone link cannot call any
   helper channel. Screen Recording permission is explained in the panel when macOS refuses.
+
+## D-069 The screen helper draws on the screen itself (2026-11-30)
+
+- **No card, no window.** The board card and the Explainer player are gone from the helper. One
+  transparent canvas over the screen does everything: marks are traced onto the real page, working
+  and diagrams are handwritten on a borderless sheet of paper, 3D models are drawn see-through over
+  the object (or empty space) with no buttons around them.
+- **A real pen.** `src/shared/pen` turns every mark, line of text and diagram into strokes
+  (handwriting from the Hershey single-stroke font, MIT). The mascot pointer is the pen: it flies
+  to each stroke and draws it at a pace set by the voice. Typeset maths is wiped in under the pen.
+- **Paper goes where the screen is empty.** Atlas reads a coarse "busy" map of the screenshot
+  (edges per cell) and lays the paper over the emptiest spot clear of marks, pointer targets and
+  the panel. It is placed once, when the first written scene arrives, so it never jumps.
+- **Always talks.** Atlas's on-device voice when downloaded, otherwise the Mac's built-in voice.
+- **Show me where to click.** For "how do I…" questions the AI returns a `guide`; the last scene
+  points at the control with `click: true` and a pulsing ring. Atlas then glances at the screen
+  every 0.7 s (it never captures itself) and when more than about 1% of it changes, it takes a new
+  screenshot and asks for the next step, up to 8 steps. "Next step" skips the wait.
+- **Quick or in depth.** A switch in the panel (and Settings → Screen helper). Quick asks for 1 to
+  4 short scenes and uses a faster model with Claude Code or the Anthropic API; In depth keeps the
+  student's model and asks for full working, diagrams and 3D.
+- **Out of the way.** While Atlas explains, the panel folds into a caption pill; both can be
+  dragged by their top bar.

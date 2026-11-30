@@ -21,6 +21,8 @@ export interface LessonOptions {
   sheetPages?: number
   /** The screen helper: marks and a pointer go on the student's real screen. */
   screen?: boolean
+  /** The screen helper's Quick setting: a short answer, fast, instead of an in-depth one. */
+  quick?: boolean
 }
 
 /** How to use the student's own question page on the board. */
@@ -121,7 +123,7 @@ ${
 }
 ${
   options.screen
-    ? `${screenRule()}
+    ? `${screenRule(options.quick === true)}
 `
     : options.sheetPages
       ? `${sheetRule(options.sheetPages)}

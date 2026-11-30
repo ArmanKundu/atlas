@@ -144,6 +144,14 @@ function fastDefault(provider: ProviderId, task: string): string | null {
   return provider === 'claude-code' && task === 'chat' ? 'claude-sonnet-5-5' : null
 }
 
+/**
+ * The screen helper's "Quick" answers: a faster model where the provider offers one, even if the
+ * student picked a deeper model for everything else. "In depth" keeps their choice.
+ */
+function quickModel(provider: ProviderId): string | null {
+  return provider === 'claude-code' || provider === 'anthropic-api' ? 'claude-sonnet-5-5' : null
+}
+
 export class AiService {
   private readonly running = new Map<string, AbortController>()
   /** Text streamed so far for each reply in progress, by message id. */
@@ -290,6 +298,8 @@ export class AiService {
     files?: string[]
     /** Put providers that pass this test first (e.g. ones that can see the file). */
     prefer?: (id: ProviderId) => boolean
+    /** Answer fast rather than deep (the screen helper's Quick setting). */
+    fast?: boolean
   }): Promise<{ text: string; provider: ProviderId; model: string | null }> {
     let order = await this.order(input.task, input.preferred)
     const prefer = input.prefer
@@ -305,7 +315,9 @@ export class AiService {
         const chosen =
           provider === input.preferred && input.model
             ? input.model
-            : (models[provider] ?? fastDefault(provider, input.task))
+            : ((input.fast ? quickModel(provider) : null) ??
+              models[provider] ??
+              fastDefault(provider, input.task))
         const model = await resolveModel(provider, chosen, ctx)
         const result = await streamFrom(
           provider,
@@ -802,6 +814,7 @@ export class AiService {
       task: 'explainer',
       system,
       messages,
+      fast: input.options.quick === true,
       signal: controller.signal,
       files: files.length ? files : undefined,
       prefer: files.length ? (id) => files.every((f) => canSeeFiles(id, f)) : undefined,

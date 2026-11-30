@@ -272,3 +272,11 @@ menu bar presence. Atlas's version uses its own mascot riding a small blue arrow
 next to it, hand-drawn strokes with a white halo so they read on any page, Caveat for the
 handwritten notes, and a right-hand panel in the same surface, line and chip styles as the rest
 of Atlas. The board card picks the corner that covers the fewest marks.
+
+## Screen helper, second pass (2026-11-30)
+
+From the Clicky frames at full frame rate: nothing sits in a window. Strokes are drawn by a moving
+pen, not revealed by a wipe; the pointer is its own small cursor that travels on a curve and rests
+beside the thing with a short label; a "click here" target pulses in rings. Atlas now matches this:
+one canvas, a pen-driven reveal, paper laid on empty space, see-through 3D, a caption pill instead
+of a big panel while it talks.

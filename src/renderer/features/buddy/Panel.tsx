@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useDragControls, type MotionValue } from 'framer-motion'
 import {
   ArrowUp,
   BookmarkPlus,
@@ -8,6 +8,9 @@ import {
   Crop,
   ExternalLink,
   Loader2,
+  Maximize2,
+  MousePointerClick,
+  SkipForward,
   Mic,
   Play,
   Share2,
@@ -33,12 +36,16 @@ export interface Turn {
   error: string | null
   savedId: string | null
   sharedId: string | null
+  /** A step of "show me where to click", asked by Atlas itself after the student clicked. */
+  guide?: boolean
 }
 
 export type Listen =
   { state: 'idle' } | { state: 'listening'; level: number } | { state: 'hearing' }
 
 const PANEL_WIDTH = 384
+/** How a guided next step starts, so the conversation shows it as "Next step". */
+export const GUIDE_PREFIX = 'Keep guiding me.'
 export { PANEL_WIDTH }
 
 /**
@@ -70,6 +77,15 @@ export function Panel({
   onShare,
   onOpenAtlas,
   onClose,
+  collapsed,
+  caption,
+  watching,
+  onExpand,
+  onNext,
+  depth,
+  onDepth,
+  dragX,
+  dragY,
 }: {
   signedIn: boolean
   shotUrl: string | null
@@ -95,7 +111,42 @@ export function Panel({
   onShare: (id: string) => void
   onOpenAtlas: (hash?: string) => void
   onClose: () => void
+  /** While Atlas is explaining, the panel shrinks to a caption so the screen stays clear. */
+  collapsed: boolean
+  caption: string
+  /** Waiting for the student to do the step Atlas showed. */
+  watching: boolean
+  onExpand: () => void
+  onNext: () => void
+  /** Quick (fast, short) or in-depth answers. */
+  depth: 'quick' | 'deep'
+  onDepth: (depth: 'quick' | 'deep') => void
+  /** Where the student dragged the panel to, shared with the caption pill. */
+  dragX: MotionValue<number>
+  dragY: MotionValue<number>
 }) {
+  const drag = useDragControls()
+  const dragProps = {
+    drag: true,
+    dragControls: drag,
+    dragListener: false,
+    dragMomentum: false,
+    dragElastic: 0,
+    dragConstraints: {
+      left: -(window.innerWidth - PANEL_WIDTH - 24),
+      right: 0,
+      top: 0,
+      bottom: window.innerHeight - 120,
+    },
+    // Clicks keep reaching the panel while the pointer outruns it.
+    onDragStart: () => (document.body.dataset.dragging = '1'),
+    onDragEnd: () => delete document.body.dataset.dragging,
+    style: { x: dragX, y: dragY },
+  } as const
+  const grab = (e: React.PointerEvent): void => {
+    if ((e.target as HTMLElement).closest('button')) return
+    drag.start(e)
+  }
   const [draft, setDraft] = useState('')
   const box = useRef<HTMLTextAreaElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -116,18 +167,38 @@ export function Panel({
     setDraft('')
   }
 
+  if (collapsed)
+    return (
+      <CaptionPill
+        dragProps={dragProps}
+        onGrab={grab}
+        mood={mood}
+        caption={watching ? 'Go ahead and click it. I will show you the next step.' : caption}
+        watching={watching}
+        onStop={onStop}
+        onExpand={onExpand}
+        onNext={onNext}
+      />
+    )
+
   return (
     <motion.aside
+      key="panel"
       data-buddy-hit
       aria-label="Atlas screen helper"
       className="fixed top-3 right-3 z-30 flex max-h-[calc(100vh-24px)] flex-col overflow-hidden rounded-[22px] border border-line bg-surface/[0.97] text-ink shadow-[0_28px_70px_-16px_rgba(0,0,0,0.5)]"
-      style={{ width: PANEL_WIDTH }}
-      initial={{ opacity: 0, x: 28, scale: 0.98 }}
-      animate={{ opacity: 1, x: 0, scale: 1 }}
-      exit={{ opacity: 0, x: 28, scale: 0.98 }}
+      {...dragProps}
+      style={{ ...dragProps.style, width: PANEL_WIDTH }}
+      initial={{ opacity: 0, scale: 0.98 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.98 }}
       transition={{ type: 'spring', bounce: 0, duration: 0.32 }}
     >
-      <header className="flex items-center gap-2.5 border-b border-line px-3.5 py-2.5">
+      <header
+        className="flex cursor-grab items-center gap-2.5 border-b border-line px-3.5 py-2.5 active:cursor-grabbing"
+        onPointerDown={grab}
+        title="Drag to move"
+      >
         <Buddy size={30} mood={mood} />
         <div className="min-w-0 flex-1">
           <p className="text-ui font-semibold">Atlas</p>
@@ -215,6 +286,7 @@ export function Panel({
                 ))}
               </div>
             ) : null}
+            <DepthSwitch value={depth} onChange={onDepth} />
             <div className="flex items-end gap-1.5 rounded-2xl border border-line bg-sunken px-2 py-1.5 focus-within:border-line-strong">
               <textarea
                 ref={box}
@@ -262,6 +334,144 @@ export function Panel({
         </>
       )}
     </motion.aside>
+  )
+}
+
+/** The panel folded down while Atlas talks: the mascot, what it is saying, and stop or open. */
+function CaptionPill({
+  dragProps,
+  onGrab,
+  mood,
+  caption,
+  watching,
+  onStop,
+  onExpand,
+  onNext,
+}: {
+  dragProps: Record<string, unknown>
+  onGrab: (e: React.PointerEvent) => void
+  mood: MascotMood
+  caption: string
+  watching: boolean
+  onStop: () => void
+  onExpand: () => void
+  onNext: () => void
+}) {
+  return (
+    <motion.div
+      key="pill"
+      {...dragProps}
+      onPointerDown={onGrab}
+      data-buddy-hit
+      role="status"
+      aria-live="polite"
+      className="fixed top-3 right-3 z-30 flex w-[420px] max-w-[calc(100vw-24px)] cursor-grab items-center gap-2.5 rounded-[20px] active:cursor-grabbing border border-white/10 bg-[#16181d]/[0.92] py-2 pr-2 pl-2.5 text-white shadow-[0_18px_50px_-14px_rgba(0,0,0,0.55)] backdrop-blur-xl"
+      initial={{ opacity: 0, scale: 0.98 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.98 }}
+      transition={{ type: 'spring', bounce: 0, duration: 0.3 }}
+    >
+      <div className="relative shrink-0">
+        <Buddy size={30} mood={mood} />
+        {watching ? (
+          <span className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-[#2563eb] ring-2 ring-[#16181d]">
+            <MousePointerClick className="size-2.5" aria-hidden />
+          </span>
+        ) : null}
+      </div>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.p
+          key={caption}
+          className="line-clamp-3 min-w-0 flex-1 text-[13px] leading-snug text-white/90"
+          initial={{ opacity: 0, y: 3 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -3 }}
+          transition={{ duration: 0.16 }}
+        >
+          {caption || 'Explaining…'}
+        </motion.p>
+      </AnimatePresence>
+      <div className="flex shrink-0 items-center">
+        {watching ? (
+          <PillButton label="I did it, next step" onClick={onNext}>
+            <SkipForward className="size-4" aria-hidden />
+          </PillButton>
+        ) : null}
+        <PillButton label="Stop" onClick={onStop}>
+          <Square className="size-3.5" aria-hidden />
+        </PillButton>
+        <PillButton label="Open the panel" onClick={onExpand}>
+          <Maximize2 className="size-3.5" aria-hidden />
+        </PillButton>
+      </div>
+    </motion.div>
+  )
+}
+
+function PillButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className="grid size-8 place-items-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white active:bg-white/15"
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  )
+}
+
+/** Quick answers come back in seconds; in depth takes longer and teaches it properly. */
+function DepthSwitch({
+  value,
+  onChange,
+}: {
+  value: 'quick' | 'deep'
+  onChange: (v: 'quick' | 'deep') => void
+}) {
+  const options = [
+    { id: 'quick', label: 'Quick', hint: 'A fast, short answer' },
+    { id: 'deep', label: 'In depth', hint: 'Step by step, with diagrams and 3D' },
+  ] as const
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Answer style"
+      className="mb-2 inline-flex rounded-full border border-line bg-sunken p-0.5"
+    >
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          role="radio"
+          aria-checked={value === o.id}
+          title={o.hint}
+          className={cn(
+            'relative rounded-full px-3 py-1 text-2xs font-medium transition-colors',
+            value === o.id ? 'text-ink' : 'text-ink-3 hover:text-ink-2',
+          )}
+          onClick={() => onChange(o.id)}
+        >
+          {value === o.id ? (
+            <motion.span
+              layoutId="depth-pill"
+              className="absolute inset-0 rounded-full bg-surface shadow-sm"
+              transition={{ type: 'spring', bounce: 0, duration: 0.25 }}
+            />
+          ) : null}
+          <span className="relative">{o.label}</span>
+        </button>
+      ))}
+    </div>
   )
 }
 
@@ -625,5 +835,6 @@ function TurnView({
 
 /** A quick action's long prompt reads as its short label in the conversation. */
 function shortQuestion(question: string): string {
+  if (question.startsWith(GUIDE_PREFIX)) return 'Next step'
   return QUICK_ACTIONS.find((a) => a.prompt === question)?.label ?? question
 }

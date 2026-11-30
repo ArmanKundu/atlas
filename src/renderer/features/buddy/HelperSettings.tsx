@@ -25,6 +25,7 @@ const ON_OFF = [
 export function HelperSettings() {
   const { prefs, setPrefs } = useAppState()
   const [voice, setVoice] = useSetting('whiteboard.voice', true)
+  const [depth, setDepth] = useSetting<'quick' | 'deep'>('helper.depth', 'deep')
   const [error, setError] = useState<string | null>(null)
   const [failed, setFailed] = useState<string[]>([])
   const mac = window.atlas?.platform === 'darwin'
@@ -68,6 +69,20 @@ export function HelperSettings() {
               value={voice ? 'on' : 'off'}
               onChange={(v) => setVoice(v === 'on')}
               options={[...ON_OFF]}
+            />
+          </Row>
+          <Row
+            label="Answers"
+            hint="Quick comes back in seconds with a short answer. In depth works it out step by step with diagrams and 3D models, and takes longer."
+          >
+            <Segmented
+              label="Answers"
+              value={depth}
+              onChange={(v) => setDepth(v)}
+              options={[
+                { value: 'quick', label: 'Quick' },
+                { value: 'deep', label: 'In depth' },
+              ]}
             />
           </Row>
           <Row label="Open at login" hint="Start Atlas quietly in the menu bar when you log in.">

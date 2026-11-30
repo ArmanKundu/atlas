@@ -15,7 +15,7 @@ Phases 1 to 4, 6, and the core of 8 to 13: scaffold and security, database and p
 
 ## Not verified
 
-- **Screen helper.** Checked with made-up screenshots in the built app (marks, pointer, board card and 3D land in the right places). The menu bar icon, global shortcuts and real screen capture need Screen Recording permission and have to be tried on the Mac itself; Windows and Linux are untested. Voice stops when you pause rather than when you let go of a key.
+- **Screen helper.** Checked with made-up screenshots in the built app (pen marks, paper working, flow charts, 3D models and the click ring land in the right places). Guided steps notice a change on the real screen, which needs Screen Recording permission and has to be tried on the Mac itself; a hover effect that changes a lot of the screen can move on early. Windows and Linux are untested. Images from the web are not drawn (local-first).
 
 - **ChatGPT (Codex CLI) and Gemini CLI adapters** are written from their documented interfaces but have not been run against a real install. Their flags live in `src/main/ai/adapters/<id>/cli.ts`.
 - **API-key providers and local models** (Anthropic, OpenAI, Google, OpenRouter, Ollama, LM Studio) compile and are wired end to end, but have not been run with a real key or server.

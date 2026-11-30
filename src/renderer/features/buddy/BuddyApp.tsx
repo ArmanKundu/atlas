@@ -1,20 +1,19 @@
-import { AnimatePresence } from 'framer-motion'
+import { AnimatePresence, useMotionValue } from 'framer-motion'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   boardLesson,
   cropInPixels,
-  hasBoard,
-  placeCard,
-  rectToScreen,
+  guidePrompt,
+  MAX_GUIDE_STEPS,
+  type BusyMap,
   savedLesson,
-  screenMarks,
-  toScreen,
+  screenChange,
+  STEP_CHANGE,
   type BuddyAction,
   type BuddyInvoke,
   type Rect,
 } from '@shared/buddy'
 import type { Lesson, LessonSheet } from '@shared/lesson'
-import { Player } from '@/features/explainer/Player'
 import { prepareSheets } from '@/features/explainer/sheet-image'
 import { shareLesson } from '@/features/explainer/share'
 import { useLessonStream } from '@/features/explainer/useLessonStream'
@@ -25,14 +24,66 @@ import { useAppState } from '@/lib/app-state'
 import { call, errorMessage, subscribe } from '@/lib/ipc'
 import type { MascotMood } from '@/mascot/options'
 import { AreaSelect } from './AreaSelect'
-import { BoardCard } from './BoardCard'
-import { Panel, PANEL_WIDTH, type Listen, type Turn } from './Panel'
+import { warmVoices } from './narrator'
+import { GUIDE_PREFIX, Panel, PANEL_WIDTH, type Listen, type Turn } from './Panel'
 import { Pointer } from './Pointer'
-import { ScreenMarks } from './ScreenMarks'
+import { ScreenShow } from './ScreenShow'
 
-const CARD = { w: 540, h: 400 }
-/** A 3D model needs room to turn and read its labels. */
-const CARD_3D = { w: 760, h: 560 }
+const sleep = (ms: number): Promise<void> => new Promise((r) => window.setTimeout(r, ms))
+
+/** Which parts of the screenshot are busy (text, pictures) and which are empty, in a coarse grid. */
+async function busyMap(blob: Blob): Promise<BusyMap | null> {
+  try {
+    const cols = 48
+    const rows = 30
+    const bitmap = await createImageBitmap(blob, { resizeWidth: cols * 4, resizeHeight: rows * 4 })
+    const canvas = new OffscreenCanvas(cols * 4, rows * 4)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    ctx.drawImage(bitmap, 0, 0)
+    const { data, width } = ctx.getImageData(0, 0, cols * 4, rows * 4)
+    const lum = (x: number, y: number): number => {
+      const i = (y * width + x) * 4
+      return ((data[i] ?? 0) * 3 + (data[i + 1] ?? 0) * 6 + (data[i + 2] ?? 0)) / 10
+    }
+    const cells = new Float32Array(cols * rows)
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) {
+        // Edges inside the cell: text and pictures have many, empty background has none.
+        let edge = 0
+        for (let y = r * 4; y < r * 4 + 4; y++)
+          for (let x = c * 4; x < c * 4 + 3; x++) edge += Math.abs(lum(x, y) - lum(x + 1, y))
+        cells[r * cols + c] = Math.min(1, edge / 180)
+      }
+    return { cols, rows, cells }
+  } catch {
+    return null
+  }
+}
+
+/** A tiny greyscale picture of a screenshot, for noticing that the screen changed. */
+async function signature(bytes: Uint8Array): Promise<Uint8ClampedArray | null> {
+  try {
+    const copy = new Uint8Array(new ArrayBuffer(bytes.byteLength))
+    copy.set(bytes)
+    const bitmap = await createImageBitmap(new Blob([copy], { type: 'image/jpeg' }), {
+      resizeWidth: 120,
+      resizeHeight: 75,
+      resizeQuality: 'low',
+    })
+    const canvas = new OffscreenCanvas(120, 75)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    ctx.drawImage(bitmap, 0, 0)
+    const rgba = ctx.getImageData(0, 0, 120, 75).data
+    const grey = new Uint8ClampedArray(120 * 75)
+    for (let i = 0; i < grey.length; i++)
+      grey[i] = ((rgba[i * 4] ?? 0) * 3 + (rgba[i * 4 + 1] ?? 0) * 6 + (rgba[i * 4 + 2] ?? 0)) / 10
+    return grey
+  } catch {
+    return null
+  }
+}
 
 interface Shot {
   blob: Blob
@@ -67,8 +118,13 @@ export function BuddyApp() {
   const [lessons, setLessons] = useState<Record<string, Lesson>>({})
   const [active, setActive] = useState<string | null>(null)
   const [playKey, setPlayKey] = useState(0)
-  const [scene, setScene] = useState(0)
-  const [cardHidden, setCardHidden] = useState(false)
+  const [, setScene] = useState(0)
+  const [caption, setCaption] = useState('')
+  const [expanded, setExpanded] = useState(false)
+  const [watching, setWatching] = useState(false)
+  const [busy, setBusy] = useState<BusyMap | null>(null)
+  const dragX = useMotionValue(0)
+  const dragY = useMotionValue(0)
   const [listen, setListen] = useState<Listen>({ state: 'idle' })
   const [focusTick, setFocusTick] = useState(0)
   const [cursor, setCursor] = useState({ x: size.width / 2, y: size.height / 2 })
@@ -77,6 +133,39 @@ export function BuddyApp() {
   const sheetFor = useRef<Record<string, LessonSheet>>({})
   const providers = useRef<Record<string, string | null>>({})
   const asking = useRef<string | null>(null)
+  /** "Show me where to click": the goal and the steps done so far. */
+  const guide = useRef<{ goal: string; steps: string[] } | null>(null)
+  const pendingAsk = useRef<string | null>(null)
+
+  const [voiceOn, setVoiceOn] = useState(true)
+  const [voiceId, setVoiceId] = useState('af_heart')
+  const [kokoro, setKokoro] = useState(false)
+  /** Quick answers (fast model, short) or in depth. */
+  const [depth, setDepthState] = useState<'quick' | 'deep'>('deep')
+  const setDepth = useCallback((next: 'quick' | 'deep') => {
+    setDepthState(next)
+    void call('settings:set', { key: 'helper.depth', value: next }).catch(() => undefined)
+  }, [])
+  useEffect(() => {
+    warmVoices()
+  }, [])
+  // Settings can change in the main window while this one stays open, so read them each time.
+  useEffect(() => {
+    if (!open) return
+    void call('voice:status')
+      .then((s) => setKokoro(s === 'ready'))
+      .catch(() => setKokoro(false))
+    void call('settings:get', { key: 'whiteboard.voice' })
+      .then((v) => setVoiceOn(v !== false))
+      .catch(() => undefined)
+    void call('settings:get', { key: 'whiteboard.voiceId' })
+      .then((v) => typeof v === 'string' && setVoiceId(v))
+      .catch(() => undefined)
+    void call('settings:get', { key: 'helper.depth' })
+      .then((v) => (v === 'quick' || v === 'deep') && setDepthState(v))
+      .catch(() => undefined)
+  }, [open])
+  const voice = useMemo(() => ({ on: voiceOn, kokoro, voiceId }), [voiceOn, kokoro, voiceId])
 
   useEffect(() => {
     const onResize = (): void => setSize({ width: window.innerWidth, height: window.innerHeight })
@@ -85,7 +174,10 @@ export function BuddyApp() {
   }, [])
 
   // Where the screenshot sits in this window: the whole screen, or the part that was picked.
-  const shotArea: Rect = area ?? { x: 0, y: 0, w: size.width, h: size.height }
+  const shotArea: Rect = useMemo(
+    () => area ?? { x: 0, y: 0, w: size.width, h: size.height },
+    [area, size],
+  )
 
   /* ---------- the lesson stream ---------- */
 
@@ -93,6 +185,13 @@ export function BuddyApp() {
     const id = asking.current
     if (!id) return
     providers.current[id] = provider
+    // A guided answer: remember the step so the next one can follow on from it.
+    if (lesson.guide && !lesson.guide.done) {
+      const last = lesson.scenes[lesson.scenes.length - 1]
+      const step = (last?.pointLabel || last?.say || 'the step shown').slice(0, 200)
+      const steps = [...(guide.current?.steps ?? []), step]
+      guide.current = steps.length <= MAX_GUIDE_STEPS ? { goal: lesson.guide.goal, steps } : null
+    } else guide.current = null
     setLessons((all) => ({ ...all, [id]: lesson }))
     setTurns((all) =>
       all.map((t) =>
@@ -142,62 +241,6 @@ export function BuddyApp() {
 
   const lesson = active ? (lessons[active] ?? null) : null
   const live = streaming && active === asking.current
-  const board = useMemo(() => (lesson ? boardLesson(lesson) : null), [lesson])
-
-  /* ---------- what is on the screen now ---------- */
-
-  const current = lesson?.scenes[Math.min(scene, (lesson?.scenes.length ?? 1) - 1)] ?? null
-  const marks = useMemo(() => {
-    if (!lesson) return []
-    let out: ReturnType<typeof screenMarks> = []
-    for (const s of lesson.scenes.slice(0, scene + 1)) {
-      if (s.clear) out = []
-      out = [...out, ...screenMarks(s)]
-    }
-    return out
-  }, [lesson, scene])
-  const point = useMemo(() => {
-    if (!lesson) return null
-    for (let i = Math.min(scene, lesson.scenes.length - 1); i >= 0; i--) {
-      const p = lesson.scenes[i]?.point
-      if (p)
-        return {
-          at: toScreen(p, shotArea),
-          label: i === scene ? (lesson.scenes[i]?.pointLabel ?? '') : '',
-        }
-    }
-    return null
-    // shotArea is derived from area and size.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lesson, scene, area, size])
-  const showBoard = !!lesson && !cardHidden && lesson.scenes.slice(0, scene + 1).some(hasBoard)
-  // The card is placed when it first appears in an answer, clear of everything the tutor marks
-  // or points at in the scenes written so far, then stays put (it can be dragged).
-  const [cardAt, setCardAt] = useState({ x: 24, y: 52 })
-  const card = useMemo(() => {
-    const want = lesson?.scenes.some((s) => s.model) ? CARD_3D : CARD
-    return {
-      w: Math.min(want.w, size.width - PANEL_WIDTH - 72),
-      h: Math.min(want.h, size.height - 80),
-    }
-  }, [lesson, size])
-  const placedFor = useRef<string | null>(null)
-  useEffect(() => {
-    const key = `${active}-${playKey}`
-    if (!showBoard || !lesson || placedFor.current === key) return
-    placedFor.current = key
-    const avoid: Rect[] = []
-    for (const s of lesson.scenes) {
-      for (const m of screenMarks(s)) avoid.push(rectToScreen(m.at, shotArea))
-      if (s.point) {
-        const p = toScreen(s.point, shotArea)
-        avoid.push({ x: p.x - 40, y: p.y - 30, w: 260, h: 90 })
-      }
-    }
-    setCardAt(placeCard(card, size, avoid, PANEL_WIDTH + 24))
-    // shotArea is derived from area and size.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showBoard, lesson, active, playKey, size, area, card])
 
   /* ---------- screenshots ---------- */
 
@@ -214,6 +257,18 @@ export function BuddyApp() {
     })
     setNeedsPermission(!bytes)
   }, [])
+
+  // Where the screen is empty, so the paper goes there and not over their work.
+  useEffect(() => {
+    if (!shot) return
+    let cancelled = false
+    void busyMap(shot.blob).then((map) => {
+      if (!cancelled) setBusy(map)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [shot])
 
   /** The screenshot, cropped to the picked part, as a sheet and a gridded file for the AI. */
   const prepare = useCallback(async (): Promise<Prepared | null> => {
@@ -263,6 +318,7 @@ export function BuddyApp() {
         {
           id,
           question,
+          guide: question.startsWith(GUIDE_PREFIX),
           status: 'thinking',
           answer: '',
           spoken: [],
@@ -274,7 +330,9 @@ export function BuddyApp() {
       ])
       setActive(id)
       setScene(0)
-      setCardHidden(false)
+      setCaption('')
+      setExpanded(false)
+      setWatching(false)
       setPlayKey((k) => k + 1)
       asking.current = id
       try {
@@ -306,6 +364,7 @@ export function BuddyApp() {
             checks: false,
             sheetPages: 1,
             screen: true,
+            quick: depth === 'quick',
           },
           null,
         )
@@ -316,7 +375,7 @@ export function BuddyApp() {
         )
       }
     },
-    [prepare, stream, turns, features.models3d],
+    [prepare, stream, turns, features.models3d, depth],
   )
 
   // The answer finished being written: let the next question in.
@@ -370,6 +429,8 @@ export function BuddyApp() {
     listening.current?.stop()
     stream.cancel()
     asking.current = null
+    guide.current = null
+    setWatching(false)
     setOpen(false)
     setSelecting(false)
     setActive(null)
@@ -377,7 +438,6 @@ export function BuddyApp() {
     void call('buddy:hide')
   }, [stream])
 
-  const pending = useRef<BuddyInvoke | null>(null)
   const onInvoked = useCallback(
     (invoke: BuddyInvoke) => {
       const fresh = !open
@@ -393,15 +453,18 @@ export function BuddyApp() {
       setSelecting(invoke.mode === 'select' && !!invoke.shot)
       if (invoke.mode === 'ask' || invoke.mode === 'open') setFocusTick((n) => n + 1)
       if (invoke.mode === 'voice' && invoke.shot) void startListening()
-      if (invoke.mode === 'explain' && invoke.shot) pending.current = invoke
+      if (invoke.mode === 'explain' && invoke.shot)
+        pendingAsk.current =
+          'Explain what I am looking at, simply, and point at the important parts.'
     },
     [open, stream, takeShot, startListening],
   )
-  // "Explain my screen" asks as soon as the new screenshot is in place.
+  // "Explain my screen", and each guided next step, ask as soon as the new screenshot is in place.
   useEffect(() => {
-    if (!pending.current || !shot) return
-    pending.current = null
-    void ask('Explain what I am looking at, simply, and point at the important parts.')
+    if (!pendingAsk.current || !shot) return
+    const question = pendingAsk.current
+    pendingAsk.current = null
+    void ask(question)
   }, [shot, ask])
 
   useEffect(() => subscribe('buddy:invoked', onInvoked), [onInvoked])
@@ -437,7 +500,7 @@ export function BuddyApp() {
     }
     const onMove = (e: MouseEvent): void => {
       const el = document.elementFromPoint(e.clientX, e.clientY)
-      setHit(!!el?.closest('[data-buddy-hit]'))
+      setHit(!!el?.closest('[data-buddy-hit]') || document.body.dataset.dragging === '1')
     }
     window.addEventListener('mousemove', onMove)
     return () => window.removeEventListener('mousemove', onMove)
@@ -524,7 +587,57 @@ export function BuddyApp() {
     setTurns((all) =>
       all.map((t) => (t.id === active && t.status === 'playing' ? { ...t, status: 'done' } : t)),
     )
-  }, [active])
+    // Atlas showed where to click: wait for the student to do it.
+    const done = active ? lessons[active] : null
+    if (done?.guide && !done.guide.done && guide.current && done.scenes.at(-1)?.click)
+      setWatching(true)
+  }, [active, lessons])
+
+  /** The student did the step (or said so): look again and ask for the next one. */
+  const nextStep = useCallback(
+    (bytes: Uint8Array | null) => {
+      const g = guide.current
+      setWatching(false)
+      if (!g || !shot) return
+      pendingAsk.current = guidePrompt(GUIDE_PREFIX, g.goal, g.steps)
+      takeShot(bytes, shot.display)
+    },
+    [shot, takeShot],
+  )
+
+  // While waiting, glance at the screen now and then; when it changes, the student did the step.
+  useEffect(() => {
+    if (!watching) return
+    let stop = false
+    void (async () => {
+      let base: Uint8ClampedArray | null = null
+      const started = Date.now()
+      while (!stop && Date.now() - started < 5 * 60_000) {
+        const { shot: bytes } = await call('buddy:capture').catch(() => ({ shot: null }))
+        if (stop) return
+        const sig = bytes ? await signature(bytes) : null
+        if (sig && !base) base = sig
+        else if (sig && base && screenChange(base, sig) > STEP_CHANGE) {
+          // Let the page finish changing before looking properly.
+          await sleep(900)
+          if (stop) return
+          const fresh = await call('buddy:capture').catch(() => ({ shot: null }))
+          if (!stop) nextStep(fresh.shot ?? bytes)
+          return
+        }
+        await sleep(700)
+      }
+      if (!stop) setWatching(false)
+    })()
+    return () => {
+      stop = true
+    }
+  }, [watching, nextStep])
+
+  const skipToNext = useCallback(async () => {
+    const { shot: bytes } = await call('buddy:capture').catch(() => ({ shot: null }))
+    nextStep(bytes)
+  }, [nextStep])
 
   /* ---------- drawing ---------- */
 
@@ -535,18 +648,22 @@ export function BuddyApp() {
         ? 'Working out what you said…'
         : turns.some((t) => t.status === 'thinking')
           ? 'Thinking about your screen…'
-          : current && turns.find((t) => t.id === active)?.status === 'playing'
-            ? current.title || 'Explaining'
-            : needsPermission
-              ? 'I need permission to see your screen'
-              : 'Ask me anything about your screen'
+          : watching
+            ? 'Waiting for you to click'
+            : turns.find((t) => t.id === active)?.status === 'playing'
+              ? lesson?.title || 'Explaining'
+              : needsPermission
+                ? 'I need permission to see your screen'
+                : 'Ask me anything about your screen'
   const mood: MascotMood =
     listen.state !== 'idle' || turns.some((t) => t.status === 'thinking')
       ? 'thinking'
       : turns[turns.length - 1]?.status === 'error'
         ? 'concerned'
         : 'happy'
-  const talking = !!current && turns.find((t) => t.id === active)?.status === 'playing'
+  const activeTurn = turns.find((t) => t.id === active)
+  const performing = !!lesson && !!active && activeTurn?.status !== 'error'
+  const collapsed = !expanded && (activeTurn?.status === 'playing' || watching)
 
   if (!open) return null
 
@@ -560,36 +677,25 @@ export function BuddyApp() {
         />
       ) : null}
 
-      {lesson && active ? (
-        <ScreenMarks marks={marks} area={shotArea} size={{ w: size.width, h: size.height }} />
-      ) : null}
-
-      {board && active ? (
-        <BoardCard
-          at={cardAt}
-          size={card}
-          shown={showBoard}
-          title={board.title || 'Board'}
-          onClose={() => setCardHidden(true)}
-        >
-          <Player
-            key={`${active}-${playKey}`}
-            lesson={board}
-            live={live}
-            onScene={setScene}
-            onEnded={ended}
-            tutor={false}
-            models3d={features.models3d}
-          />
-        </BoardCard>
-      ) : null}
-
-      <Pointer
-        target={point?.at ?? cursor}
-        label={point?.label ?? ''}
-        mood={mood}
-        talking={talking}
-      />
+      {performing && lesson ? (
+        <ScreenShow
+          key={`${active}-${playKey}`}
+          lesson={lesson}
+          live={live}
+          area={shotArea}
+          size={size}
+          avoid={{ x: size.width - PANEL_WIDTH - 12, y: 12, w: PANEL_WIDTH, h: size.height - 24 }}
+          voice={voice}
+          busy={busy}
+          start={cursor}
+          mood={mood}
+          onScene={setScene}
+          onCaption={setCaption}
+          onEnded={ended}
+        />
+      ) : (
+        <Pointer target={cursor} label="" mood={mood} talking={false} />
+      )}
 
       <AnimatePresence>
         {!selecting ? (
@@ -617,7 +723,8 @@ export function BuddyApp() {
             onReplay={(id) => {
               setActive(id)
               setScene(0)
-              setCardHidden(false)
+              setExpanded(false)
+              setWatching(false)
               setPlayKey((k) => k + 1)
               setTurns((all) => all.map((t) => (t.id === id ? { ...t, status: 'playing' } : t)))
             }}
@@ -627,6 +734,8 @@ export function BuddyApp() {
                   t.id === active && t.status === 'playing' ? { ...t, status: 'done' } : t,
                 ),
               )
+              guide.current = null
+              setWatching(false)
               setActive(null)
             }}
             onCopy={(text) => void call('buddy:copy', { text })}
@@ -634,6 +743,15 @@ export function BuddyApp() {
             onShare={(id) => void share(id)}
             onOpenAtlas={(hash) => void call('buddy:openMain', { hash: hash ?? '' })}
             onClose={close}
+            collapsed={collapsed}
+            caption={caption}
+            watching={watching}
+            onExpand={() => setExpanded(true)}
+            onNext={() => void skipToNext()}
+            depth={depth}
+            onDepth={setDepth}
+            dragX={dragX}
+            dragY={dragY}
           />
         ) : null}
       </AnimatePresence>
