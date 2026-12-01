@@ -833,6 +833,7 @@ These papers are shared with other students, so none of them should pass for a r
 ### D-070b Figures, past questions as printed, real distractors, flames (2026-12-01)
 
 The owner found the multiple-choice options "obviously AI" and wanted VCAA-style diagrams.
+
 - **Figures.** The AI can now draw `chart` (line, scatter with least-squares line, bar, column,
   histogram), `network` (weighted or directed, General Mathematics) and `diagram` (SVG for
   apparatus, cells, pathways) blocks, beside the existing `graph` and `energy`. Charts and networks
@@ -848,3 +849,22 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
 - **Flames on every paper.** Every question heading carries [easy]/[medium]/[hard] (MC included).
   Past questions take theirs from the examiner report: share correct (MC) or average as a
   percentage of the marks; at least 70% is easy, at least 45% medium, below that hard.
+
+### D-070c Units, Contour-style marking guides, Year 12 booklet patterns (2026-12-01)
+
+- **Units.** Each subject has a Units choice (Units 1 & 2, Units 3 & 4, Units 1–4), stored in the
+  existing `unitRange` column (`src/shared/units.ts`). The AI's student context names the units
+  and keeps to their content. The exam builder takes the subject's units (and can change them per
+  paper): a Units 1 & 2 paper uses the Units 3 & 4 layout titled "… Units 1 & 2", the way tutoring
+  companies set Year 11 mocks, and is all new questions because past VCAA papers are Units 3 & 4;
+  Units 1–4 puts about a quarter of the marks on Units 1 & 2. Specs without units keep their old
+  fingerprints.
+- **Marking guides.** After studying the owner's tutoring booklets (their exams copy the VCAA
+  layout; their marking guides are the real strength), solutions for parts of 2+ marks now add a
+  Mark | Marking point table, allowable variations, common errors with the mark lost, and the
+  CAS command on tech-active papers, before the examiner's comment.
+- **Year 12 booklets.** A second batch of Units 3 & 4 booklets added: practice grouped as skill
+  building by learning objective → application → combined → extension, difficulty on every
+  practice question, "Inspired by VCAA …" only when true, and a `tech` callout ("Calculator
+  commands") for TI-Nspire and ClassPad steps followed by a tech-active question. Patterns only,
+  in `docs/house-style.md`; no booklet content is in the repo.

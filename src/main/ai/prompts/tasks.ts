@@ -62,7 +62,12 @@ When the specification names the sections and their headings, use exactly those 
 Rules: every question starts with a "### Question N" heading; in written sections the heading carries the question's total marks, and every part ends its line with its marks in brackets; a question with no parts ends with its marks in brackets. Leave out a section that has no questions. Restart numbering in each section.
 ${EXAM_STYLE}
 ===SOLUTIONS===
-<a solutions booklet in Markdown with the same "## Section" headings as the paper and a "### Question N" heading for each question, then for each part its label in bold and a worked solution. End each written question's solution with a short "> [!examiner] Examiner's comment" box: what a full-mark answer needed and the most common way students lose marks>
+<a solutions booklet in Markdown with the same "## Section" headings as the paper and a "### Question N" heading for each question, then for each part its label in bold and a worked solution. After each part's worked solution of 2 or more marks, add a marking table as tutors' guides do:
+| Mark | Marking point |
+|---|---|
+| M1 | what earns the method mark |
+| A1 | what earns the answer mark |
+then "**Allowable variations:**" (equivalent forms that still get full marks) and "**Common errors:**" (each mistake with the mark it loses, like "Forgetting the chain rule factor: lose M1"). On papers where technology is allowed, add "**CAS:**" with the TI-Nspire and ClassPad command that checks the answer, like solve(f(x)=0, x). End each written question's solution with a short "> [!examiner] Examiner's comment" box: what a full-mark answer needed and the most common way students lose marks>
 ${SOLUTION_STYLE}
 For multiple-choice questions give the answer letter in bold and one line on why it is right and the most tempting wrong option is wrong.`,
 

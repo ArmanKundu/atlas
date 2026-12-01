@@ -27,6 +27,7 @@ export const CALLOUTS = {
   discussion: { label: 'Discussion', tone: 'pink' },
   solution: { label: 'Solution', tone: 'solution' },
   examiner: { label: "Examiner's comment", tone: 'navy' },
+  tech: { label: 'Calculator commands', tone: 'blue' },
 } as const
 
 export type CalloutKind = keyof typeof CALLOUTS
@@ -43,6 +44,8 @@ const ALIASES: Record<string, CalloutKind> = {
   sim: 'simulation',
   lab: 'simulation',
   map: 'mindmap',
+  calculator: 'tech',
+  cas: 'tech',
 }
 
 /** Reads `[!kind] heading` at the start of a blockquote. Null when it is a plain quote. */
@@ -177,6 +180,8 @@ export const NOTES_STYLE = `Lay the notes out like a well-made study booklet:
 - Split the topic into sections "## A. <section>", "## B. <section>", and sub-sections "### <sub-section>".
 - In each sub-section follow this order where it fits: a context box, an exploration box, a definition box, a worked example box, a yourturn box, then a reminder, tip or misconception box, and end the section with a takeaways box.
 - End with "## Summary": the definition boxes again in short, and a recall box.
+- For a Year 12 booklet that teaches a whole topic, follow the teaching sections with practice sections the way tutoring booklets do: "## Skill building questions" grouped by learning objective ("### Learning objective 1"), then "## Application questions" in exam-style contexts, "## Combined questions" that mix this topic with earlier ones, and "## Extension questions". Give each practice question a heading "#### Question N (2 marks) [easy]" so its difficulty shows, and note a question modelled on a past paper as "*Inspired by the VCAA <year> exam*" only when it truly is.
+- In maths subjects with a calculator, add tech skills where a calculator method helps: a "> [!tech] <what it does>" box giving the TI-Nspire and ClassPad steps (one bullet each), then a question tagged "*Tech-active*" that uses it.
 ${BOX_RULE}
 ${MATHS_RULE}
 ${TABLE_RULE}

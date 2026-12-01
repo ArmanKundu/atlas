@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { ExamPaper } from '@/features/exam/ExamPaper'
-import { formatById } from '@shared/vcaa-format'
+import { formatForSpec, type ExamSpec } from '@shared/vcaa-format'
 import { db, useLive } from '@/lib/api'
 
 /**
@@ -51,7 +51,7 @@ export function PrintExam() {
       colour={subject.data?.colour}
       minutes={Number((exam.data.config as { minutes?: number }).minutes ?? 60)}
       solutions={solutions}
-      format={formatById((exam.data.config as { spec?: { formatId?: string } }).spec?.formatId)}
+      format={formatForSpec((exam.data.config as { spec?: ExamSpec }).spec)}
     />
   )
 }

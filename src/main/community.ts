@@ -18,7 +18,7 @@ import { subjectKeyFor } from '@shared/papers'
 import {
   EXAM_TAG,
   fingerprintTag,
-  formatById,
+  formatForSpec,
   formatTitle,
   readSharedExam,
   writeSharedExam,
@@ -934,7 +934,7 @@ export class CommunityLibrary {
     const space = spaceId ?? (await this.defaultSpaceId())
     if (!space) throw new AtlasError('bad_request', 'Join a space in the Shared library first.')
     const subject = exam['subjectId'] ? db.get('subjects', String(exam['subjectId'])) : undefined
-    const format = formatById(spec.formatId)
+    const format = formatForSpec(spec)
     const title = String(exam['title'])
     const card = await this.publish({
       kind: 'note',

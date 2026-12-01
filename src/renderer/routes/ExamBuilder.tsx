@@ -16,8 +16,8 @@ import {
 } from '@shared/exam-compose'
 import {
   defaultSpec,
-  formatById,
   formatMarks,
+  formatForSpec,
   formatTitle,
   formatsForSubject,
   scaleSections,
@@ -34,6 +34,7 @@ import { Button, IconButton } from '@/design/Button'
 import { Badge, Field, Input, Select, Textarea } from '@/design/Form'
 import { Card, Page, PageHeader } from '@/design/Page'
 import { Segmented } from '@/design/Segmented'
+import { UNIT_FOCI, readUnits, type UnitFocus } from '@shared/units'
 import { EmptyState, ErrorState } from '@/design/States'
 import { useToast } from '@/design/Toast'
 import { ExamPaper } from '@/features/exam/ExamPaper'
@@ -109,6 +110,8 @@ export function ExamBuilder() {
   const [concepts, setConcepts] = useState('')
   const [difficulty, setDifficulty] = useState<Difficulty>('exam')
   const [sources, setSources] = useState<SourceMix>('mix')
+  /** Chosen units; null follows the subject's own setting. */
+  const [unitChoice, setUnitChoice] = useState<UnitFocus | null>(null)
   const [activeId, setActiveId] = useState<string | null>(params.get('exam'))
   const [tab, setTab] = useState<'paper' | 'solutions'>('paper')
   const [found, setFound] = useState<{ card: SharedCard; spec: ExamSpec } | null>(null)
@@ -120,9 +123,14 @@ export function ExamBuilder() {
     // A new subject starts from its first paper and no topics.
     setFormatId('')
     setTopics([])
+    setUnitChoice(null)
     setRememberedSubject(id)
     setParams({ subject: id }, { replace: true })
   }
+
+  const units: UnitFocus = unitChoice ?? readUnits(subject?.unitRange) ?? '34'
+  // Past papers in the bank are Units 3 and 4 exams, so a Units 1 and 2 paper is all new.
+  const effectiveSources: SourceMix = units === '12' ? 'new' : sources
 
   const topicOptions = useMemo(() => {
     const all = (bank.data?.topics ?? []).filter((t) => !t.notRequired)
@@ -169,8 +177,9 @@ export function ExamBuilder() {
       topics: topicOptions.filter((o) => topics.includes(o.topic.id)).map((o) => o.topic.title),
       concepts,
       difficulty,
-      sources,
+      sources: effectiveSources,
       sections,
+      units,
       writingMinutes:
         length === 'full'
           ? format.writingMinutes
@@ -178,7 +187,7 @@ export function ExamBuilder() {
             ? custom.minutes
             : scaledMinutes(format, marks),
     }
-  }, [format, length, custom, topics, topicOptions, concepts, difficulty, sources])
+  }, [format, length, custom, topics, topicOptions, concepts, difficulty, effectiveSources, units])
 
   const fingerprint = spec ? specFingerprint(spec) : null
   const totalMarks = spec?.sections.reduce((n, s) => n + s.marks, 0) ?? 0
@@ -363,7 +372,7 @@ export function ExamBuilder() {
 
   const activeSubject = subjects.find((s) => s.id === active?.subjectId)
   const activeSpec = active ? configOf(active).spec : undefined
-  const activeFormat = formatById(activeSpec?.formatId)
+  const activeFormat = formatForSpec(activeSpec)
 
   return (
     <Page>
@@ -384,6 +393,14 @@ export function ExamBuilder() {
               </Select>
             </Field>
 
+            <Field label="Units">
+              <Segmented
+                label="Units"
+                value={units}
+                onChange={setUnitChoice}
+                options={UNIT_FOCI.map((u) => ({ value: u.value, label: u.label }))}
+              />
+            </Field>
             {formats.length > 1 ? (
               <Field label="Paper">
                 <Segmented
@@ -529,11 +546,15 @@ export function ExamBuilder() {
             {format ? (
               <Field
                 label="Questions from"
-                hint={`${bankCount} past question${bankCount === 1 ? '' : 's'} in your bank${topics.length ? ' for these topics' : ''}.`}
+                hint={
+                  units === '12'
+                    ? 'Past VCAA papers are Units 3 and 4 exams, so a Units 1 and 2 paper is all new questions.'
+                    : `${bankCount} past question${bankCount === 1 ? '' : 's'} in your bank${topics.length ? ' for these topics' : ''}.`
+                }
               >
                 <Segmented
                   label="Questions from"
-                  value={sources}
+                  value={effectiveSources}
                   onChange={setSources}
                   options={[
                     { value: 'mix', label: 'Both' },
@@ -580,7 +601,7 @@ export function ExamBuilder() {
             </Button>
             {build.pending ? (
               <p className="text-ink-3">
-                {sources === 'past'
+                {effectiveSources === 'past'
                   ? 'Picking past questions…'
                   : 'Writing new questions can take a minute or two.'}
               </p>

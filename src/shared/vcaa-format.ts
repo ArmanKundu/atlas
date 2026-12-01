@@ -1,3 +1,4 @@
+import { unitCourse, unitLabel, type UnitFocus } from './units'
 /**
  * The shape of each current VCE written examination, so a practice paper can be laid out the same
  * way: which books there are, reading and writing time, approved and supplied materials, the
@@ -508,6 +509,22 @@ export function formatById(id: string | null | undefined): ExamFormat | null {
   return EXAM_FORMATS.find((f) => f.id === id) ?? null
 }
 
+/**
+ * The format as a paper for the chosen units: a Units 1 and 2 paper keeps the Units 3 and 4 layout
+ * (as Year 11 mock exams do) but is named "Mathematical Methods Units 1 & 2" on its cover.
+ */
+export function formatForUnits(
+  f: ExamFormat | null,
+  units: UnitFocus | undefined,
+): ExamFormat | null {
+  if (!f || !units || units === '34') return f
+  return { ...f, subject: `${f.subject} ${unitLabel(units)}` }
+}
+
+/** The format a saved spec was made for, named for its units. */
+export const formatForSpec = (spec: Partial<ExamSpec> | null | undefined): ExamFormat | null =>
+  formatForUnits(formatById(spec?.formatId), spec?.units)
+
 /** The formats a subject can sit, by its name; empty when VCAA has no written exam modelled. */
 export function formatsForSubject(subjectName: string): ExamFormat[] {
   const key = subjectKeyFor(subjectName) ?? (/biolog/i.test(subjectName) ? 'biology' : null)
@@ -538,6 +555,8 @@ export interface ExamSpec {
   /** Section sizes the student chose; defaults to the format's. */
   sections: { letter: string; questions: number; marks: number }[]
   writingMinutes: number
+  /** Which units the paper covers; missing means Units 3 and 4 (papers made before this). */
+  units?: UnitFocus
 }
 
 export function defaultSpec(f: ExamFormat): ExamSpec {
@@ -582,6 +601,8 @@ export function canonicalSpec(spec: ExamSpec): string {
     s: spec.sources,
     x: spec.sections.map((s) => `${s.letter}:${s.questions}:${s.marks}`),
     m: spec.writingMinutes,
+    // Only papers outside Units 3 and 4 carry it, so older fingerprints stay the same.
+    ...(spec.units && spec.units !== '34' ? { u: spec.units } : {}),
   })
 }
 
@@ -680,7 +701,8 @@ export function specPrompt(f: ExamFormat, spec: ExamSpec, bankCount: number): st
     f.reference
       ? `Students have the ${f.reference}; refer to it where an official paper would.`
       : '',
-    `Topics: ${spec.topics.length ? spec.topics.join('; ') : 'the whole Units 3 and 4 course'}.`,
+    `Units: ${unitCourse(spec.units ?? '34')}.`,
+    spec.topics.length ? `Topics: ${spec.topics.join('; ')}.` : '',
     spec.concepts.trim() ? `Stress these concepts and skills: ${spec.concepts.trim()}.` : '',
     `Difficulty: ${spec.difficulty === 'easier' ? 'a little easier than the real exam, for building confidence' : spec.difficulty === 'harder' ? 'harder than the real exam, like the hardest questions of past papers' : 'the same as the real exam: a spread from routine to discriminating'}.`,
     bankCount > 0

@@ -13,9 +13,11 @@ import {
 } from 'lucide-react'
 import { MASTERY_LABELS, topicMastery, type MasteryLevel, type TopicMastery } from '@shared/mastery'
 import { SUBJECT_COLOURS, SUBJECT_KINDS, type Subject } from '@shared/models'
+import { UNIT_FOCI, readUnits, unitRangeOf } from '@shared/units'
 import { Button, IconButton } from '@/design/Button'
 import { Field, Input, Select, SubjectDot } from '@/design/Form'
 import { Card, Section } from '@/design/Page'
+import { Segmented } from '@/design/Segmented'
 import { EmptyState } from '@/design/States'
 import { ChatView } from '@/features/chat/ChatView'
 import { FlashcardsView } from '@/features/flashcards/FlashcardsView'
@@ -326,6 +328,20 @@ function Overview({ subject }: { subject: Subject }) {
                     </option>
                   ))}
                 </Select>
+              </Field>
+              <Field
+                label="Units"
+                className="col-span-2"
+                hint="The AI keeps to these units, and the exam builder makes papers for them."
+              >
+                <Segmented
+                  label="Units"
+                  value={readUnits(subject.unitRange) ?? '34'}
+                  onChange={(focus) =>
+                    void db.update('subjects', subject.id, { unitRange: unitRangeOf(focus) })
+                  }
+                  options={UNIT_FOCI.map((u) => ({ value: u.value, label: u.label }))}
+                />
               </Field>
               <div className="col-span-2">
                 <p className="mb-1.5 font-medium">Colour</p>

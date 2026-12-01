@@ -45,12 +45,29 @@ left, bold heading beside it. Markdown: a blockquote whose first line is `[!kind
 | mindmap             | navy              | the section as a nested bullet map    |
 | discussion          | pink              | open question                         |
 | solution            | brand red outline | Trigger / Solve working               |
+| tech                | blue              | calculator commands (TI, ClassPad)    |
 
 Sampled colours: brand red `#b93d3f`, ink `#212121`, navy `#0c3166`, orange `#f08300`, blue
 `#007aff` (fill `#f8fbff`), formula blue `#005cbf`, green `#419b6d`, yellow `#ffc000`, purple
 `#a266ab`, pink `#ff527f`, rule grey `#dde3e8`.
 
-## Maths
+## Year 12 booklets (Units 3 and 4)
+
+Studied from a second batch of tutoring booklets (Chemistry, Methods and Specialist 3/4 class
+booklets with their homework solutions, December 2026). Same frame and boxes as above, plus:
+
+- Sections are lettered pills with the section's marks ("A · Skill Building Questions · 27 marks").
+  Sub-sections are banners named after the learning objective ("Learning objective 1.1.1") with a
+  one-line tinted strip saying what it covers.
+- Practice runs skill building (by learning objective) → application → combined (mixes earlier
+  topics) → extension, then an exam-skills section of past-paper-style questions marked
+  "Inspired by VCAA … Exam 1 2016" with a timing box ("Mastery: 20 marks, 25 minutes").
+- Difficulty per question as one to three chilli icons beside the heading (Atlas: flames).
+- A "Tech Skills" section: calculator-command boxes with the same steps for TI, Casio and
+  Mathematica side by side, then questions tagged with a "Tech-active" pill.
+- Every question block ends with a "Space for notes" panel.
+- Homework solutions keep the question layout and put the answer in a red-outlined box under each
+  part: maths as Trigger / Solve with (1A) codes, science as bullets each ending "(1 mark)".
 
 - Key results centred on their own line; multi-step working aligned on `=`, one step per line.
 - Functions upright (sin, cosec, sec, cot); exact values as fractions and surds; radians.

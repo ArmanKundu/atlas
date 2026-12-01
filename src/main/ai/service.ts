@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { readUnits, unitContext } from '@shared/units'
 import { AtlasError } from '@shared/errors'
 import {
   AiConfigSchema,
@@ -471,6 +472,9 @@ export class AiService {
       subject
         ? `Subject for this conversation: ${String(subject['name'])}${subject['code'] ? ` (${String(subject['code'])})` : ''}.`
         : 'No single subject is selected for this conversation.',
+      ...(subject && readUnits(subject['unitRange'] as string | null)
+        ? [unitContext(readUnits(subject['unitRange'] as string | null) ?? '34')]
+        : []),
       `Today is ${new Date().toDateString()}.`,
     ]
     if (memories.length) lines.push('What you know about this student:', ...memories)

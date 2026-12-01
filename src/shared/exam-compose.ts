@@ -13,7 +13,7 @@ import {
   type BankAttempt,
   type BankQuestion,
 } from './bank-exam'
-import { formatTitle, type ExamFormat, type ExamSpec } from './vcaa-format'
+import { formatForUnits, formatTitle, type ExamFormat, type ExamSpec } from './vcaa-format'
 
 /** One question ready to place: its body without the "### Question n" line. */
 export interface PlacedQuestion {
@@ -374,5 +374,6 @@ export function composeExam(
 export function examTitle(format: ExamFormat, spec: ExamSpec): string {
   const topics = spec.topics.slice(0, 2).join(', ')
   const more = spec.topics.length > 2 ? ` +${spec.topics.length - 2}` : ''
-  return `${formatTitle(format)} practice exam${topics ? `: ${topics}${more}` : ''}`
+  const named = formatForUnits(format, spec.units) ?? format
+  return `${formatTitle(named)} practice exam${topics ? `: ${topics}${more}` : ''}`
 }
