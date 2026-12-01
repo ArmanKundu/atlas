@@ -829,3 +829,22 @@ oval grid, A–D or A–E) when the real paper has one. The long disclaimer beca
 the copyright line sits: "Atlas practice exam · not a VCAA examination". Still never copied:
 VCAA's crest, "Victorian Certificate of Education", "© VCAA", or the Data Book and Formula Sheet.
 These papers are shared with other students, so none of them should pass for a real VCAA document.
+
+### D-070b Figures, past questions as printed, real distractors, flames (2026-12-01)
+
+The owner found the multiple-choice options "obviously AI" and wanted VCAA-style diagrams.
+- **Figures.** The AI can now draw `chart` (line, scatter with least-squares line, bar, column,
+  histogram), `network` (weighted or directed, General Mathematics) and `diagram` (SVG for
+  apparatus, cells, pathways) blocks, beside the existing `graph` and `energy`. Charts and networks
+  are JSON checked by zod (`src/shared/figures.ts`); SVG goes through an allow-list of elements and
+  attributes, with scripts, events and outside links dropped. In papers they print in black ink.
+- **Past questions as printed.** Bank text is often scrambled and loses its diagrams, so a past
+  question with page regions is shown as crops of the original VCAA pages (`crop` block), with the
+  old "Question n" line trimmed because the practice paper renumbers it. The PDF print waits for
+  the crops (30 s at most). The crops come from the student's own library and are never shared.
+- **Distractor rules.** The exam prompt now asks for distractors that each come from one specific
+  mistake, alike in form and length, numeric options ascending, no "all/none of the above", and
+  correct letters spread out; about a third of questions should carry a figure.
+- **Flames on every paper.** Every question heading carries [easy]/[medium]/[hard] (MC included).
+  Past questions take theirs from the examiner report: share correct (MC) or average as a
+  percentage of the marks; at least 70% is easy, at least 45% medium, below that hard.

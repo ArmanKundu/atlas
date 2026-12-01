@@ -41,7 +41,10 @@ function Crop({ sourceId, region, width }: { sourceId: string; region: Region; w
   if (pdf.status === 'failed')
     return <p className="text-ink-3">The page could not be drawn. Import the file again.</p>
   return (
-    <div className={cn('relative', !drawn && 'min-h-20')}>
+    <div
+      className={cn('relative', !drawn && 'min-h-20')}
+      data-crop-pending={drawn ? undefined : ''}
+    >
       {drawn ? null : <Skeleton className="absolute inset-0" />}
       <canvas
         ref={canvas}

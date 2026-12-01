@@ -29,9 +29,16 @@ export function PrintExam() {
   const ready = !exam.loading && !subject.loading
   useEffect(() => {
     if (!ready) return
-    void document.fonts.ready.then(() =>
-      requestAnimationFrame(() => (document.title = 'atlas-print-ready')),
-    )
+    // Past questions are crops drawn from their PDFs; wait for them (at most 30 s).
+    const started = Date.now()
+    const done = (): void => {
+      if (document.querySelector('[data-crop-pending]') && Date.now() - started < 30_000) {
+        window.setTimeout(done, 200)
+        return
+      }
+      requestAnimationFrame(() => (document.title = 'atlas-print-ready'))
+    }
+    void document.fonts.ready.then(() => window.setTimeout(done, 300))
   }, [ready])
 
   if (!exam.data || !ready) return null

@@ -10,6 +10,7 @@ import 'katex/dist/contrib/mhchem.mjs'
 import { CALLOUTS, readCallout, type CalloutKind } from '@shared/house-style'
 import { cn } from '@/lib/cn'
 import { EnergyBlock } from './EnergyBlock'
+import { ChartBlock, DiagramBlock, NetworkBlock } from './FigureBlocks'
 import { GraphBlock } from './GraphBlock'
 
 interface HastNode {
@@ -100,6 +101,10 @@ function Callout({ kind, children }: { kind: CalloutKind; children: ReactNode })
 const DEFAULT_BLOCKS: Record<string, (code: string) => ReactNode> = {
   graph: (code) => <GraphBlock code={code} />,
   energy: (code) => <EnergyBlock code={code} />,
+  chart: (code) => <ChartBlock code={code} />,
+  network: (code) => <NetworkBlock code={code} />,
+  diagram: (code) => <DiagramBlock code={code} />,
+  svg: (code) => <DiagramBlock code={code} />,
 }
 
 /** Models often write \( \) and \[ \]; remark-math reads $ and $$. */

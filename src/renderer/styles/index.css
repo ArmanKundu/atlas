@@ -859,6 +859,37 @@
   font-size: 7.5pt;
   color: #444;
 }
+.atlas-figure {
+  margin: 1em auto;
+  max-width: 560px;
+  break-inside: avoid;
+}
+.atlas-figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: Arial, Helvetica, sans-serif;
+}
+.atlas-figure-error {
+  color: var(--atlas-ink-3, #777);
+  font-style: italic;
+}
+/* Exam papers print figures in black and grey, as real papers do. */
+.exam-paper .atlas-graph,
+.exam-paper .atlas-energy {
+  border: 0;
+  border-radius: 0;
+  filter: grayscale(1) contrast(1.15);
+}
+.exam-paper .atlas-figure {
+  max-width: 135mm;
+}
+.exam-crop {
+  margin: 1mm 0 2mm;
+}
+.exam-crop canvas {
+  border-radius: 0 !important;
+}
 /* On screen the paper sits on the page like a sheet. */
 .exam-sheet {
   margin: 0 auto;

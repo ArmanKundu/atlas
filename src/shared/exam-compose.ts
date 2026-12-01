@@ -107,10 +107,44 @@ export interface BankPick {
   questionIds: string[]
 }
 
+/** A bank question with what Atlas knows about its original page and how students did. */
+export type PoolQuestion = BankQuestion & {
+  difficulty?: number | null
+  /** The paper the question came from, and where it sits on its pages. */
+  sourceId?: string | null
+  regions?: { page: number; x: number; y: number; w: number; h: number }[]
+  /** Average mark from the examiner report, as a percentage of the marks. */
+  stateAverage?: number | null
+  mc: BankQuestion['mc'] & { pct?: Record<string, number> }
+}
+
+/** Share of students who got it right, from the examiner report (0 to 1), when known. */
+export function stateSuccess(q: PoolQuestion): number | null {
+  const pct = q.mc.answer ? q.mc.pct?.[q.mc.answer] : undefined
+  if (pct !== undefined) return pct / 100
+  // The examiner report's average, stored as a percentage of the question's marks.
+  if (q.stateAverage !== null && q.stateAverage !== undefined)
+    return Math.min(1, Math.max(0, q.stateAverage / 100))
+  return null
+}
+
+/** Flames from how students really did: 70% or more is easy, under 45% is hard. */
+export function stateDifficulty(q: PoolQuestion): 'easy' | 'medium' | 'hard' | null {
+  const success = stateSuccess(q)
+  if (success === null) return null
+  return success >= 0.7 ? 'easy' : success >= 0.45 ? 'medium' : 'hard'
+}
+
+/** The question as it was printed: a crop of each box on the original page. */
+export function cropBlock(q: PoolQuestion): string | null {
+  if (!q.sourceId || !q.regions?.length) return null
+  return ['```crop', JSON.stringify({ sourceId: q.sourceId, regions: q.regions }), '```'].join('\n')
+}
+
 export interface BankPickInput {
   format: ExamFormat
   spec: ExamSpec
-  questions: (BankQuestion & { difficulty?: number | null })[]
+  questions: PoolQuestion[]
   answers: BankAnswer[]
   attempts: BankAttempt[]
   /** Ids of the chosen topics; empty means any. */
@@ -153,8 +187,13 @@ export function topicScores(
   return new Map([...sums].map(([t, s]) => [t, s.total / s.n]))
 }
 
-function mcBody(q: BankQuestion): string {
-  return q.stemMd.trim()
+function mcBody(q: PoolQuestion): string {
+  return cropBlock(q) ?? q.stemMd.trim()
+}
+
+const tag = (q: PoolQuestion): string => {
+  const d = stateDifficulty(q)
+  return d ? ` [${d}]` : ''
 }
 
 function writtenParts(q: BankQuestion): string {
@@ -207,7 +246,7 @@ export function pickFromBank(input: BankPickInput): BankPick {
         if (used.has(q.id) || !isMultipleChoice(q)) continue
         used.add(q.id)
         picked.push({
-          suffix: '',
+          suffix: tag(q).trim(),
           body: mcBody(q),
           solution: `${origin(q)}${solutionFor(q, input.answers)}`,
           marks: 1,
@@ -227,8 +266,8 @@ export function pickFromBank(input: BankPickInput): BankPick {
       if (marks + m > target + 2) continue
       used.add(q.id)
       picked.push({
-        suffix: `(${m} mark${m === 1 ? '' : 's'})`,
-        body: writtenParts(q),
+        suffix: `(${m} mark${m === 1 ? '' : 's'})${tag(q)}`,
+        body: cropBlock(q) ?? writtenParts(q),
         solution: `${origin(q)}${solutionFor(q, input.answers)}`,
         marks: m,
         area: null,
@@ -312,7 +351,15 @@ export function composeExam(
         area = q.area
         body.push(`#### ${q.area}`)
       }
-      const suffix = section.kind === 'mc' ? '' : q.suffix ? ` ${q.suffix}` : ` (${q.marks} marks)`
+      const level = /\[(easy|medium|hard)\]/i.exec(q.suffix)?.[0]
+      const suffix =
+        section.kind === 'mc'
+          ? level
+            ? ` ${level}`
+            : ''
+          : q.suffix
+            ? ` ${q.suffix}`
+            : ` (${q.marks} marks)`
       body.push(`### Question ${n + 1}${suffix}\n\n${q.body}`)
       sol.push(
         `### Question ${n + 1}\n\n${q.solution.trim() || '_No solution was written for this question._'}`,

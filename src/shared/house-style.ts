@@ -189,7 +189,31 @@ export const SOLUTION_STYLE = `Worked solutions: put each one in a "> [!solution
 For science and written answers, write the solution as bullet points instead, each one a single point the marker looks for, ending with "(1 mark)"; draw any diagram the answer needs (an energy block for energy profiles).`
 
 /** Extra exam rules on top of the format the exam task already gives. */
-export const EXAM_STYLE = `Question style: open each written question with a short stem that sets up the context, then the parts a., b., c. moving from routine to harder. Every part ends its line with its marks in brackets, like "(2 marks)". Write every expression in LaTeX. When a part asks for a sketch, say what must be labelled (axis intercepts, asymptotes with their equations, endpoints with their coordinates). Give each question a difficulty after the marks in its heading: "### Question 3 (5 marks) [medium]" using easy, medium or hard.`
+export const EXAM_STYLE = `Question style: write like the VCAA examiners. Open each written question with a short stem that sets up a real context (an experiment with its data, a company's ledger, a population study, a function modelling a situation), then the parts a., b., c. moving from routine to harder, later parts building on earlier answers ("Using your answer to part b., ..."). Every part ends its line with its marks in brackets, like "(2 marks)". Write every expression in LaTeX and chemical formulas and equations as \\ce{...}. When a part asks for a sketch, say what must be labelled (axis intercepts, asymptotes with their equations, endpoints with their coordinates).
+Difficulty: every question heading, multiple-choice included, ends with easy, medium or hard in square brackets: "### Question 3 (5 marks) [medium]", "### Question 12 [hard]". Aim for about a quarter easy, half medium and a quarter hard, and make hard mean hard: multi-step, unfamiliar context, or a twist on the usual method.
+Multiple-choice questions must read like the real paper:
+- One clearly correct answer and three distractors, each the answer a student gets from one specific mistake: a sign or unit slip, a wrong formula, a reversed ratio, forgetting a coefficient or a step, confusing two related terms (mitosis and meiosis, oxidant and reductant, accrual and cash), or a true statement that does not answer the question.
+- Keep the four options alike: same form, similar length, same number of significant figures and the same units. Never make the correct option the longest or the most qualified one.
+- Numeric options go in ascending order; statements go in a natural order. Never "all of the above", "none of the above", jokes or obviously absurd values.
+- Spread the correct letters across A, B, C and D, with no more than two in a row the same.
+- Many stems should give data to read: a table, a graph, a diagram, a matrix or a network, with the question about that figure. Some ask which statement is correct, some for a value, some use I, II, III combinations as VCAA does.
+Figures: draw the diagrams, graphs, tables and models the question needs, as VCAA papers do, with these fenced blocks (JSON or SVG only inside the fence):
+- Function graphs: a "graph" block, e.g. \`\`\`graph {"x": [-2, 4], "y": [-3, 5], "curves": [{"fn": "x^2 - 2*x", "label": "y = f(x)"}], "points": [{"x": 2, "y": 0, "label": "(2, 0)"}]}\`\`\`
+- Data: a "chart" block. type is line, scatter, bar, column or histogram; scatter series can set "fit": true for the least-squares line.
+\`\`\`chart
+{"type": "scatter", "title": "Arm span and height", "x": {"label": "arm span (cm)", "min": 150, "max": 200}, "y": {"label": "height (cm)"},
+ "series": [{"name": "students", "points": [[152, 155], [160, 163], [171, 170], [185, 183]], "markers": true, "style": "none", "fit": true}]}
+\`\`\`
+Bars use "bars": [{"label": "2021", "value": 42}], histograms "bins": [{"from": 0, "to": 10, "count": 4}].
+- Networks and graphs of vertices: a "network" block; positions x and y run 0 to 100 with y downwards.
+\`\`\`network
+{"nodes": [{"id": "A", "x": 10, "y": 50}, {"id": "B", "x": 50, "y": 10}, {"id": "C", "x": 90, "y": 50}],
+ "edges": [{"from": "A", "to": "B", "weight": 4}, {"from": "B", "to": "C", "weight": 7, "directed": true}]}
+\`\`\`
+- Energy profiles: an "energy" block, e.g. \`\`\`energy {"reactants": 0, "products": -890, "peak": 150, "dhLabel": "ΔH = -890 kJ mol⁻¹"}\`\`\`
+- Anything else (apparatus, galvanic and electrolytic cells, cell structures, organic structures, pathways, flowcharts, pedigrees, timelines): a "diagram" block holding one <svg viewBox="0 0 W H"> drawing in black stroke on white, with <text> labels at font-size 12 to 14, no scripts, images or links. Label every part a question refers to (electrodes, salt bridge, organelles, functional groups).
+- Tables of data and ledgers: Markdown tables with units in the header row.
+Put a figure in the stem, before the parts, and refer to it as "the graph below", "Figure 1" or "the network shown". Use one wherever the real paper would; across a full paper about a third of questions should have one.`
 
 export type Difficulty = 'easy' | 'medium' | 'hard'
 

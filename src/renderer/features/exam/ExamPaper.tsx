@@ -1,9 +1,11 @@
 import { Flame } from 'lucide-react'
 import { useMemo } from 'react'
 import type { Difficulty } from '@shared/house-style'
+import type { Region } from '@shared/models'
 import { answerSpace, parseExam, type ExamChunk, type ParsedExam } from '@shared/exam-format'
 import { sectionLabel, type ExamFormat } from '@shared/vcaa-format'
 import { Markdown } from '@/design/Markdown'
+import { RegionImage } from '@/features/questions/RegionImage'
 
 export interface ExamPaperProps {
   title: string
@@ -33,6 +35,36 @@ const HEAT: Record<Difficulty, { count: number; colour: string }> = {
   medium: { count: 2, colour: '#f08300' },
   hard: { count: 3, colour: '#b93d3f' },
 }
+
+/**
+ * A past question as it was printed: each of its boxes cropped from the original paper, with the
+ * old "Question n (m marks)" line trimmed off the top because the practice paper numbers it anew.
+ */
+function CropBlock({ code }: { code: string }) {
+  const crop = useMemo(() => {
+    try {
+      const parsed = JSON.parse(code) as { sourceId?: string; regions?: Region[] }
+      if (!parsed.sourceId || !parsed.regions?.length) return null
+      const [first, ...rest] = parsed.regions
+      const trim = first && first.h > 0.06 ? 0.021 : 0
+      const regions = first ? [{ ...first, y: first.y + trim, h: first.h - trim }, ...rest] : rest
+      return { sourceId: parsed.sourceId, regions }
+    } catch {
+      return null
+    }
+  }, [code])
+  if (!crop) return null
+  return (
+    <RegionImage
+      className="exam-crop"
+      sourceId={crop.sourceId}
+      regions={crop.regions}
+      width={760}
+    />
+  )
+}
+
+const EXAM_BLOCKS = { crop: (code: string) => <CropBlock code={code} /> }
 
 /** One to three flames on the right of a question heading: how hard the question is. */
 function Heat({ difficulty }: { difficulty: Difficulty }) {
@@ -73,20 +105,22 @@ function AnswerSpace({ marks, kind }: { marks: number; kind: string }) {
 
 function Part({ chunk, kind, space = true }: { chunk: ExamChunk; kind: string; space?: boolean }) {
   if (!chunk.label && chunk.marks === 0)
-    return chunk.markdown ? <Markdown>{chunk.markdown}</Markdown> : null
+    return chunk.markdown ? <Markdown blocks={EXAM_BLOCKS}>{chunk.markdown}</Markdown> : null
   return (
     <div className={chunk.label ? 'exam-part' : 'exam-part exam-part-plain'}>
       {chunk.label ? <div className="exam-part-label">{chunk.label}</div> : null}
       <div className="exam-part-main">
         <div className="exam-part-row">
           <div className="exam-part-text">
-            {chunk.markdown ? <Markdown>{chunk.markdown}</Markdown> : null}
+            {chunk.markdown ? <Markdown blocks={EXAM_BLOCKS}>{chunk.markdown}</Markdown> : null}
           </div>
           <div className="exam-part-marks">
             {chunk.marks > 0 ? `${chunk.marks} mark${chunk.marks === 1 ? '' : 's'}` : ''}
           </div>
         </div>
-        {space ? <AnswerSpace marks={chunk.marks} kind={kind} /> : null}
+        {space && !chunk.markdown.includes('```crop') ? (
+          <AnswerSpace marks={chunk.marks} kind={kind} />
+        ) : null}
       </div>
     </div>
   )
@@ -626,9 +660,7 @@ export function ExamPaper({
                     {mc || formatted?.kind === 'essay'
                       ? null
                       : ` (${question.marks} mark${question.marks === 1 ? '' : 's'})`}
-                    {question.difficulty && !format ? (
-                      <Heat difficulty={question.difficulty} />
-                    ) : null}
+                    {question.difficulty ? <Heat difficulty={question.difficulty} /> : null}
                   </p>
                   {question.chunks.map((chunk, c) => (
                     <Part key={c} chunk={chunk} kind={kind} space={!separate && !mc} />

@@ -51,10 +51,10 @@ Requirements: number every question, show the mark allocation in brackets at the
 Output format, exactly (the app lays the paper out from these headings):
 # <exam title>
 ## Section A - Multiple-choice questions
-### Question 1
+### Question 1 [medium]
 <question text, then the options on separate lines as "A. ...", "B. ...", "C. ...", "D. ...">
 ## Section B - Short-answer and extended-response questions
-### Question 1 (6 marks)
+### Question 1 (6 marks) [hard]
 <stem or context for the question, if any>
 **a.** <part text> (2 marks)
 **b.** <part text> (4 marks)
