@@ -819,3 +819,13 @@ mistaken for a sign-out.
   comment" box (new `examiner` callout).
 - **Not yet.** Accounting answer-book templates (pre-ruled journals and ledgers) are lined space
   for now; Data Book and Formula Sheet are referred to, not reproduced.
+
+### D-070a Closer to the VCAA wording (2026-12-01)
+
+The owner asked for papers closer to VCAA's. Format papers now say "VCE Practice Examination –
+Tuesday 1 December 2026" on the cover, use the real running header ("2026 VCE Mathematical
+Methods Examination 2 (practice)"), and come with a Multiple-Choice Answer Sheet page (Atlas's own
+oval grid, A–D or A–E) when the real paper has one. The long disclaimer became one small line where
+the copyright line sits: "Atlas practice exam · not a VCAA examination". Still never copied:
+VCAA's crest, "Victorian Certificate of Education", "© VCAA", or the Data Book and Formula Sheet.
+These papers are shared with other students, so none of them should pass for a real VCAA document.

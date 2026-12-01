@@ -691,9 +691,9 @@
 .exam-cover-foot {
   position: absolute;
   left: 20.1mm;
-  bottom: 22mm;
+  bottom: 14mm;
   width: 158mm;
-  font-size: 8.5pt;
+  font-size: 8pt;
 }
 
 /* Sections and questions */
@@ -816,6 +816,48 @@
 }
 .exam-cover-answer {
   break-before: page;
+}
+.exam-sheet-sub {
+  margin-top: 1mm;
+  font-size: 11pt;
+}
+.exam-sheet-name {
+  display: grid;
+  grid-template-columns: auto 1fr auto 1fr;
+  gap: 2mm;
+  align-items: end;
+  margin: 6mm 0 2mm;
+}
+.exam-sheet-name i {
+  border-bottom: 0.25mm solid #000;
+  height: 6mm;
+}
+.exam-sheet-grid {
+  display: grid;
+  gap: 10mm;
+  margin-top: 6mm;
+}
+.exam-sheet-row {
+  display: flex;
+  align-items: center;
+  gap: 3mm;
+  height: 7.4mm;
+  break-inside: avoid;
+}
+.exam-sheet-row b {
+  width: 7mm;
+  text-align: right;
+}
+.exam-oval {
+  display: inline-flex;
+  width: 9mm;
+  height: 5mm;
+  align-items: center;
+  justify-content: center;
+  border: 0.25mm solid #000;
+  border-radius: 50%;
+  font-size: 7.5pt;
+  color: #444;
 }
 /* On screen the paper sits on the page like a sheet. */
 .exam-sheet {

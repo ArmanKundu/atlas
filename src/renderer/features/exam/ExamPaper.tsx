@@ -148,7 +148,7 @@ function AnswerBook({
         <div className="exam-cover-body">
           <h1>{subject}</h1>
           <p className="exam-book">{format.answerBookName}</p>
-          <p className="exam-date">Practice Examination – {date}</p>
+          <p className="exam-date">VCE Practice Examination – {date}</p>
           <hr />
           <h3>Instructions</h3>
           <ul>
@@ -164,9 +164,7 @@ function AnswerBook({
             )}
           </ul>
         </div>
-        <p className="exam-cover-foot">
-          A practice answer book made in Atlas. Not an official VCAA examination.
-        </p>
+        <p className="exam-cover-foot">Atlas practice exam · not a VCAA examination</p>
       </section>
       {exam.sections.map((section, i) => (
         <section key={i} className="exam-section">
@@ -266,6 +264,80 @@ function printCss(header: string): string {
 }
 
 /**
+ * A Multiple-Choice Answer Sheet for papers that come with one: a grid of lettered ovals, one row
+ * per question, to shade in pencil. Atlas's own design; it only follows the idea of the real sheet.
+ */
+function AnswerSheet({
+  format,
+  exam,
+  subject,
+  examLabel,
+}: {
+  format: ExamFormat
+  exam: ParsedExam
+  subject: string
+  examLabel: string
+}) {
+  if (!format.supplied.includes('Multiple-Choice Answer Sheet')) return null
+  const index = exam.sections.findIndex((s, i) =>
+    format.sections[i] ? format.sections[i].kind === 'mc' : s.multipleChoice,
+  )
+  const count = exam.sections[index]?.questions.length ?? 0
+  if (!count) return null
+  const letters = 'ABCDE'.slice(0, format.mcOptions).split('')
+  const columns = count > 20 ? 2 : 1
+  const perColumn = Math.ceil(count / columns)
+  return (
+    <section className="exam-section exam-sheet-page">
+      <h2 className="exam-section-title">
+        <b>Multiple-Choice Answer Sheet</b>
+      </h2>
+      <p className="exam-sheet-sub">
+        {[subject, examLabel].filter(Boolean).join(' ')} · VCE Practice Examination
+      </p>
+      <div className="exam-sheet-name">
+        <span>Student name</span>
+        <i />
+        <span>Student number</span>
+        <i />
+      </div>
+      <h3 className="exam-instructions-title">Instructions</h3>
+      <div className="exam-instructions">
+        <ul>
+          <li>Use a pencil for all entries.</li>
+          <li>
+            Shade the oval for the response that is correct or that best answers the question. If
+            you make a mistake, erase it completely.
+          </li>
+          <li>A correct answer scores 1; an incorrect answer scores 0.</li>
+          <li>No marks will be given if more than one answer is shaded for any question.</li>
+        </ul>
+      </div>
+      <div className="exam-sheet-grid" style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}>
+        {Array.from({ length: columns }, (_, c) => (
+          <div key={c}>
+            {Array.from({ length: Math.min(perColumn, count - c * perColumn) }, (_, r) => {
+              const n = c * perColumn + r + 1
+              return (
+                <div key={n} className="exam-sheet-row">
+                  <b>{n}</b>
+                  {letters.map((l) => (
+                    <span key={l} className="exam-oval">
+                      {l}
+                    </span>
+                  ))}
+                </div>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+      <p className="exam-end">End of Multiple-Choice Answer Sheet</p>
+    </section>
+  )
+}
+
+/**
  * A practice paper in the layout of a current written examination: a cover with the label box,
  * student-number boxes and a contents list; a running header with page numbers; left-aligned
  * section headings with instructions and a rule; parts with marks in a right-hand column and
@@ -290,8 +362,11 @@ export function ExamPaper({
   const now = new Date()
   const subject = format?.subject ?? (subjectName || title)
   const examLabel = format?.examLabel ?? ''
-  const header = `${now.getFullYear()} Practice ${[subject, examLabel].filter(Boolean).join(' ')}`
-  const date = now.toLocaleDateString(undefined, {
+  // As on the real running header ("2025 VCE Mathematical Methods Examination 1"), marked practice.
+  const header = format
+    ? `${now.getFullYear()} VCE ${[subject, examLabel].filter(Boolean).join(' ')} (practice)`
+    : `${now.getFullYear()} Practice ${[subject, examLabel].filter(Boolean).join(' ')}`
+  const date = now.toLocaleDateString('en-AU', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -396,7 +471,9 @@ export function ExamPaper({
           <h1>{subject}</h1>
           {examLabel ? <p className="exam-book">{examLabel}</p> : null}
           <p className="exam-book">{bookName}</p>
-          <p className="exam-date">Practice Examination – {date}</p>
+          <p className="exam-date">
+            {format ? 'VCE Practice Examination' : 'Practice Examination'} – {date}
+          </p>
           <hr />
           {solutions ? (
             <p>
@@ -475,7 +552,9 @@ export function ExamPaper({
           )}
         </div>
         <p className="exam-cover-foot">
-          {title}. A practice paper made in Atlas. Not an official VCAA examination.
+          {format
+            ? 'Atlas practice exam · not a VCAA examination'
+            : `${title}. A practice paper made in Atlas. Not an official examination.`}
         </p>
       </section>
 
@@ -576,6 +655,9 @@ export function ExamPaper({
       )}
       {separate && format && exam.structured ? (
         <AnswerBook format={format} exam={exam} subject={subject} date={date} colour={band} />
+      ) : null}
+      {format && !solutions && exam.structured ? (
+        <AnswerSheet format={format} exam={exam} subject={subject} examLabel={examLabel} />
       ) : null}
     </article>
   )
