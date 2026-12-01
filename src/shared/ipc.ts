@@ -637,7 +637,8 @@ export const ipcContract = {
   // Exam builder
   'exam:exportPdf': {
     request: z.object({ examId: id, variant: z.enum(['paper', 'solutions']) }),
-    response: z.object({ path: z.string() }).nullable(),
+    /** `online`: the paper and solutions went up for the cover's QR code. */
+    response: z.object({ path: z.string(), online: z.boolean().default(false) }).nullable(),
   },
   /** A generated exam with this spec fingerprint already in the Shared library, if any. */
   'exam:findShared': {

@@ -22,3 +22,7 @@ random-inspo/**/*.gif
 random-inspo/**/*.webp
 Atlas-exams/
 scripts/.house-shot.mjs
+
+# Copied in by the Pages workflow (.github/workflows/pages.yml)
+site/e/pdf*.mjs
+site/icon.png

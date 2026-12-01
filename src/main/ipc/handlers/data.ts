@@ -1,7 +1,9 @@
 import { join } from 'node:path'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
+import { randomBytes } from 'node:crypto'
 import { BrowserWindow, dialog } from 'electron'
+import { EXAM_PAGE_SLUG } from '@shared/constants'
 import { AtlasError } from '@shared/errors'
 import {
   ENTITIES,
@@ -41,6 +43,12 @@ export interface DataHandlerDeps {
   }
   /** Opens a hidden copy of the app at `hash` and prints it to PDF. */
   printRoute: (hash: string) => Promise<Buffer>
+  /** Puts a paper and its solutions online for the cover QR code; false when it cannot. */
+  publishExamPage?: (input: {
+    slug: string
+    meta: { title: string; subject: string; minutes: number }
+    files: { name: 'paper.pdf' | 'solutions.pdf'; bytes: Buffer }[]
+  }) => Promise<boolean>
 }
 
 function readMeta(db: Database): ProfileMeta {
@@ -345,9 +353,43 @@ export function registerDataHandlers(deps: DataHandlerDeps): void {
       ? await dialog.showSaveDialog(window, options)
       : await dialog.showSaveDialog(options)
     if (picked.canceled || !picked.filePath) return null
-    const pdf = await deps.printRoute(`/print/exam/${examId}?variant=${variant}`)
+    let pdf: Buffer | null = null
+    let online = false
+    if (variant === 'paper' && deps.publishExamPage) {
+      // The paper goes online with its solutions, and its cover gets a QR code to that page.
+      try {
+        const config = (exam['config'] ?? {}) as Record<string, unknown>
+        const slug =
+          typeof config['webSlug'] === 'string' && EXAM_PAGE_SLUG.test(config['webSlug'])
+            ? config['webSlug']
+            : randomBytes(12).toString('base64url')
+        if (config['webSlug'] !== slug) {
+          db().update('exams_generated', examId, { config: { ...config, webSlug: slug } })
+        }
+        const subjectId = (exam['subjectId'] as string | null) ?? null
+        const subject = subjectId ? db().get('subjects', subjectId) : null
+        const solutions = await deps.printRoute(`/print/exam/${examId}?variant=solutions`)
+        const paper = await deps.printRoute(`/print/exam/${examId}?variant=paper&qr=1`)
+        online = await deps.publishExamPage({
+          slug,
+          meta: {
+            title: String(exam['title']),
+            subject: String(subject?.['name'] ?? ''),
+            minutes: Number(config['minutes'] ?? 0) || 0,
+          },
+          files: [
+            { name: 'paper.pdf', bytes: paper },
+            { name: 'solutions.pdf', bytes: solutions },
+          ],
+        })
+        if (online) pdf = paper
+      } catch (error) {
+        deps.log.warn('exam page upload failed; saving the paper without a QR code', error)
+      }
+    }
+    pdf ??= await deps.printRoute(`/print/exam/${examId}?variant=${variant}`)
     await writeFile(picked.filePath, pdf)
-    return { path: picked.filePath }
+    return { path: picked.filePath, online }
   })
 
   registry.handle('exam:toPaper', async ({ examId }) => {

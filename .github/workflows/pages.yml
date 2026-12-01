@@ -1,0 +1,42 @@
+# The phone page behind the QR code on printed exams (site/), published to GitHub Pages.
+name: Exam pages site
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'build/icon.png', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Add pdf.js and the icon
+        run: |
+          version=$(node -p "const p = require('./package.json'); ({ ...p.dependencies, ...p.devDependencies })['pdfjs-dist'].replace(/^[^0-9]*/, '')")
+          npm install --prefix "$RUNNER_TEMP/pdfjs" --no-save --ignore-scripts "pdfjs-dist@$version"
+          cp "$RUNNER_TEMP/pdfjs/node_modules/pdfjs-dist/build/pdf.min.mjs" site/e/
+          cp "$RUNNER_TEMP/pdfjs/node_modules/pdfjs-dist/build/pdf.worker.min.mjs" site/e/
+          cp build/icon.png site/icon.png
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -6,6 +6,7 @@ import { answerSpace, parseExam, type ExamChunk, type ParsedExam } from '@shared
 import { sectionLabel, type ExamFormat } from '@shared/vcaa-format'
 import { Markdown } from '@/design/Markdown'
 import { RegionImage } from '@/features/questions/RegionImage'
+import { ExamQr } from './ExamQr'
 
 export interface ExamPaperProps {
   title: string
@@ -20,6 +21,8 @@ export interface ExamPaperProps {
   solutions?: boolean
   /** The official paper this practice exam copies: cover, books, instructions and sections. */
   format?: ExamFormat | null
+  /** The exam's phone page: a QR code to it goes on the cover. */
+  qrUrl?: string | null
 }
 
 /** Answer space kind for a format: maths working lines, essay pages or ruled lines. */
@@ -416,6 +419,7 @@ export function ExamPaper({
   colour,
   solutions = false,
   format = null,
+  qrUrl = null,
 }: ExamPaperProps) {
   const exam = useMemo(() => parseExam(bodyMd), [bodyMd])
   const kind = answerKind(format, subjectKind)
@@ -520,11 +524,27 @@ export function ExamPaper({
       <section className="exam-cover">
         <div className="exam-cover-band" style={{ background: band }} aria-hidden />
         {separate || mcBook || solutions ? null : <LabelBlock />}
+        {qrUrl ? (
+          <div
+            className={
+              separate || mcBook || solutions
+                ? 'exam-qr-card exam-qr-card-right'
+                : 'exam-qr-card exam-qr-card-left'
+            }
+          >
+            <ExamQr url={qrUrl} size="30mm" />
+            <div className="exam-qr-text">
+              <b>Solutions on your phone</b>
+              <span>Scan when you finish: worked solutions, the marking guide and this paper.</span>
+              <em>Scan me →</em>
+            </div>
+          </div>
+        ) : null}
 
         <div
           className={
             separate || mcBook || solutions
-              ? 'exam-cover-body exam-cover-body-high'
+              ? `exam-cover-body exam-cover-body-high${qrUrl ? ' exam-cover-body-qr' : ''}`
               : 'exam-cover-body'
           }
         >

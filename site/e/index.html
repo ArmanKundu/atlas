@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-title" content="Atlas" />
+    <link rel="apple-touch-icon" href="../icon.png" />
+    <link rel="icon" href="../icon.png" />
+    <title>Atlas · Exam solutions</title>
+    <style>
+      :root {
+        --bg: #f5f6f8;
+        --surface: #ffffff;
+        --ink: #0d1424;
+        --ink-2: #5b6474;
+        --ink-3: #8e96a3;
+        --hair: rgb(13 20 36 / 0.08);
+        --track: rgb(13 20 36 / 0.06);
+        --thumb: #ffffff;
+        --blue: #0c64ef;
+        --blue-2: #3cb9ff;
+        --material: rgb(255 255 255 / 0.72);
+        --shadow: 0 1px 2px rgb(13 20 36 / 0.06), 0 8px 24px -12px rgb(13 20 36 / 0.18);
+        --spring: cubic-bezier(0.32, 0.72, 0, 1);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b0d12;
+          --surface: #161a22;
+          --ink: #f2f4f8;
+          --ink-2: #a3abb8;
+          --ink-3: #6f7886;
+          --hair: rgb(255 255 255 / 0.08);
+          --track: rgb(255 255 255 / 0.08);
+          --thumb: #2a303b;
+          --material: rgb(22 26 34 / 0.72);
+          --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px -12px rgb(0 0 0 / 0.6);
+        }
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        -webkit-tap-highlight-color: transparent;
+      }
+      html {
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          100%/1.45 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        min-height: 100dvh;
+        padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+      }
+
+      /* Header */
+      header {
+        padding: calc(1.25rem + env(safe-area-inset-top)) 1.25rem 0.75rem;
+        max-width: 52rem;
+        margin: 0 auto;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+      }
+      .brand img {
+        width: 2.25rem;
+        height: 2.25rem;
+        border-radius: 0.6rem;
+        box-shadow: 0 4px 12px -4px rgb(12 100 239 / 0.45);
+      }
+      .brand span {
+        color: var(--ink-2);
+        font-size: 0.8125rem;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+      }
+      h1 {
+        margin-top: 1.1rem;
+        font-size: clamp(1.75rem, 7vw, 2.25rem);
+        line-height: 1.08;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        text-wrap: balance;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin-top: 0.75rem;
+      }
+      .chips span {
+        padding: 0.25rem 0.65rem;
+        border-radius: 99px;
+        background: var(--track);
+        color: var(--ink-2);
+        font-size: 0.8125rem;
+        font-weight: 500;
+      }
+
+      /* Segmented control: one track, a thumb that slides between the two options */
+      .seg-wrap {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        padding: 0.6rem 1.25rem;
+        background: linear-gradient(var(--bg) 70%, transparent);
+      }
+      .seg {
+        position: relative;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        max-width: 26rem;
+        margin: 0 auto;
+        padding: 0.2rem;
+        border-radius: 0.8rem;
+        background: var(--track);
+      }
+      .seg::before {
+        content: '';
+        position: absolute;
+        top: 0.2rem;
+        bottom: 0.2rem;
+        left: 0.2rem;
+        width: calc(50% - 0.2rem);
+        border-radius: 0.62rem;
+        background: var(--thumb);
+        box-shadow:
+          0 1px 2px rgb(0 0 0 / 0.08),
+          0 3px 8px -2px rgb(0 0 0 / 0.12);
+        transform: translateX(var(--x, 0%));
+        transition: transform 0.38s var(--spring);
+      }
+      .seg[data-on='paper.pdf'] {
+        --x: 100%;
+      }
+      .seg button {
+        position: relative;
+        padding: 0.55rem 0.5rem;
+        border: 0;
+        background: none;
+        color: var(--ink-2);
+        font: inherit;
+        font-size: 0.9375rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition:
+          color 0.2s,
+          transform 0.1s ease-out;
+      }
+      .seg button[aria-selected='true'] {
+        color: var(--ink);
+      }
+      .seg button:active {
+        transform: scale(0.96);
+      }
+
+      /* Pages */
+      main {
+        max-width: 52rem;
+        margin: 0 auto;
+        padding: 0.4rem 0.9rem 0;
+      }
+      .page {
+        position: relative;
+        margin-bottom: 0.9rem;
+        border-radius: 0.9rem;
+        background: #fff;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+      .page canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        animation: in 0.35s ease-out both;
+      }
+      .page:not(.drawn) {
+        background: linear-gradient(100deg, #fff 30%, #f1f3f6 50%, #fff 70%) 0 0 / 300% 100%;
+        animation: shimmer 1.4s linear infinite;
+      }
+      .num {
+        position: absolute;
+        right: 0.6rem;
+        bottom: 0.6rem;
+        padding: 0.15rem 0.55rem;
+        border-radius: 99px;
+        background: rgb(13 20 36 / 0.62);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        color: #fff;
+        font-size: 0.6875rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.02em;
+      }
+      @keyframes shimmer {
+        to {
+          background-position: -300% 0;
+        }
+      }
+      @keyframes in {
+        from {
+          opacity: 0;
+        }
+      }
+
+      /* States */
+      .state {
+        display: grid;
+        justify-items: center;
+        gap: 0.5rem;
+        padding: 18vh 1.5rem 0;
+        text-align: center;
+      }
+      .state img {
+        width: 3.5rem;
+        height: 3.5rem;
+        margin-bottom: 0.5rem;
+        border-radius: 0.9rem;
+      }
+      .state b {
+        font-size: 1.125rem;
+        letter-spacing: -0.01em;
+      }
+      .state p {
+        max-width: 18rem;
+        color: var(--ink-2);
+        font-size: 0.9375rem;
+      }
+
+      /* Floating toolbar: a translucent material the pages scroll under */
+      .bar {
+        position: fixed;
+        left: 50%;
+        bottom: calc(0.9rem + env(safe-area-inset-bottom));
+        z-index: 6;
+        display: flex;
+        gap: 0.5rem;
+        width: min(26rem, calc(100% - 1.8rem));
+        padding: 0.45rem;
+        border-radius: 1.2rem;
+        background: var(--material);
+        backdrop-filter: blur(22px) saturate(180%);
+        -webkit-backdrop-filter: blur(22px) saturate(180%);
+        box-shadow:
+          inset 0 0 0 0.5px var(--hair),
+          0 12px 32px -12px rgb(0 0 0 / 0.35);
+        transform: translateX(-50%);
+        animation: rise 0.5s var(--spring) both;
+      }
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translate(-50%, 1.5rem) scale(0.96);
+        }
+      }
+      .bar a,
+      .bar button {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        padding: 0.75rem 0.75rem;
+        border: 0;
+        border-radius: 0.85rem;
+        background: var(--track);
+        color: var(--ink);
+        font: inherit;
+        font-size: 0.9375rem;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+        transition: transform 0.1s ease-out;
+      }
+      .bar .primary {
+        background: linear-gradient(180deg, var(--blue-2), var(--blue));
+        color: #fff;
+        box-shadow: 0 4px 12px -4px rgb(12 100 239 / 0.6);
+      }
+      .bar a:active,
+      .bar button:active {
+        transform: scale(0.97);
+      }
+      .bar svg {
+        width: 1.05rem;
+        height: 1.05rem;
+      }
+      footer {
+        margin: 1.5rem 1.25rem 0;
+        color: var(--ink-3);
+        font-size: 0.75rem;
+        text-align: center;
+      }
+      .hide {
+        display: none !important;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .seg::before,
+        .bar,
+        .page canvas {
+          transition: none;
+          animation: none;
+        }
+        .page:not(.drawn) {
+          animation: none;
+        }
+      }
+      @media (prefers-reduced-transparency: reduce) {
+        .bar {
+          background: var(--surface);
+          backdrop-filter: none;
+          -webkit-backdrop-filter: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="../icon.png" alt="" /><span>Atlas</span></div>
+      <h1 id="title">Exam solutions</h1>
+      <div class="chips" id="chips"></div>
+    </header>
+
+    <div class="seg-wrap hide" id="segwrap">
+      <div class="seg" id="seg" role="tablist" data-on="solutions.pdf">
+        <button role="tab" data-file="solutions.pdf" aria-selected="true">Solutions</button>
+        <button role="tab" data-file="paper.pdf" aria-selected="false">Exam paper</button>
+      </div>
+    </div>
+
+    <main id="main">
+      <div class="state" id="state"></div>
+      <div id="pages"></div>
+    </main>
+
+    <div class="bar hide" id="bar">
+      <button id="share" type="button">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
+        </svg>
+        Share
+      </button>
+      <a id="download" class="primary" download>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
+        </svg>
+        Download
+      </a>
+    </div>
+
+    <footer>A practice exam made in Atlas. Not an official VCAA examination.</footer>
+
+    <script type="module">
+      import * as pdfjs from './pdf.min.mjs'
+      pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs'
+
+      // Files are public in Supabase storage; the slug after # is the only key to them.
+      const STORE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+        ? `${location.origin}/_local` // a local test copy
+        : 'https://bujmoqrsylrdrsrzusqf.supabase.co/storage/v1/object/public/exam-pages'
+      const slug = location.hash.slice(1)
+      const $ = (id) => document.getElementById(id)
+      const base = `${STORE}/${slug}`
+      const docs = new Map()
+      const scroll = new Map()
+      let meta = null
+      let current = null
+
+      function state(title, detail, spinner = false) {
+        const box = $('state')
+        box.classList.remove('hide')
+        box.replaceChildren()
+        const icon = document.createElement('img')
+        icon.src = '../icon.png'
+        icon.alt = ''
+        const b = document.createElement('b')
+        b.textContent = title
+        const p = document.createElement('p')
+        p.textContent = detail
+        box.append(icon, b, p)
+        if (spinner)
+          icon.animate([{ opacity: 0.45 }, { opacity: 1 }], {
+            duration: 900,
+            iterations: Infinity,
+            direction: 'alternate',
+          })
+      }
+
+      function fileName(file) {
+        return `${meta?.title ?? 'Atlas exam'}${file === 'solutions.pdf' ? ' - solutions' : ''}.pdf`
+      }
+
+      async function render(file) {
+        if (current === file) return
+        if (current) scroll.set(current, window.scrollY)
+        current = file
+        $('seg').dataset.on = file
+        for (const tab of $('seg').querySelectorAll('button')) {
+          tab.setAttribute('aria-selected', String(tab.dataset.file === file))
+        }
+        const url = `${base}/${file}`
+        $('download').href = url
+        $('download').setAttribute('download', fileName(file))
+        const pages = $('pages')
+        pages.replaceChildren()
+        let doc = docs.get(file)
+        if (!doc) {
+          try {
+            doc = await pdfjs.getDocument({ url }).promise
+            docs.set(file, doc)
+          } catch {
+            if (current === file)
+              state('That file is not here', 'The exam may have been removed from Atlas.')
+            return
+          }
+        }
+        if (current !== file) return
+        $('state').classList.add('hide')
+        const width = Math.min(pages.clientWidth || window.innerWidth, 832)
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5)
+        const first = await doc.getPage(1)
+        const unit = first.getViewport({ scale: 1 })
+        const ratio = unit.height / unit.width
+        // Placeholders at the right height, then each page drawn as it scrolls near.
+        const observer = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue
+              observer.unobserve(entry.target)
+              const box = entry.target
+              void doc.getPage(Number(box.dataset.n)).then(async (page) => {
+                const viewport = page.getViewport({
+                  scale: (width / page.getViewport({ scale: 1 }).width) * dpr,
+                })
+                const canvas = document.createElement('canvas')
+                canvas.width = Math.floor(viewport.width)
+                canvas.height = Math.floor(viewport.height)
+                await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport })
+                  .promise
+                box.prepend(canvas)
+                box.classList.add('drawn')
+                box.style.aspectRatio = ''
+              })
+            }
+          },
+          { rootMargin: '1200px 0px' },
+        )
+        for (let n = 1; n <= doc.numPages; n++) {
+          const box = document.createElement('div')
+          box.className = 'page'
+          box.dataset.n = String(n)
+          box.style.aspectRatio = `1 / ${ratio}`
+          const num = document.createElement('span')
+          num.className = 'num'
+          num.textContent = `${n} of ${doc.numPages}`
+          box.append(num)
+          pages.append(box)
+          observer.observe(box)
+        }
+        window.scrollTo({ top: scroll.get(file) ?? 0 })
+      }
+
+      async function start() {
+        if (!/^[A-Za-z0-9_-]{16}$/.test(slug)) {
+          state(
+            'Scan the code on your exam',
+            'This page opens the solutions for a practice exam printed from Atlas.',
+          )
+          return
+        }
+        state('Opening your exam', 'Just a moment.', true)
+        try {
+          const res = await fetch(`${base}/meta.json`, { cache: 'no-cache' })
+          if (!res.ok) throw new Error(String(res.status))
+          meta = await res.json()
+        } catch {
+          state(
+            'Exam not found',
+            'It may have been removed, or the code was not scanned fully. Try scanning again.',
+          )
+          return
+        }
+        document.title = `${meta.title} · Atlas`
+        $('title').textContent = meta.title
+        for (const text of [
+          meta.subject,
+          meta.minutes ? `${meta.minutes} min` : null,
+          'Practice exam',
+        ].filter(Boolean)) {
+          const chip = document.createElement('span')
+          chip.textContent = text
+          $('chips').append(chip)
+        }
+        $('segwrap').classList.remove('hide')
+        $('bar').classList.remove('hide')
+        for (const tab of $('seg').querySelectorAll('button')) {
+          tab.addEventListener('pointerdown', () => void render(tab.dataset.file))
+          tab.addEventListener('click', () => void render(tab.dataset.file))
+        }
+        $('share').addEventListener('click', async () => {
+          const data = { title: meta.title, text: `${meta.title}: solutions`, url: location.href }
+          if (navigator.share) {
+            try {
+              await navigator.share(data)
+            } catch {}
+            return
+          }
+          await navigator.clipboard?.writeText(location.href)
+          $('share').lastChild.textContent = ' Link copied'
+          setTimeout(() => ($('share').lastChild.textContent = ' Share'), 1600)
+        })
+        void render('solutions.pdf')
+      }
+
+      window.addEventListener('hashchange', () => location.reload())
+      void start()
+    </script>
+  </body>
+</html>

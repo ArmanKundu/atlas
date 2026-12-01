@@ -361,7 +361,15 @@ export function ExamBuilder() {
   const exportPdf = useAction(async (variant: 'paper' | 'solutions') => {
     if (!active) return
     const saved = await call('exam:exportPdf', { examId: active.id, variant })
-    if (saved) toast({ title: 'PDF saved', description: saved.path })
+    if (!saved) return
+    toast({
+      title: 'PDF saved',
+      description: saved.online
+        ? 'Scan the QR code on the cover for the solutions on your phone.'
+        : variant === 'paper' && !signedIn
+          ? `${saved.path}. Sign in to the Shared library to get a QR code to the solutions.`
+          : saved.path,
+    })
   })
 
   const toPaper = useAction(async () => {

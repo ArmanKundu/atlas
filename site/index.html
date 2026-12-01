@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="icon.png" />
+    <link rel="apple-touch-icon" href="icon.png" />
+    <title>Download Atlas</title>
+    <style>
+      :root {
+        --bg: #f5f6f8;
+        --surface: #fff;
+        --ink: #0d1424;
+        --ink-2: #5b6474;
+        --hair: rgb(13 20 36 / 0.09);
+        --track: rgb(13 20 36 / 0.05);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b0d12;
+          --surface: #161a22;
+          --ink: #f2f4f8;
+          --ink-2: #a3abb8;
+          --hair: rgb(255 255 255 / 0.09);
+          --track: rgb(255 255 255 / 0.06);
+        }
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      html {
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          100%/1.5 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        display: grid;
+        justify-items: center;
+        max-width: 34rem;
+        min-height: 100dvh;
+        margin: 0 auto;
+        padding: 12vh 1.5rem 3rem;
+        text-align: center;
+      }
+      .icon {
+        width: 7rem;
+        height: 7rem;
+        border-radius: 1.6rem;
+        box-shadow: 0 18px 40px -16px rgb(12 100 239 / 0.6);
+        animation: float 0.7s cubic-bezier(0.32, 0.72, 0, 1) both;
+      }
+      @keyframes float {
+        from {
+          opacity: 0;
+          transform: translateY(12px) scale(0.94);
+        }
+      }
+      h1 {
+        margin-top: 1.6rem;
+        font-size: clamp(2.2rem, 8vw, 3rem);
+        line-height: 1.04;
+        letter-spacing: -0.03em;
+      }
+      .lede {
+        margin-top: 0.7rem;
+        color: var(--ink-2);
+        font-size: 1.0625rem;
+        text-wrap: balance;
+      }
+      .primary {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 2rem;
+        padding: 0.95rem 1.6rem;
+        border-radius: 99px;
+        background: linear-gradient(180deg, #3cb9ff, #0c64ef);
+        color: #fff;
+        font-size: 1.0625rem;
+        font-weight: 650;
+        text-decoration: none;
+        box-shadow: 0 10px 24px -10px rgb(12 100 239 / 0.7);
+        transition: transform 0.1s ease-out;
+      }
+      .primary:active {
+        transform: scale(0.97);
+      }
+      .version {
+        margin-top: 0.7rem;
+        color: var(--ink-2);
+        font-size: 0.8125rem;
+      }
+      .others {
+        display: grid;
+        gap: 0.5rem;
+        width: 100%;
+        margin-top: 2.2rem;
+        padding: 0.5rem;
+        border-radius: 1.1rem;
+        background: var(--surface);
+        box-shadow: inset 0 0 0 0.5px var(--hair);
+        text-align: left;
+      }
+      .others a {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.8rem 0.9rem;
+        border-radius: 0.8rem;
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .others a:hover,
+      .others a:active {
+        background: var(--track);
+      }
+      .others small {
+        color: var(--ink-2);
+      }
+      .steps {
+        margin-top: 2rem;
+        color: var(--ink-2);
+        font-size: 0.875rem;
+        text-align: left;
+      }
+      .steps b {
+        color: var(--ink);
+      }
+      .steps li {
+        margin: 0.35rem 0 0 1.1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img class="icon" src="icon.png" alt="Atlas" />
+      <h1>Atlas</h1>
+      <p class="lede">
+        Your VCE study app: notes, practice exams, flashcards and an AI tutor, all on your laptop.
+      </p>
+      <a class="primary" id="primary" href="https://github.com/ArmanKundu/atlas/releases/latest"
+        >Download Atlas</a
+      >
+      <p class="version" id="version">Finding the latest version…</p>
+      <div class="others" id="others"></div>
+      <ol class="steps" id="steps">
+        <li>
+          <b>Mac:</b> open the .dmg and drag Atlas into Applications. If macOS says it can&rsquo;t
+          check the app, open <b>System Settings → Privacy &amp; Security</b> and click
+          <b>Open Anyway</b>.
+        </li>
+        <li>
+          <b>Windows:</b> run the .exe. If SmartScreen appears, choose
+          <b>More info → Run anyway</b>.
+        </li>
+        <li>Then sign in, pick your subjects and connect your AI.</li>
+      </ol>
+    </main>
+    <script>
+      const PLATFORMS = [
+        { key: 'mac-arm64', ext: '.dmg', label: 'Mac with Apple chip', hint: 'M1, M2, M3, M4' },
+        { key: 'mac-x64', ext: '.dmg', label: 'Mac with Intel chip', hint: 'Older Macs' },
+        { key: 'win-x64', ext: '.exe', label: 'Windows', hint: '64-bit' },
+      ]
+      async function guessPlatform() {
+        const ua = navigator.userAgent
+        if (/Windows/i.test(ua)) return 'win-x64'
+        if (!/Mac/i.test(ua)) return null
+        try {
+          const data = await navigator.userAgentData?.getHighEntropyValues?.(['architecture'])
+          if (data?.architecture) return data.architecture === 'arm' ? 'mac-arm64' : 'mac-x64'
+        } catch {}
+        // Safari hides the chip; the WebGL renderer usually names it.
+        try {
+          const gl = document.createElement('canvas').getContext('webgl')
+          const info = gl && gl.getExtension('WEBGL_debug_renderer_info')
+          const gpu = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''
+          if (/Apple M\d|Apple GPU/i.test(gpu)) return 'mac-arm64'
+          if (/Intel|AMD|Radeon/i.test(gpu)) return 'mac-x64'
+        } catch {}
+        return 'mac-arm64'
+      }
+      ;(async () => {
+        const res = await fetch(
+          'https://api.github.com/repos/ArmanKundu/atlas/releases/latest',
+        ).catch(() => null)
+        const release = res && res.ok ? await res.json() : null
+        if (!release) {
+          document.getElementById('version').textContent = 'Opens the downloads on GitHub.'
+          return
+        }
+        const asset = (p) =>
+          release.assets.find((a) => a.name.includes(p.key) && a.name.endsWith(p.ext))
+        const mine = await guessPlatform()
+        const pick = PLATFORMS.find((p) => p.key === mine)
+        const best = pick && asset(pick)
+        if (best) {
+          const primary = document.getElementById('primary')
+          primary.href = best.browser_download_url
+          primary.textContent = `Download for ${pick.label}`
+        }
+        document.getElementById('version').textContent =
+          `Version ${release.tag_name.replace(/^v/, '')} · free`
+        const others = document.getElementById('others')
+        for (const p of PLATFORMS) {
+          const a = asset(p)
+          if (!a) continue
+          const link = document.createElement('a')
+          link.href = a.browser_download_url
+          link.innerHTML = `<span>${p.label}</span><small>${p.hint} · ${(a.size / 1e6).toFixed(0)} MB</small>`
+          others.append(link)
+        }
+      })()
+    </script>
+  </body>
+</html>

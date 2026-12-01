@@ -1079,6 +1079,42 @@ export class CommunityLibrary {
     return { file_path: path, file_name: file.name, file_size: size, file_sha256: sha }
   }
 
+  /**
+   * Puts a printed exam's PDFs online for its cover QR code (supabase/exam-pages.sql): the
+   * paper, the solutions and a small meta.json, under the exam's random slug in the public
+   * 'exam-pages' bucket. Returns false when this account cannot upload (signed out, waitlisted).
+   */
+  async publishExamPage(input: {
+    slug: string
+    meta: { title: string; subject: string; minutes: number }
+    files: { name: 'paper.pdf' | 'solutions.pdf'; bytes: Buffer }[]
+  }): Promise<boolean> {
+    if (!this.config()) return false
+    const status = await this.status().catch(() => null)
+    if (!status?.signedIn || status.access !== 'approved') return false
+    const bucket = this.supabase().storage.from('exam-pages')
+    const meta = Buffer.from(
+      JSON.stringify({
+        ...input.meta,
+        files: input.files.map((f) => f.name),
+        at: new Date().toISOString(),
+      }),
+    )
+    const all = [
+      ...input.files.map((f) => ({ ...f, type: 'application/pdf' })),
+      { name: 'meta.json', bytes: meta, type: 'application/json' },
+    ]
+    for (const file of all) {
+      const { error } = await bucket.upload(`${input.slug}/${file.name}`, file.bytes, {
+        contentType: file.type,
+        cacheControl: '60',
+        upsert: true,
+      })
+      if (error) throw friendly(error, 'Could not put the exam online.')
+    }
+    return true
+  }
+
   private async readLocal(path: string): Promise<{ bytes: Buffer; name: string }> {
     const info = await this.describeFile(path)
     if (info.size > SHARED_FILE_LIMIT) {

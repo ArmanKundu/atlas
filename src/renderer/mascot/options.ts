@@ -28,16 +28,11 @@ interface MascotPalette {
 }
 
 /**
- * `ink` is the default: black on light grey like the icon, and its negative in the dark theme.
- * The colours keep white eyes and dark pupils in both themes.
+ * `ink` (the default, and the id kept for saved profiles) is Atlas blue, the app icon's glowing
+ * character (D-072). Every colour glows the same way, with white eyes in both themes.
  */
 export const MASCOT_COLOURS: Record<MascotColour, MascotPalette> = {
-  ink: {
-    label: 'Ink',
-    body: 'var(--atlas-mascot-body)',
-    eye: 'var(--atlas-mascot-eye)',
-    pupil: 'var(--atlas-mascot-pupil)',
-  },
+  ink: { label: 'Atlas blue', body: '#1f7bff', eye: '#ffffff', pupil: '#1c1c1c' },
   coral: { label: 'Coral', body: '#df6f5e', eye: '#ffffff', pupil: '#1c1c1c' },
   amber: { label: 'Amber', body: '#dd9d38', eye: '#ffffff', pupil: '#1c1c1c' },
   green: { label: 'Green', body: '#56a06a', eye: '#ffffff', pupil: '#1c1c1c' },

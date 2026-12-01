@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { character, type Character } from '@shared/characters'
+import { glowOf } from '@/design/glow'
 import { cn } from '@/lib/cn'
 
 /**
- * One of the Atlas team: a flat shape with two slanted white eyes. Blinks now and then (not with
+ * One of the Atlas team, drawn like the app icon (D-072): a white body glowing with the
+ * character's colour from inside, and two slanted white eyes. Blinks now and then (not with
  * reduced motion); `thinking` glances up while a reply is being written.
  */
 export function AgentAvatar({
@@ -44,6 +46,10 @@ export function AgentAvatar({
     return () => clearTimeout(timer)
   }, [reduce])
   const look = thinking ? { x: 3, y: -3 } : { x: 0, y: 0 }
+  const gid = `glow-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+  const glow = glowOf(c.colour)
+  // Small avatars keep more colour, so the shape still reads at a glance.
+  const small = size <= 32
   return (
     <svg
       viewBox="0 0 100 100"
@@ -53,8 +59,23 @@ export function AgentAvatar({
       aria-label={title}
       aria-hidden={title ? undefined : true}
       className={cn('shrink-0 overflow-visible', className)}
+      style={{
+        filter: `drop-shadow(0 ${size > 40 ? 3 : 1}px ${size > 40 ? 6 : 2}px ${glow.shadow})`,
+      }}
     >
-      <path d={c.path} fill={c.colour} />
+      <defs>
+        <radialGradient id={gid} gradientUnits="userSpaceOnUse" cx={54} cy={56} r={44}>
+          <stop offset="0" stopColor={glow.core} />
+          <stop offset={small ? 0.62 : 0.5} stopColor={glow.mid} />
+          <stop offset={small ? 0.98 : 0.86} stopColor="#ffffff" />
+        </radialGradient>
+      </defs>
+      <path
+        d={c.path}
+        fill={`url(#${gid})`}
+        stroke={small ? glow.mid : glow.rim}
+        strokeWidth={small ? 3 : 2.5}
+      />
       {c.eyes.map((e, i) => {
         // Chunky slanted strokes, like quote marks; they shrink to a dot on a blink.
         const half = (blink ? 0.06 : 0.5) * c.eyeSize

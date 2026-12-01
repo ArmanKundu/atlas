@@ -7,7 +7,15 @@ import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
   {
-    ignores: ['out/**', 'release/**', 'dist/**', 'coverage/**', 'node_modules/**', 'build/**'],
+    ignores: [
+      'out/**',
+      'release/**',
+      'dist/**',
+      'coverage/**',
+      'node_modules/**',
+      'build/**',
+      'site/e/pdf*.mjs',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.strict,

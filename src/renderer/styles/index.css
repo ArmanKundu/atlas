@@ -1068,3 +1068,65 @@
     color: var(--color-ink-2);
   }
 }
+
+/* ---------- Exam cover QR code (ExamQr) ---------- */
+.exam-qr-card {
+  position: absolute;
+  top: 12.9mm;
+  display: flex;
+  align-items: center;
+  gap: 3.6mm;
+  width: 70mm;
+  padding: 2.2mm 3.4mm 2.2mm 2.2mm;
+  border: 0.3mm solid #d6e6fb;
+  border-radius: 4.5mm;
+  background: linear-gradient(150deg, #fff 45%, #eef6ff);
+}
+.exam-qr-card-left {
+  left: 20.1mm;
+}
+.exam-qr-card-right {
+  right: 12.4mm;
+}
+.exam-qr-text b {
+  display: block;
+  font-size: 10.5pt;
+  font-weight: 650;
+  line-height: 12.5pt;
+  letter-spacing: -0.01em;
+  color: #0b2160;
+}
+.exam-qr-text span {
+  display: block;
+  margin-top: 1.2mm;
+  font-size: 7pt;
+  line-height: 9pt;
+  color: #4a5568;
+}
+.exam-qr-text em {
+  display: inline-flex;
+  align-items: center;
+  gap: 1mm;
+  margin-top: 2mm;
+  padding: 0.6mm 2.2mm;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #3cb9ff, #0c64ef);
+  color: #fff;
+  font-size: 6pt;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.exam-qr {
+  position: relative;
+  flex: none;
+}
+.exam-qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.exam-cover-body-qr {
+  top: 52mm;
+}

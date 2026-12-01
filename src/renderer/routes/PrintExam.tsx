@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { ExamPaper } from '@/features/exam/ExamPaper'
 import { formatForSpec, type ExamSpec } from '@shared/vcaa-format'
+import { examPageUrl, EXAM_PAGE_SLUG } from '@shared/constants'
 import { db, useLive } from '@/lib/api'
 
 /**
@@ -12,6 +13,7 @@ export function PrintExam() {
   const { examId = '' } = useParams()
   const [params] = useSearchParams()
   const solutions = params.get('variant') === 'solutions'
+  const withQr = params.get('qr') === '1'
   const exam = useLive([], () => db.get('exams', examId), [examId])
   const subjectId = exam.data?.subjectId ?? null
   const subject = useLive(
@@ -42,6 +44,9 @@ export function PrintExam() {
   }, [ready])
 
   if (!exam.data || !ready) return null
+  const slug = (exam.data.config as { webSlug?: unknown }).webSlug
+  const qrUrl =
+    withQr && typeof slug === 'string' && EXAM_PAGE_SLUG.test(slug) ? examPageUrl(slug) : null
   return (
     <ExamPaper
       title={exam.data.title}
@@ -52,6 +57,7 @@ export function PrintExam() {
       minutes={Number((exam.data.config as { minutes?: number }).minutes ?? 60)}
       solutions={solutions}
       format={formatForSpec((exam.data.config as { spec?: ExamSpec }).spec)}
+      qrUrl={qrUrl}
     />
   )
 }

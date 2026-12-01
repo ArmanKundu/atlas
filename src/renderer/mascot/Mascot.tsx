@@ -10,10 +10,20 @@ import {
   type MotionValue,
   type TargetAndTransition,
 } from 'framer-motion'
+import { glowOf } from '@/design/glow'
 import { cn } from '@/lib/cn'
 import { MASCOT_COLOURS, type MascotAccessory, type MascotColour, type MascotMood } from './options'
 import { subscribePointer } from './pointer'
-import { BODY_PATH, EYES, REST_GAZE, VIEW_BOX, gazeToward, pupilOffset, type Eye } from './shape'
+import {
+  BODY_CENTRE,
+  BODY_PATH,
+  EYES,
+  REST_GAZE,
+  VIEW_BOX,
+  gazeToward,
+  pupilOffset,
+  type Eye,
+} from './shape'
 
 interface MoodSpec {
   /** Where the eyes look: follow the pointer, or a fixed direction. */
@@ -118,7 +128,12 @@ export function Mascot({
   const [tapScope, animateTap] = useAnimate<HTMLDivElement>()
 
   const spec = MOODS[mood]
-  const palette = MASCOT_COLOURS[colour]
+  const base = MASCOT_COLOURS[colour]
+  // The colours glow like the app icon (D-072): white at the edge, lit from inside. Lids use the
+  // same user-space gradient, so a blink matches the body behind it.
+  const glow = glowOf(base.body)
+  const glowId = `${clipBase}-glow`
+  const palette = glow ? { ...base, body: `url(#${glowId})` } : base
   const followsPointer = interactive && !reducedMotion && spec.gaze === 'pointer'
 
   const gazeX = useMotionValue<number>(REST_GAZE.x)
@@ -218,7 +233,28 @@ export function Mascot({
           aria-label={label}
           aria-hidden={label ? undefined : true}
         >
-          <path d={BODY_PATH} fill={palette.body} />
+          {glow ? (
+            <defs>
+              <radialGradient
+                id={glowId}
+                gradientUnits="userSpaceOnUse"
+                cx={BODY_CENTRE.x + 6}
+                cy={BODY_CENTRE.y + 4}
+                r={92}
+              >
+                <stop offset="0" stopColor={glow.core} />
+                <stop offset="0.5" stopColor={glow.mid} />
+                <stop offset="0.86" stopColor="#ffffff" />
+              </radialGradient>
+            </defs>
+          ) : null}
+          <path
+            d={BODY_PATH}
+            fill={palette.body}
+            stroke={glow?.rim}
+            strokeWidth={glow ? 4 : undefined}
+            style={glow ? { filter: `drop-shadow(0 4px 8px ${glow.shadow})` } : undefined}
+          />
           {EYES.map((eye, index) => (
             <EyeView
               key={index}
@@ -403,7 +439,7 @@ export function MascotTile({
         width: size,
         height: size,
         borderRadius: size * 0.28,
-        background: 'var(--atlas-mascot-tile)',
+        background: 'linear-gradient(180deg, #3cb9ff, #0c64ef)',
       }}
     >
       <span style={{ transform: `translateY(${size * 0.12}px)` }} className="inline-flex">

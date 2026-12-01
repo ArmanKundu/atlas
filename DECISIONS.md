@@ -897,3 +897,41 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
   sitting up and to the right (which put "(e, 1)" on the tangent through it). Curve labels sit
   beside their own curve. Labels and ticks have a white halo, and label text prints `log_e` as
   logₑ, `^2` as ², `pi` as π. The exam prompt now shows `"piTicks": true` for trig graphs.
+
+## D-071 QR code on the exam cover, phone page on GitHub Pages (2026-12-01)
+
+- **What.** Saving a practice paper as a PDF also puts the paper and its marking guide online, and
+  the cover gets a QR code to a phone page with both (tabs, page-by-page pdf.js view, Open and
+  Download). Custom exams work the same way: every exported paper gets its own page.
+- **Where.** Files go to the public Supabase bucket `exam-pages` under a random 16-character
+  folder (12 random bytes), with a small `meta.json` (title, subject, minutes). There is no
+  listing, so a folder is only found from its QR code. Only approved accounts upload; only the
+  uploader can replace or delete (`supabase/exam-pages.sql`). The slug is kept in the exam's
+  config, so saving again updates the same page and the printed code keeps working.
+- **The page** is static (`site/e/index.html`), published by `.github/workflows/pages.yml` to
+  `https://armankundu.github.io/atlas/e/#<slug>`. The slug sits after `#`, so it never reaches
+  the web host. pdf.js and the icon are copied in at deploy time (gitignored locally).
+- **Signed out or offline:** the PDF saves exactly as before, without a QR code; the toast says
+  why. This is the first thing Atlas puts online without an explicit "Share": it only holds
+  AI-made exams, never personal data, and it only happens for signed-in Shared-library users.
+- **The code.** `ExamQr` draws liquid dots that melt into their neighbours, a navy-violet-plum
+  sweep, softly rounded corner targets and the mascot in the middle, with error correction Q.
+  Strongly rounded corner targets looked better but OpenCV's detector stopped reading them, so
+  the targets keep a 1-module corner radius. Checked by decoding renders with OpenCV.
+
+## D-072 The app icon's character everywhere (2026-12-01)
+
+- **Look.** The mascot and the Atlas team now look like the app icon: a white body lit from
+  inside by a soft core of the character's colour (`design/glow.ts`), white slanted eyes, a faint
+  rim in the same hue and a tinted shadow so the white edge still reads on a white page. Small
+  avatars keep more colour so their shapes read at a glance.
+- **Default.** The saved colour id `ink` now means Atlas blue (`#1f7bff`), so every existing
+  profile gets the brand character without a migration. The black "Ink" mascot is gone. The
+  mascot tile uses the icon's blue gradient.
+- **QR and site.** The cover QR uses Atlas blue (dark enough to scan and photocopy) with the app
+  icon as its centre badge. The phone page follows Apple's patterns: a segmented control with a
+  sliding thumb, a frosted floating toolbar (Share, Download), skeleton pages, dark mode, scroll
+  kept per tab, and reduced-motion and reduced-transparency fallbacks. The site root is a
+  download page that picks the right installer (Apple chip, Intel Mac, Windows) from the latest
+  GitHub release.
+- **Name.** Kept "Atlas"; a rename was offered but not needed.

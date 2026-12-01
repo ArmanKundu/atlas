@@ -19,3 +19,14 @@ export const TOPBAR_HEIGHT = 48
  */
 export const LIBRARY_URL = 'https://bujmoqrsylrdrsrzusqf.supabase.co'
 export const LIBRARY_KEY = 'sb_publishable_PoQYI5YIFd-il_VGJtzc1g_Ij_gHLEw'
+
+/**
+ * The phone page for a printed exam (site/e/index.html, on GitHub Pages). The QR code on the
+ * cover points here; the slug after `#` never reaches the web host, only Supabase storage.
+ */
+export const EXAM_PAGE_SITE = 'https://armankundu.github.io/atlas/e/'
+/** 12 random bytes in base64url: short enough for a small QR code, far too many to guess. */
+export const EXAM_PAGE_SLUG = /^[A-Za-z0-9_-]{16}$/
+export function examPageUrl(slug: string): string {
+  return `${EXAM_PAGE_SITE}#${slug}`
+}

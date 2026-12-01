@@ -174,6 +174,8 @@ async function main(): Promise<void> {
       libraryChanged: (sourceId) => broadcast(windows(), 'library:changed', { sourceId }),
     },
     printRoute: (hash) => printRouteToPdf({ devServerUrl, hash }),
+    // `shared` is created further down; this only runs later, when an exam is exported.
+    publishExamPage: (input) => shared.publishExamPage(input),
   })
   const updater = new Updater({
     log,
