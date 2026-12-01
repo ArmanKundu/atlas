@@ -550,11 +550,11 @@
 .exam-band {
   position: absolute;
   top: 0;
-  right: 0;
+  right: 12.4mm;
   bottom: 0;
-  width: 17.2mm;
-  background: #3b3838;
-  color: #fff;
+  width: 4.8mm;
+  border-left: 0.25mm solid #a6a6a6;
+  color: #a6a6a6;
 }
 .exam-band span {
   position: sticky;
@@ -563,8 +563,8 @@
   writing-mode: vertical-rl;
   margin: 0 auto;
   padding-top: 24mm;
-  font-size: 11.5pt;
-  font-weight: 700;
+  font-size: 7pt;
+  letter-spacing: 0.3mm;
   white-space: nowrap;
 }
 
@@ -579,7 +579,7 @@
 .exam-cover-band {
   position: absolute;
   inset: 0 auto 0 0;
-  width: 9.5mm;
+  width: 2.5mm;
 }
 .exam-label-box {
   position: absolute;
@@ -896,7 +896,38 @@
   max-width: 210mm;
   box-shadow: var(--atlas-shadow-pop);
 }
+/* Page breaks: never split a multiple-choice question or a stem from what follows it. */
+.exam-question-mc,
+.exam-stem {
+  break-inside: avoid;
+}
+.exam-stem {
+  break-after: avoid;
+}
+/* Chromium drops a block's break-inside: avoid when a child asks for break-after: avoid,
+   so inside a multiple-choice question (kept whole anyway) the children don't ask. */
+.exam-question-mc .exam-question-heading,
+.exam-question-mc .exam-stem {
+  break-after: auto;
+}
+.exam-solutions h2,
+.exam-solutions h3,
+.exam-solutions p:has(> strong:only-child) {
+  break-after: avoid;
+}
+.exam-solutions .atlas-callout,
+.exam-solutions table,
+.exam-solutions .katex-display {
+  break-inside: avoid;
+}
 @media print {
+  /* The app shell is one screen tall; printed content must flow freely, or page-break rules are ignored. */
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+  }
   .exam-paper {
     padding: 0;
   }

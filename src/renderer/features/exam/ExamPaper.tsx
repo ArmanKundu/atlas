@@ -29,6 +29,8 @@ function answerKind(format: ExamFormat | null | undefined, kind: string): string
 }
 
 const STRIP = '#3b3838'
+/** The outer-margin rule and its words: light grey, so a printed paper uses almost no ink there. */
+const MARGIN_INK = '#a6a6a6'
 
 const HEAT: Record<Difficulty, { count: number; colour: string }> = {
   easy: { count: 1, colour: '#419b6d' },
@@ -103,9 +105,34 @@ function AnswerSpace({ marks, kind }: { marks: number; kind: string }) {
   )
 }
 
+/**
+ * A figure written straight after a part ("Sketch … on the axes below.", then a ```graph
+ * block) belongs to that part: it is drawn above the part's answer space, not after it as
+ * the next part's set-up.
+ */
+function attachFigures(chunks: ExamChunk[]): ExamChunk[] {
+  const out: ExamChunk[] = []
+  for (const chunk of chunks) {
+    const prev = out[out.length - 1]
+    const figureOnly = !chunk.label && chunk.marks === 0 && /^\s*```/.test(chunk.markdown)
+    if (prev?.label && figureOnly && /```\s*$/.test(chunk.markdown.trim()))
+      out[out.length - 1] = { ...prev, markdown: `${prev.markdown}\n\n${chunk.markdown}` }
+    else out.push(chunk)
+  }
+  return out
+}
+
+/** A part answered on the figure it gives (axes, an Argand diagram) needs no lines. */
+const ANSWERED_ON_FIGURE = /\b(sketch|plot|draw|shade)\b/i
+
 function Part({ chunk, kind, space = true }: { chunk: ExamChunk; kind: string; space?: boolean }) {
+  // A question's stem (its set-up, data and figures) stays on one page with the first part.
   if (!chunk.label && chunk.marks === 0)
-    return chunk.markdown ? <Markdown blocks={EXAM_BLOCKS}>{chunk.markdown}</Markdown> : null
+    return chunk.markdown ? (
+      <div className="exam-stem">
+        <Markdown blocks={EXAM_BLOCKS}>{chunk.markdown}</Markdown>
+      </div>
+    ) : null
   return (
     <div className={chunk.label ? 'exam-part' : 'exam-part exam-part-plain'}>
       {chunk.label ? <div className="exam-part-label">{chunk.label}</div> : null}
@@ -118,7 +145,9 @@ function Part({ chunk, kind, space = true }: { chunk: ExamChunk; kind: string; s
             {chunk.marks > 0 ? `${chunk.marks} mark${chunk.marks === 1 ? '' : 's'}` : ''}
           </div>
         </div>
-        {space && !chunk.markdown.includes('```crop') ? (
+        {space &&
+        !chunk.markdown.includes('```crop') &&
+        !(chunk.markdown.includes('```graph') && ANSWERED_ON_FIGURE.test(chunk.markdown)) ? (
           <AnswerSpace marks={chunk.marks} kind={kind} />
         ) : null}
       </div>
@@ -255,10 +284,11 @@ function printCss(header: string): string {
   const text = JSON.stringify(header)
   const head =
     'font: 9pt Arial, Helvetica, sans-serif; color: #000; vertical-align: bottom; padding-bottom: 1.5mm; border-bottom: 0.3mm solid #000; margin-bottom: 4.2mm;'
+  // A hairline and small grey words instead of VCAA's solid strip, so printing costs almost no ink.
   const strip = (side: 'left' | 'right'): string =>
-    `background: ${STRIP}; color: #fff; font: 700 11.5pt Arial, Helvetica, sans-serif; text-align: center; margin-${side === 'right' ? 'left' : 'right'}: 12.4mm;`
+    `border-${side === 'right' ? 'left' : 'right'}: 0.25mm solid ${MARGIN_INK}; color: ${MARGIN_INK}; font: 7pt Arial, Helvetica, sans-serif; letter-spacing: 0.3mm; text-align: center; margin-${side === 'right' ? 'left' : 'right'}: 12.4mm;`
   const fill = (side: 'left' | 'right'): string =>
-    `content: ""; background: ${STRIP}; margin-${side === 'right' ? 'left' : 'right'}: 12.4mm;`
+    `content: ""; border-${side === 'right' ? 'left' : 'right'}: 0.25mm solid ${MARGIN_INK}; margin-${side === 'right' ? 'left' : 'right'}: 12.4mm;`
   return `@media print {
   @page { size: A4; margin: 19.5mm 12.4mm 15mm 29.6mm; }
   @page :left {
@@ -269,8 +299,6 @@ function printCss(header: string): string {
     @right-middle { content: "Do not write in this area."; writing-mode: vertical-rl; ${strip('right')} }
     @right-top { ${fill('right')} }
     @right-bottom { ${fill('right')} }
-    @top-right-corner { ${fill('right')} }
-    @bottom-right-corner { ${fill('right')} }
   }
   @page :right {
     margin: 19.5mm 12.4mm 15mm 29.6mm;
@@ -280,8 +308,6 @@ function printCss(header: string): string {
     @left-middle { content: "Do not write in this area."; writing-mode: sideways-lr; ${strip('left')} }
     @left-top { ${fill('left')} }
     @left-bottom { ${fill('left')} }
-    @top-left-corner { ${fill('left')} }
-    @bottom-left-corner { ${fill('left')} }
   }
   @page :first {
     margin: 0;
@@ -653,16 +679,17 @@ export function ExamPaper({
               </div>
               <hr className="exam-rule" />
               {section.questions.map((question, q) => (
-                <div key={q} className="exam-question">
+                <div key={q} className={mc ? 'exam-question exam-question-mc' : 'exam-question'}>
                   {question.area ? <h3 className="exam-area">{question.area}</h3> : null}
-                  <p className="exam-question-heading">
-                    <b>{question.heading}</b>
-                    {mc || formatted?.kind === 'essay'
-                      ? null
-                      : ` (${question.marks} mark${question.marks === 1 ? '' : 's'})`}
-                    {question.difficulty ? <Heat difficulty={question.difficulty} /> : null}
-                  </p>
-                  {question.chunks.map((chunk, c) => (
+                  {/* Essay papers (English) have one task per section: no number, no flames. */}
+                  {formatted?.kind === 'essay' ? null : (
+                    <p className="exam-question-heading">
+                      <b>{question.heading}</b>
+                      {mc ? null : ` (${question.marks} mark${question.marks === 1 ? '' : 's'})`}
+                      {question.difficulty ? <Heat difficulty={question.difficulty} /> : null}
+                    </p>
+                  )}
+                  {attachFigures(question.chunks).map((chunk, c) => (
                     <Part key={c} chunk={chunk} kind={kind} space={!separate && !mc} />
                   ))}
                 </div>

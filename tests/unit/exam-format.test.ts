@@ -60,3 +60,22 @@ describe('answerSpace', () => {
     expect(answerSpace(0, 'science').count).toBe(0)
   })
 })
+
+describe('parseExam text choices', () => {
+  it('starts a new block at each bold numbered text heading', () => {
+    const exam = parseExam(`# English
+## Section A - Analytical response to a text
+### Question 1 (20 marks)
+Choose one text.
+**1. *The Crucible* by Arthur Miller**
+i. First prompt.
+ii. Second prompt.
+**2. *Rear Window*, directed by Alfred Hitchcock**
+i. Third prompt.
+ii. Fourth prompt.`)
+    const chunks = exam.sections[0]?.questions[0]?.chunks ?? []
+    expect(chunks.map((c) => c.label)).toEqual([null, null, 'i.', 'ii.', null, 'i.', 'ii.'])
+    expect(chunks[4]?.markdown).toContain('Rear Window')
+    expect(chunks[3]?.markdown).not.toContain('Rear Window')
+  })
+})

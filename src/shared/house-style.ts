@@ -197,10 +197,10 @@ For science and written answers, write the solution as bullet points instead, ea
 export const EXAM_STYLE = `Question style: write like the VCAA examiners. Open each written question with a short stem that sets up a real context (an experiment with its data, a company's ledger, a population study, a function modelling a situation), then the parts a., b., c. moving from routine to harder, later parts building on earlier answers ("Using your answer to part b., ..."). Every part ends its line with its marks in brackets, like "(2 marks)". Write every expression in LaTeX and chemical formulas and equations as \\ce{...}. When a part asks for a sketch, say what must be labelled (axis intercepts, asymptotes with their equations, endpoints with their coordinates).
 Difficulty: every question heading, multiple-choice included, ends with easy, medium or hard in square brackets: "### Question 3 (5 marks) [medium]", "### Question 12 [hard]". Aim for about a quarter easy, half medium and a quarter hard, and make hard mean hard: multi-step, unfamiliar context, or a twist on the usual method.
 Multiple-choice questions must read like the real paper:
-- One clearly correct answer and three distractors, each the answer a student gets from one specific mistake: a sign or unit slip, a wrong formula, a reversed ratio, forgetting a coefficient or a step, confusing two related terms (mitosis and meiosis, oxidant and reductant, accrual and cash), or a true statement that does not answer the question.
-- Keep the four options alike: same form, similar length, same number of significant figures and the same units. Never make the correct option the longest or the most qualified one.
+- One clearly correct answer; every other option is a distractor, each the answer a student gets from one specific mistake: a sign or unit slip, a wrong formula, a reversed ratio, forgetting a coefficient or a step, confusing two related terms (mitosis and meiosis, oxidant and reductant, accrual and cash), or a true statement that does not answer the question.
+- Keep the options alike: same form, similar length, same number of significant figures and the same units. Never make the correct option the longest or the most qualified one.
 - Numeric options go in ascending order; statements go in a natural order. Never "all of the above", "none of the above", jokes or obviously absurd values.
-- Spread the correct letters across A, B, C and D, with no more than two in a row the same.
+- Spread the correct letters evenly across all the option letters (A to D, or A to E on maths papers), with no more than two in a row the same.
 - Many stems should give data to read: a table, a graph, a diagram, a matrix or a network, with the question about that figure. Some ask which statement is correct, some for a value, some use I, II, III combinations as VCAA does.
 Figures: draw the diagrams, graphs, tables and models the question needs, as VCAA papers do, with these fenced blocks (JSON or SVG only inside the fence):
 - Function graphs: a "graph" block, e.g. \`\`\`graph {"x": [-2, 4], "y": [-3, 5], "curves": [{"fn": "x^2 - 2*x", "label": "y = f(x)"}], "points": [{"x": 2, "y": 0, "label": "(2, 0)"}]}\`\`\`
@@ -218,7 +218,10 @@ Bars use "bars": [{"label": "2021", "value": 42}], histograms "bins": [{"from": 
 - Energy profiles: an "energy" block, e.g. \`\`\`energy {"reactants": 0, "products": -890, "peak": 150, "dhLabel": "ΔH = -890 kJ mol⁻¹"}\`\`\`
 - Anything else (apparatus, galvanic and electrolytic cells, cell structures, organic structures, pathways, flowcharts, pedigrees, timelines): a "diagram" block holding one <svg viewBox="0 0 W H"> drawing in black stroke on white, with <text> labels at font-size 12 to 14, no scripts, images or links. Label every part a question refers to (electrodes, salt bridge, organelles, functional groups).
 - Tables of data and ledgers: Markdown tables with units in the header row.
-Put a figure in the stem, before the parts, and refer to it as "the graph below", "Figure 1" or "the network shown". Use one wherever the real paper would; across a full paper about a third of questions should have one.`
+Put a figure the whole question uses in the stem, before the parts, and refer to it as "the graph below", "Figure 1" or "the network shown". Use one wherever the real paper would; across a full paper about a third of questions should have one.
+Sketch on given axes: when a part says "Sketch ... on the axes below" or "Plot ... on the Argand diagram below", put an empty graph block (axes only, "curves": []) on the line straight after that part. The axes are the answer space, so the part gets no lines.
+Money: write dollar amounts in plain text as \\$1 200 (a backslash before the dollar sign). Never put a dollar amount inside $...$ maths: write "Interest $= 400 + 399.75 =$ \\$799.75", not "$= \\$799.75$". A bare $ before a number starts maths and garbles the line.
+Choice of texts (English Section A): write each text as a bold numbered line, "**1. *The Crucible* by Arthur Miller**", followed by its "i." and "ii." prompts on separate lines.`
 
 export type Difficulty = 'easy' | 'medium' | 'hard'
 

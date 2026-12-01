@@ -52,7 +52,7 @@ Output format, exactly (the app lays the paper out from these headings):
 # <exam title>
 ## Section A - Multiple-choice questions
 ### Question 1 [medium]
-<question text, then the options on separate lines as "A. ...", "B. ...", "C. ...", "D. ...">
+<question text, then the options on separate lines as "A. ...", "B. ...", "C. ...", "D. ..." (and "E. ..." when the paper has five options)>
 ## Section B - Short-answer and extended-response questions
 ### Question 1 (6 marks) [hard]
 <stem or context for the question, if any>
@@ -69,7 +69,7 @@ ${EXAM_STYLE}
 | A1 | what earns the answer mark |
 then "**Allowable variations:**" (equivalent forms that still get full marks) and "**Common errors:**" (each mistake with the mark it loses, like "Forgetting the chain rule factor: lose M1"). On papers where technology is allowed, add "**CAS:**" with the TI-Nspire and ClassPad command that checks the answer, like solve(f(x)=0, x). End each written question's solution with a short "> [!examiner] Examiner's comment" box: what a full-mark answer needed and the most common way students lose marks>
 ${SOLUTION_STYLE}
-For multiple-choice questions give the answer letter in bold and one line on why it is right and the most tempting wrong option is wrong.`,
+For multiple-choice questions give the answer letter in bold on its own line, then one or two sentences: why it is right, and for the most tempting wrong options the specific mistake that leads to each ("B is the variance, not the standard deviation"; "D forgets to divide by the width of the interval").`,
 
   plan: `${HOUSE_RULES}
 

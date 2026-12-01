@@ -42,6 +42,8 @@ export interface ParsedExam {
 import { readDifficulty, type Difficulty } from './house-style'
 
 const PART_LABEL = /^\s*(?:\*\*)?\(?([a-h]|[ivx]{1,4})[.)](?:\*\*)?\s+/
+/** A numbered bold heading inside a question ("**2. *Never Let Me Go* by …**") starts a new block. */
+const BLOCK_HEADING = /^\s*\*\*\d+\.\s/
 
 /** Splits a part into its label ("a."), its text without the marks suffix, and its marks. */
 function toChunk(text: string, marks: number): ExamChunk {
@@ -70,7 +72,7 @@ export function parseExam(markdown: string): ParsedExam {
     let buffer: string[] = []
     for (const line of question.lines) {
       // A labelled part starts a new chunk, so the stem above it stands on its own.
-      if (PART_LABEL.test(line) && buffer.join('').trim()) {
+      if ((PART_LABEL.test(line) || BLOCK_HEADING.test(line)) && buffer.join('').trim()) {
         chunks.push(toChunk(buffer.join('\n'), 0))
         buffer = []
       }

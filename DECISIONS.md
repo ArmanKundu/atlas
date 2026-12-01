@@ -868,3 +868,27 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
   practice question, "Inspired by VCAA …" only when true, and a `tech` callout ("Calculator
   commands") for TI-Nspire and ClassPad steps followed by a tech-active question. Patterns only,
   in `docs/house-style.md`; no booklet content is in the repo.
+
+### D-070d Low-ink margin, page breaks and a full audit of sample papers (2026-12-01)
+
+- **Low-ink margin.** The solid black "Do not write in this area" strip used too much ink. It is
+  now a 0.25 mm grey hairline with the same small grey caption (`MARGIN_INK` in
+  `ExamPaper.tsx`); the strip's black corner fills are gone.
+- **Page breaks that hold.** Questions were splitting from their options and figures because
+  Chromium drops `break-inside: avoid` when an ancestor has `height: 100%` (the base layer sets it
+  on `html, body, #root`) or when a child has `break-after: avoid`. Print now resets those heights,
+  and multiple-choice children override the stem's `break-after`. A question stem stays with its
+  first part; solution headings stay with their working.
+- **Figures belong to their part.** A figure written straight after a part ("Sketch … on the axes
+  below.") is drawn above that part's answer space instead of after the lines, and a sketch or
+  plot part on given axes gets no lines: the axes are the answer space.
+- **Network labels.** Edge-label backgrounds are sized to the label ("A, 3" was struck through by
+  its edge) and vertex labels get a white halo.
+- **English.** Essay papers show no "Question 1" heading or flames (one task per section, as in
+  the real paper), and a bold numbered text heading starts its own block so it sits above its
+  i./ii. prompts, not inside the previous one.
+- **Prompt.** From auditing eleven hand-written sample papers printed through the real print path:
+  MC solutions name the mistake behind each tempting wrong option, distractor rules no longer
+  assume four options, sketch parts put empty axes straight after the part, money is written
+  `\$1 200` and never inside maths (a bare `$` before a number starts maths), and English text
+  choices use bold numbered headings.

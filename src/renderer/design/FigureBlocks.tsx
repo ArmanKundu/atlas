@@ -262,6 +262,9 @@ export function ChartBlock({ code }: { code: string }) {
 
 /* ---------- Networks ---------- */
 
+/** Approximate width of a 12px edge label, with a little padding. */
+const labelWidth = (text: string | number): number => String(text).length * 7 + 8
+
 function Network({ spec }: { spec: NetworkSpec }) {
   const W = 520
   const H = Math.round(W * spec.aspect)
@@ -316,7 +319,14 @@ function Network({ spec }: { spec: NetworkSpec }) {
             />
             {e.weight !== undefined ? (
               <g>
-                <rect x={mx - 11} y={my - 9} width={22} height={16} fill="#fff" />
+                {/* Sized to the label, so "A, 3" style activity labels are not struck through. */}
+                <rect
+                  x={mx - labelWidth(e.weight) / 2}
+                  y={my - 9}
+                  width={labelWidth(e.weight)}
+                  height={16}
+                  fill="#fff"
+                />
                 <text x={mx} y={my + 4} textAnchor="middle" fontSize={12} fill={INK}>
                   {e.weight}
                 </text>
@@ -328,7 +338,16 @@ function Network({ spec }: { spec: NetworkSpec }) {
       {[...at.values()].map((n) => (
         <g key={n.label}>
           <circle cx={n.x} cy={n.y} r={4} fill={INK} />
-          <text x={n.x + 7} y={n.y - 7} fontSize={13} fill={INK}>
+          <text
+            x={n.x + 7}
+            y={n.y - 7}
+            fontSize={13}
+            fill={INK}
+            stroke="#fff"
+            strokeWidth={4}
+            strokeLinejoin="round"
+            paintOrder="stroke"
+          >
             {n.label}
           </text>
         </g>
