@@ -203,7 +203,7 @@ Multiple-choice questions must read like the real paper:
 - Spread the correct letters evenly across all the option letters (A to D, or A to E on maths papers), with no more than two in a row the same.
 - Many stems should give data to read: a table, a graph, a diagram, a matrix or a network, with the question about that figure. Some ask which statement is correct, some for a value, some use I, II, III combinations as VCAA does.
 Figures: draw the diagrams, graphs, tables and models the question needs, as VCAA papers do, with these fenced blocks (JSON or SVG only inside the fence):
-- Function graphs: a "graph" block, e.g. \`\`\`graph {"x": [-2, 4], "y": [-3, 5], "curves": [{"fn": "x^2 - 2*x", "label": "y = f(x)"}], "points": [{"x": 2, "y": 0, "label": "(2, 0)"}]}\`\`\`
+- Function graphs: a "graph" block, e.g. \`\`\`graph {"x": [-2, 4], "y": [-3, 5], "curves": [{"fn": "x^2 - 2*x", "label": "y = f(x)"}], "points": [{"x": 2, "y": 0, "label": "(2, 0)"}]}\`\`\` For a trigonometric function, give the x range in radians (e.g. [0, 3.1416]) and add "piTicks": true so the axis reads π/4, π/2, …; label points with exact values like "(π/2, -1)".
 - Data: a "chart" block. type is line, scatter, bar, column or histogram; scatter series can set "fit": true for the least-squares line.
 \`\`\`chart
 {"type": "scatter", "title": "Arm span and height", "x": {"label": "arm span (cm)", "min": 150, "max": 200}, "y": {"label": "height (cm)"},

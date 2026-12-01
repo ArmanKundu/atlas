@@ -892,3 +892,8 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
   assume four options, sketch parts put empty axes straight after the part, money is written
   `\$1 200` and never inside maths (a bare `$` before a number starts maths), and English text
   choices use bold numbered headings.
+- **Graph labels (from a real Methods Exam 1 built in the app).** Point and curve labels now pick
+  the nearby spot that crosses the fewest curve samples and earlier labels, instead of always
+  sitting up and to the right (which put "(e, 1)" on the tangent through it). Curve labels sit
+  beside their own curve. Labels and ticks have a white halo, and label text prints `log_e` as
+  logₑ, `^2` as ², `pi` as π. The exam prompt now shows `"piTicks": true` for trig graphs.

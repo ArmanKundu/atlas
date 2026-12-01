@@ -505,6 +505,14 @@
     system-ui,
     sans-serif;
 }
+/* A white halo keeps labels readable where a curve or gridline runs through them. */
+.atlas-graph .graph-label,
+.atlas-graph .graph-tick {
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
 
 /*
  * Practice exam paper. Sizes are measured from a current written examination (A4):

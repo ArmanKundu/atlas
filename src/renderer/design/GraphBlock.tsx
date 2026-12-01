@@ -68,6 +68,62 @@ function curvePaths(
   return d
 }
 
+interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+type Anchor = 'start' | 'middle' | 'end'
+interface Placed {
+  x: number
+  y: number
+  anchor: Anchor
+}
+
+/** The box a 12px label occupies when drawn at (x, y) with the given anchor (y is the baseline). */
+function labelBox(text: string, x: number, y: number, anchor: Anchor): Box {
+  const w = text.length * 6.6 + 4
+  const left = anchor === 'start' ? x - 2 : anchor === 'end' ? x - w + 2 : x - w / 2
+  return { x: left, y: y - 11, w, h: 14 }
+}
+
+/**
+ * Picks the candidate spot whose label box crosses the fewest curve samples and earlier labels,
+ * so a label such as "(e, 1)" is not drawn on top of the tangent through that point.
+ */
+function placeLabel(
+  text: string,
+  candidates: Placed[],
+  obstacles: { x: number; y: number }[],
+  taken: Box[],
+  plot: Box,
+): Placed {
+  let best = candidates[0] as Placed
+  let bestScore = Infinity
+  for (const c of candidates) {
+    const b = labelBox(text, c.x, c.y, c.anchor)
+    let score = 0
+    for (const o of obstacles)
+      if (o.x > b.x - 2 && o.x < b.x + b.w + 2 && o.y > b.y - 2 && o.y < b.y + b.h + 2) score += 1
+    for (const t of taken)
+      if (b.x < t.x + t.w && b.x + b.w > t.x && b.y < t.y + t.h && b.y + b.h > t.y) score += 50
+    if (
+      b.x < plot.x - 20 ||
+      b.x + b.w > plot.x + plot.w + 20 ||
+      b.y < plot.y - 14 ||
+      b.y + b.h > plot.y + plot.h + 4
+    )
+      score += 40
+    if (score < bestScore) {
+      bestScore = score
+      best = c
+    }
+  }
+  taken.push(labelBox(text, best.x, best.y, best.anchor))
+  return best
+}
+
 function Graph({ spec }: { spec: GraphSpec }) {
   const [xmin, xmax] = spec.x
   const [ymin, ymax] = spec.y
@@ -92,6 +148,67 @@ function Graph({ spec }: { spec: GraphSpec }) {
   const yTicks: number[] = []
   for (let v = Math.ceil(ymin / yStep) * yStep; v <= ymax + 1e-9; v += yStep)
     if (Math.abs(v) > 1e-9) yTicks.push(v)
+
+  // Curve samples on screen, so labels can keep clear of the lines.
+  const plot: Box = { x: PAD.l, y: PAD.t, w: W - PAD.l - PAD.r, h: H - PAD.t - PAD.b }
+  const fns = spec.curves.map((c) => compileFormula(c.fn))
+  const obstacles: { x: number; y: number }[] = []
+  spec.curves.forEach((c, i) => {
+    const fn = fns[i]
+    if (!fn) return
+    const lo = Math.max(xmin, c.domain?.[0] ?? xmin)
+    const hi = Math.min(xmax, c.domain?.[1] ?? xmax)
+    for (let k = 0; k <= 240; k++) {
+      const x = lo + ((hi - lo) * k) / 240
+      const y = fn(x)
+      if (Number.isFinite(y) && y >= ymin && y <= ymax) obstacles.push({ x: sx(x), y: sy(y) })
+    }
+  })
+  const taken: Box[] = spec.points.map((p) => ({ x: sx(p.x) - 5, y: sy(p.y) - 5, w: 10, h: 10 }))
+  const pointLabels = spec.points.map((p) => {
+    if (!p.label) return null
+    const px = sx(p.x)
+    const py = sy(p.y)
+    return placeLabel(
+      prettyLabel(p.label),
+      [
+        { x: px + 8, y: py - 8, anchor: 'start' },
+        { x: px - 8, y: py - 8, anchor: 'end' },
+        { x: px + 8, y: py + 17, anchor: 'start' },
+        { x: px - 8, y: py + 17, anchor: 'end' },
+        { x: px + 10, y: py + 4, anchor: 'start' },
+        { x: px - 10, y: py + 4, anchor: 'end' },
+        { x: px, y: py - 10, anchor: 'middle' },
+        { x: px, y: py + 19, anchor: 'middle' },
+      ],
+      obstacles,
+      taken,
+      plot,
+    )
+  })
+  const curveLabels = spec.curves.map((c, i) => {
+    if (!c.label) return null
+    const fn = fns[i]
+    const text = prettyLabel(c.label)
+    const candidates: Placed[] = []
+    if (fn) {
+      const lo = Math.max(xmin, c.domain?.[0] ?? xmin)
+      const hi = Math.min(xmax, c.domain?.[1] ?? xmax)
+      for (const t of [0.9, 0.78, 0.66, 0.54, 0.42, 0.3, 0.18]) {
+        const x = lo + (hi - lo) * t
+        const y = fn(x)
+        if (!Number.isFinite(y) || y < ymin || y > ymax) continue
+        candidates.push({ x: sx(x), y: sy(y) - 12, anchor: 'middle' })
+        candidates.push({ x: sx(x), y: sy(y) + 22, anchor: 'middle' })
+      }
+    }
+    candidates.push(
+      { x: W - PAD.r - 4, y: PAD.t + 14 + i * 16, anchor: 'end' },
+      { x: PAD.l + 4, y: PAD.t + 14 + i * 16, anchor: 'start' },
+      { x: W - PAD.r - 4, y: H - PAD.b - 8 - i * 16, anchor: 'end' },
+    )
+    return placeLabel(text, candidates, obstacles, taken, plot)
+  })
 
   const clip = `graph-clip-${Math.round(xmin * 97 + xmax * 13 + ymin * 7 + ymax)}`
   return (
@@ -185,7 +302,7 @@ function Graph({ spec }: { spec: GraphSpec }) {
           ),
         )}
         {spec.curves.map((c, i) => {
-          const fn = compileFormula(c.fn)
+          const fn = fns[i]
           if (!fn) return null
           const lo = Math.max(xmin, c.domain?.[0] ?? xmin)
           const hi = Math.min(xmax, c.domain?.[1] ?? xmax)
@@ -213,7 +330,7 @@ function Graph({ spec }: { spec: GraphSpec }) {
             className="graph-label"
             fill={ASYMPTOTE}
           >
-            {a.label}
+            {prettyLabel(a.label)}
           </text>
         ) : null,
       )}
@@ -228,31 +345,49 @@ function Graph({ spec }: { spec: GraphSpec }) {
             strokeWidth={2}
           />
           {p.label ? (
-            <text x={sx(p.x) + 8} y={sy(p.y) - 8} className="graph-label" fill={POINT}>
-              {p.label}
+            <text
+              x={pointLabels[i]?.x ?? sx(p.x) + 8}
+              y={pointLabels[i]?.y ?? sy(p.y) - 8}
+              textAnchor={pointLabels[i]?.anchor ?? 'start'}
+              className="graph-label"
+              fill={POINT}
+            >
+              {prettyLabel(p.label)}
             </text>
           ) : null}
         </g>
       ))}
-      {spec.curves
-        .filter((c) => c.label)
-        .map((c, i) => (
+      {spec.curves.map((c, i) => {
+        const at = curveLabels[i]
+        return at ? (
           <text
             key={`cl${i}`}
-            x={W - PAD.r - 4}
-            y={PAD.t + 14 + i * 16}
-            textAnchor="end"
+            x={at.x}
+            y={at.y}
+            textAnchor={at.anchor}
             className="graph-label"
-            fill={c.second || spec.curves.indexOf(c) > 0 ? SECOND : FIRST}
+            fill={c.second || i > 0 ? SECOND : FIRST}
           >
-            {c.label}
+            {prettyLabel(c.label)}
           </text>
-        ))}
+        ) : null
+      })}
     </svg>
   )
 }
 
 /** A ```graph block from generated notes or solutions, drawn in the house graph style. */
+const SUPERSCRIPT: Record<string, string> = { '2': '²', '3': '³', '-1': '⁻¹' }
+
+/** Labels are plain text: show "log_e(x)", "x^2" and "pi" the way they print. */
+function prettyLabel(label: string | undefined): string {
+  return (label ?? '')
+    .replace(/log_e/g, 'logₑ')
+    .replace(/\^\(?(-1|2|3)\)?/g, (_, p: string) => SUPERSCRIPT[p] ?? p)
+    .replace(/\bpi\b/g, 'π')
+    .replace(/sqrt\(([^()]*)\)/g, '√($1)')
+}
+
 export function GraphBlock({ code }: { code: string }) {
   const spec = parseGraphSpec(code)
   if (!spec) return <pre>{code}</pre>
