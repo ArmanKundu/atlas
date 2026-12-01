@@ -1,5 +1,6 @@
 import { join } from 'node:path'
-import { writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { BrowserWindow, dialog } from 'electron'
 import { AtlasError } from '@shared/errors'
 import {
@@ -347,5 +348,59 @@ export function registerDataHandlers(deps: DataHandlerDeps): void {
     const pdf = await deps.printRoute(`/print/exam/${examId}?variant=${variant}`)
     await writeFile(picked.filePath, pdf)
     return { path: picked.filePath }
+  })
+
+  registry.handle('exam:toPaper', async ({ examId }) => {
+    const exam = db().get('exams_generated', examId)
+    if (!exam) throw new AtlasError('not_found', 'That exam no longer exists.')
+    const config = (exam['config'] ?? {}) as Record<string, unknown>
+    const known =
+      typeof config['paperId'] === 'string' ? db().get('papers', config['paperId']) : null
+    if (known) return { paperId: String(known['id']) }
+    const subjectId = (exam['subjectId'] as string | null) ?? null
+    // No year in the file names, so the library's paper matcher leaves these two alone.
+    const safe =
+      String(exam['title'])
+        .replace(/[\\/:*?"<>|]+/g, ' ')
+        .replace(/\b(19|20)\d\d\b/g, '')
+        .trim() || 'Practice exam'
+    const dir = await mkdtemp(join(tmpdir(), 'atlas-exam-'))
+    try {
+      const paperPath = join(dir, `${safe}.pdf`)
+      const solutionsPath = join(dir, `${safe} - solutions.pdf`)
+      await writeFile(paperPath, await deps.printRoute(`/print/exam/${examId}?variant=paper`))
+      await writeFile(
+        solutionsPath,
+        await deps.printRoute(`/print/exam/${examId}?variant=solutions`),
+      )
+      const [paperSource] = await importPaths(db(), filesDir(), {
+        subjectId,
+        paths: [paperPath],
+        kind: 'exam',
+      })
+      const [solutionsSource] = await importPaths(db(), filesDir(), {
+        subjectId,
+        paths: [solutionsPath],
+        kind: 'solutions',
+      })
+      if (!paperSource)
+        throw new AtlasError('internal', 'The paper could not be added to the library.')
+      const minutes = Number(config['minutes'] ?? 0) || null
+      const paper = db().insert('papers', {
+        subjectId,
+        title: String(exam['title']).slice(0, 200),
+        grp: 'mine',
+        sitting: 'other',
+        paperSourceId: String(paperSource['id']),
+        solutionsSourceId: solutionsSource ? String(solutionsSource['id']) : null,
+        minutes,
+        readingMinutes: 15,
+      })
+      db().update('exams_generated', examId, { config: { ...config, paperId: paper['id'] } })
+      emit.libraryChanged(null)
+      return { paperId: String(paper['id']) }
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 }

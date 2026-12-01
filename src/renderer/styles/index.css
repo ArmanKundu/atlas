@@ -782,6 +782,41 @@
   font-weight: 700;
   text-align: right;
 }
+.exam-cover-body-high {
+  top: 40mm;
+}
+.exam-cover-note p {
+  margin-top: 1.4mm;
+}
+.exam-area {
+  margin: 2mm 0 5mm;
+  font-size: 15pt;
+  font-weight: 700;
+  line-height: 19pt;
+  break-after: avoid;
+}
+.exam-answer-choice {
+  display: flex;
+  gap: 2mm;
+  margin: 5mm 0 2mm;
+}
+.exam-answer-choice i {
+  flex: 1;
+  border-bottom: 0.25mm solid #000;
+}
+.exam-lines-full {
+  margin-right: 0;
+}
+.exam-criteria {
+  break-before: page;
+}
+.exam-criteria ul {
+  margin: 1mm 0 3mm;
+  padding-left: 4mm;
+}
+.exam-cover-answer {
+  break-before: page;
+}
 /* On screen the paper sits on the page like a sheet. */
 .exam-sheet {
   margin: 0 auto;
@@ -804,6 +839,13 @@
   }
   .exam-section:first-of-type {
     break-before: auto;
+  }
+  .exam-cover-answer {
+    height: 262mm;
+    margin: 0;
+  }
+  .exam-cover-answer .exam-cover-band {
+    display: none;
   }
 }
 

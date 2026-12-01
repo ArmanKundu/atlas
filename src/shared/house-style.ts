@@ -26,6 +26,7 @@ export const CALLOUTS = {
   mindmap: { label: 'Mind map', tone: 'navy' },
   discussion: { label: 'Discussion', tone: 'pink' },
   solution: { label: 'Solution', tone: 'solution' },
+  examiner: { label: "Examiner's comment", tone: 'navy' },
 } as const
 
 export type CalloutKind = keyof typeof CALLOUTS

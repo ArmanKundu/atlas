@@ -10,7 +10,7 @@ import { STUDY_GROUPS } from '@/shell/nav'
 const ABOUT: Record<string, string> = {
   '/exam': 'Find any VCAA question, with the examiner’s report',
   '/questions': 'Your question bank and the mistakes to fix',
-  '/exam-builder': 'A printable practice exam, marked when you scan it back',
+  '/exam-builder': 'A practice exam in the real VCAA layout, with a marking guide',
   '/drills': 'Command terms and explain-it-back practice',
   '/explain': 'A whiteboard lesson on any idea',
   '/notes': 'Notes in your own words',

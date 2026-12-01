@@ -1,7 +1,8 @@
 import { Flame } from 'lucide-react'
 import { useMemo } from 'react'
 import type { Difficulty } from '@shared/house-style'
-import { answerSpace, parseExam, type ExamChunk } from '@shared/exam-format'
+import { answerSpace, parseExam, type ExamChunk, type ParsedExam } from '@shared/exam-format'
+import { sectionLabel, type ExamFormat } from '@shared/vcaa-format'
 import { Markdown } from '@/design/Markdown'
 
 export interface ExamPaperProps {
@@ -15,6 +16,14 @@ export interface ExamPaperProps {
   colour?: string
   /** A solutions booklet has a cover but no answer space. */
   solutions?: boolean
+  /** The official paper this practice exam copies: cover, books, instructions and sections. */
+  format?: ExamFormat | null
+}
+
+/** Answer space kind for a format: maths working lines, essay pages or ruled lines. */
+function answerKind(format: ExamFormat | null | undefined, kind: string): string {
+  if (!format) return kind
+  return format.answers === 'working' ? 'maths' : format.answers === 'essay' ? 'essay' : 'science'
 }
 
 const STRIP = '#3b3838'
@@ -62,7 +71,7 @@ function AnswerSpace({ marks, kind }: { marks: number; kind: string }) {
   )
 }
 
-function Part({ chunk, kind }: { chunk: ExamChunk; kind: string }) {
+function Part({ chunk, kind, space = true }: { chunk: ExamChunk; kind: string; space?: boolean }) {
   if (!chunk.label && chunk.marks === 0)
     return chunk.markdown ? <Markdown>{chunk.markdown}</Markdown> : null
   return (
@@ -77,9 +86,135 @@ function Part({ chunk, kind }: { chunk: ExamChunk; kind: string }) {
             {chunk.marks > 0 ? `${chunk.marks} mark${chunk.marks === 1 ? '' : 's'}` : ''}
           </div>
         </div>
-        <AnswerSpace marks={chunk.marks} kind={kind} />
+        {space ? <AnswerSpace marks={chunk.marks} kind={kind} /> : null}
       </div>
     </div>
+  )
+}
+
+/** Student-number boxes and the processing label, as on an answer book's cover. */
+function LabelBlock() {
+  return (
+    <>
+      <div className="exam-label-box">
+        SUPERVISOR TO ATTACH
+        <br />
+        PROCESSING LABEL HERE
+      </div>
+      <div className="exam-number">
+        <div className="exam-number-boxes" aria-hidden>
+          {[2, 3, 3, 1].map((count, group) => (
+            <span key={group}>
+              {Array.from({ length: count }, (_, i) => (
+                <i key={i} />
+              ))}
+            </span>
+          ))}
+        </div>
+        <div className="exam-number-caption">
+          <span>
+            Write your <b>student number</b> in the boxes above.
+          </span>
+          <b>Letter</b>
+        </div>
+      </div>
+    </>
+  )
+}
+
+/**
+ * The separate Answer Book of a paper whose questions sit in a Question Book or Task Book
+ * (Accounting, English): its own cover, then lined space for each question part or essay.
+ */
+function AnswerBook({
+  format,
+  exam,
+  subject,
+  date,
+  colour,
+}: {
+  format: ExamFormat
+  exam: ParsedExam
+  subject: string
+  date: string
+  colour: string
+}) {
+  const kind = answerKind(format, 'other')
+  return (
+    <>
+      <section className="exam-cover exam-cover-answer">
+        <div className="exam-cover-band" style={{ background: colour }} aria-hidden />
+        <LabelBlock />
+        <div className="exam-cover-body">
+          <h1>{subject}</h1>
+          <p className="exam-book">{format.answerBookName}</p>
+          <p className="exam-date">Practice Examination – {date}</p>
+          <hr />
+          <h3>Instructions</h3>
+          <ul>
+            <li>Write your student number in the boxes above.</li>
+            <li>Write your responses in English.</li>
+            {format.answers === 'essay' ? (
+              <li>
+                Write each response in the part of this book for its section, and indicate the text,
+                topic or Framework of Ideas you have chosen at the start.
+              </li>
+            ) : (
+              <li>Write each answer in the space provided for that question and part.</li>
+            )}
+          </ul>
+        </div>
+        <p className="exam-cover-foot">
+          A practice answer book made in Atlas. Not an official VCAA examination.
+        </p>
+      </section>
+      {exam.sections.map((section, i) => (
+        <section key={i} className="exam-section">
+          {format.answers === 'essay' ? (
+            <>
+              <h2 className="exam-section-title">
+                <b>
+                  {(format.sections[i] && sectionLabel(format.sections[i])) || `Section ${i + 1}`}
+                </b>
+                {format.sections[i]?.name ? ` – ${format.sections[i]?.name}` : ''}
+              </h2>
+              <p className="exam-answer-choice">
+                Text, topic or framework chosen: <i />
+              </p>
+              <div className="exam-lines exam-lines-full" aria-hidden>
+                {Array.from({ length: 84 }, (_, n) => (
+                  <div key={n} className="exam-line" />
+                ))}
+              </div>
+            </>
+          ) : (
+            section.questions.map((question, q) => (
+              <div key={q} className="exam-question">
+                <p className="exam-question-heading">
+                  <b>{question.heading}</b>
+                </p>
+                {question.chunks
+                  .filter((c) => c.marks > 0)
+                  .map((chunk, c) => (
+                    <div
+                      key={c}
+                      className={chunk.label ? 'exam-part' : 'exam-part exam-part-plain'}
+                    >
+                      {chunk.label ? <div className="exam-part-label">{chunk.label}</div> : null}
+                      <div className="exam-part-main">
+                        <AnswerSpace marks={chunk.marks + 2} kind={kind} />
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            ))
+          )}
+          {i === exam.sections.length - 1 ? (
+            <p className="exam-end">End of {format.answerBookName}</p>
+          ) : null}
+        </section>
+      ))}
+    </>
   )
 }
 
@@ -135,31 +270,110 @@ function printCss(header: string): string {
  * student-number boxes and a contents list; a running header with page numbers; left-aligned
  * section headings with instructions and a rule; parts with marks in a right-hand column and
  * ruled answer lines; and a "Do not write in this area" strip on the outer edge of every page.
- * It copies the layout only. It carries no examining body's name, logo or wording that would
- * make it look official, and says on the cover that it is an AI-written practice paper.
+ * Given a format (src/shared/vcaa-format.ts) it follows that paper exactly: its books, times,
+ * materials, section names and instructions, area headings, end lines, assessment criteria and a
+ * separate Answer Book where the real paper has one. It never carries VCAA's crest, copyright line
+ * or "Victorian Certificate of Education", and the cover says it is not an official examination.
  */
 export function ExamPaper({
   title,
   bodyMd,
   subjectName,
-  kind,
+  kind: subjectKind,
   minutes,
   colour,
   solutions = false,
+  format = null,
 }: ExamPaperProps) {
   const exam = useMemo(() => parseExam(bodyMd), [bodyMd])
+  const kind = answerKind(format, subjectKind)
   const now = new Date()
-  const subject = subjectName || title
-  const header = `${now.getFullYear()} Practice ${subject}`
+  const subject = format?.subject ?? (subjectName || title)
+  const examLabel = format?.examLabel ?? ''
+  const header = `${now.getFullYear()} Practice ${[subject, examLabel].filter(Boolean).join(' ')}`
   const date = now.toLocaleDateString(undefined, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
   })
-  const sectionName = (full: string, index: number): string =>
-    /^section\s+\w+/i.exec(full)?.[0] ?? `Section ${String.fromCharCode(65 + index)}`
-  const sectionRest = (full: string): string => full.replace(/^section\s+\w+\s*[-–—:]?\s*/i, '')
+  const band = colour ? `var(--atlas-subject-${colour})` : STRIP
+  /** Questions sit in a separate book from the answers (Question Book, Task Book). */
+  const separate = format?.book === 'question' && !solutions
+  const mcBook = format?.book === 'mc'
+  const bookName = solutions
+    ? 'Solutions and Marking Guide'
+    : (format?.bookName ?? 'Question and Answer Book')
+  const sectionFormat = (i: number) => format?.sections[i] ?? null
+  const sectionName = (full: string, index: number): string => {
+    const f = sectionFormat(index)
+    if (f) return sectionLabel(f)
+    return /^section\s+\w+/i.exec(full)?.[0] ?? `Section ${String.fromCharCode(65 + index)}`
+  }
+  const sectionRest = (full: string, index: number): string => {
+    const f = sectionFormat(index)
+    if (f) return f.name
+    return full.replace(/^section\s+\w+\s*[-–—:]?\s*/i, '')
+  }
+  const isMc = (index: number, fallback: boolean): boolean => {
+    const f = sectionFormat(index)
+    return f ? f.kind === 'mc' : fallback
+  }
+  /** Essay tasks carry no marks in their heading; the format knows them (English: 20 each). */
+  const marksOf = (i: number): number => {
+    const parsed = exam.sections[i]?.marks ?? 0
+    const f = sectionFormat(i)
+    return f?.kind === 'essay' && parsed <= (exam.sections[i]?.questions.length ?? 0)
+      ? f.marks
+      : parsed
+  }
+  const contentsLine = (i: number): string => {
+    const section = exam.sections[i]
+    if (!section) return ''
+    const n = section.questions.length
+    const marks = marksOf(i)
+    const what = `${n} question${n === 1 ? '' : 's'}, ${marks} mark${marks === 1 ? '' : 's'}`
+    const name = sectionName(section.title, i)
+    return name ? `${name} (${what})` : `${n} question${n === 1 ? '' : 's'} (${marks} marks)`
+  }
+  const endLine = (i: number): string => {
+    if (i < exam.sections.length - 1) {
+      const name = sectionName(exam.sections[i]?.title ?? '', i)
+      return name ? `End of ${name}` : ''
+    }
+    if (format?.criteria.length) return ''
+    return `End of ${format?.bookName ?? 'Question and Answer Book'}`
+  }
+  const approved = format
+    ? format.approved
+    : [
+        subjectKind === 'essay' || subjectKind === 'language'
+          ? 'An English and/or bilingual printed dictionary'
+          : subjectKind === 'maths'
+            ? 'One scientific calculator, unless this is a technology-free paper'
+            : 'One scientific calculator',
+      ]
+  const supplied = format ? format.supplied : ['Question and Answer Book']
+  const instructions = format
+    ? format.book === 'question'
+      ? [
+          `Answer all questions in the ${format.answerBookName ?? 'Answer Book'}.`,
+          'Write your responses in English.',
+        ]
+      : supplied.includes('Multiple-Choice Answer Sheet')
+        ? [
+            'Follow the instructions on your Multiple-Choice Answer Sheet.',
+            ...(mcBook
+              ? [`You may keep this ${format.bookName}.`]
+              : [
+                  'At the end of the examination, place your Multiple-Choice Answer Sheet inside the front cover of this book.',
+                ]),
+          ]
+        : []
+    : [
+        'Answer all questions in the spaces provided in this book.',
+        'Write your responses in English.',
+      ]
 
   return (
     <article className="exam-paper">
@@ -169,44 +383,25 @@ export function ExamPaper({
       </div>
 
       <section className="exam-cover">
-        <div
-          className="exam-cover-band"
-          style={{ background: colour ? `var(--atlas-subject-${colour})` : STRIP }}
-          aria-hidden
-        />
-        <div className="exam-label-box">
-          SUPERVISOR TO ATTACH
-          <br />
-          PROCESSING LABEL HERE
-        </div>
-        <div className="exam-number">
-          <div className="exam-number-boxes" aria-hidden>
-            {[2, 3, 3, 1].map((count, group) => (
-              <span key={group}>
-                {Array.from({ length: count }, (_, i) => (
-                  <i key={i} />
-                ))}
-              </span>
-            ))}
-          </div>
-          <div className="exam-number-caption">
-            <span>
-              Write your <b>student number</b> in the boxes above.
-            </span>
-            <b>Letter</b>
-          </div>
-        </div>
+        <div className="exam-cover-band" style={{ background: band }} aria-hidden />
+        {separate || mcBook || solutions ? null : <LabelBlock />}
 
-        <div className="exam-cover-body">
+        <div
+          className={
+            separate || mcBook || solutions
+              ? 'exam-cover-body exam-cover-body-high'
+              : 'exam-cover-body'
+          }
+        >
           <h1>{subject}</h1>
-          <p className="exam-book">
-            {solutions ? 'Solutions and Marking Guide' : 'Question and Answer Book'}
-          </p>
+          {examLabel ? <p className="exam-book">{examLabel}</p> : null}
+          <p className="exam-book">{bookName}</p>
           <p className="exam-date">Practice Examination – {date}</p>
           <hr />
           {solutions ? (
             <p>
-              Answers and marking points for the practice paper of the same name, one line per mark.
+              Answers, marking points and examiners&rsquo; comments for the practice paper of the
+              same name. Marks are shown as (1M) for method and (1A) for answer.
             </p>
           ) : (
             <>
@@ -218,25 +413,37 @@ export function ExamPaper({
                   Writing time is <b>{duration(minutes)}</b>
                 </li>
               </ul>
-              <h3>Approved materials</h3>
-              <ul>
-                <li>
-                  {kind === 'essay' || kind === 'language'
-                    ? 'An English and/or bilingual printed dictionary'
-                    : kind === 'maths'
-                      ? 'One scientific calculator, unless this is a technology-free paper'
-                      : 'One scientific calculator'}
-                </li>
-              </ul>
+              {approved.length ? (
+                <>
+                  <h3>Approved materials</h3>
+                  <ul>
+                    {approved.map((a) => (
+                      <li key={a}>{a}</li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
               <h3>Materials supplied</h3>
               <ul>
-                <li>Question and Answer Book</li>
+                {supplied.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
               </ul>
-              <h3>Instructions</h3>
-              <ul>
-                <li>Answer all questions in the spaces provided in this book.</li>
-                <li>Write your responses in English.</li>
-              </ul>
+              {instructions.length ? (
+                <>
+                  <h3>Instructions</h3>
+                  <ul>
+                    {instructions.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+              {format?.coverNotes.map((note) => (
+                <div key={note} className="exam-cover-note">
+                  <Markdown>{note}</Markdown>
+                </div>
+              ))}
               <p>
                 Students are <b>not</b> permitted to bring mobile phones and/or any unauthorised
                 electronic devices into the examination room.
@@ -248,97 +455,128 @@ export function ExamPaper({
                     <b>Contents</b>
                     <span>marks</span>
                   </div>
-                  {exam.sections.map((section, i) => (
+                  {exam.sections.map((_section, i) => (
                     <div key={i} className="exam-contents-row">
-                      <span>
-                        <b>{sectionName(section.title, i)}</b> ({section.questions.length} question
-                        {section.questions.length === 1 ? '' : 's'})
-                      </span>
+                      <span>{contentsLine(i)}</span>
                       <i />
-                      <span>{section.marks}</span>
+                      <span>{marksOf(i)}</span>
                     </div>
                   ))}
+                  {format?.criteria.length ? (
+                    <div className="exam-contents-row">
+                      <span>Assessment criteria</span>
+                      <i />
+                      <span />
+                    </div>
+                  ) : null}
                 </>
               ) : null}
             </>
           )}
         </div>
         <p className="exam-cover-foot">
-          {title}. A practice paper written with AI in Atlas. Not an official examination.
+          {title}. A practice paper made in Atlas. Not an official VCAA examination.
         </p>
       </section>
 
       {exam.structured && !solutions ? (
-        exam.sections.map((section, i) => (
-          <section key={i} className="exam-section">
-            <h2 className="exam-section-title">
-              <b>{sectionName(section.title, i)}</b>
-              {sectionRest(section.title) ? ` – ${sectionRest(section.title)}` : ''}
-            </h2>
-            <h3 className="exam-instructions-title">Instructions</h3>
-            <div className="exam-instructions">
-              {section.instructions.trim() ? (
-                <Markdown>{section.instructions.trim()}</Markdown>
-              ) : section.multipleChoice ? (
-                <ul>
-                  <li>
-                    Answer <b>all</b> questions.
-                  </li>
-                  <li>
-                    Choose the response that is <b>correct</b> or that <b>best answers</b> the
-                    question.
-                  </li>
-                  <li>A correct answer scores 1; an incorrect answer scores 0.</li>
-                  <li>
-                    Marks will <b>not</b> be deducted for incorrect answers.
-                  </li>
-                  <li>
-                    No marks will be given if more than one answer is completed for any question.
-                  </li>
-                </ul>
-              ) : (
-                <ul>
-                  <li>
-                    Answer <b>all</b> questions in the spaces provided.
-                  </li>
-                  <li>Write your responses in English.</li>
-                  {kind === 'maths' || kind === 'science' || kind === 'accounting' ? (
+        exam.sections.map((section, i) => {
+          const mc = isMc(i, section.multipleChoice)
+          const named = sectionName(section.title, i)
+          const rest = sectionRest(section.title, i)
+          const formatted = sectionFormat(i)
+          return (
+            <section key={i} className="exam-section">
+              {named ? (
+                <h2 className="exam-section-title">
+                  <b>{named}</b>
+                  {rest ? ` – ${rest}` : ''}
+                </h2>
+              ) : null}
+              <h3 className="exam-instructions-title">Instructions</h3>
+              <div className="exam-instructions">
+                {formatted ? (
+                  <ul>
+                    {formatted.instructions.map((line) => (
+                      <li key={line}>
+                        <Markdown>{line}</Markdown>
+                      </li>
+                    ))}
+                  </ul>
+                ) : section.instructions.trim() ? (
+                  <Markdown>{section.instructions.trim()}</Markdown>
+                ) : mc ? (
+                  <ul>
                     <li>
-                      Show all working in your answers to numerical questions; no marks will be
-                      given for an incorrect answer unless it is accompanied by details of the
-                      working.
+                      Answer <b>all</b> questions.
                     </li>
-                  ) : null}
-                </ul>
-              )}
-            </div>
-            <hr className="exam-rule" />
-            {section.questions.map((question, q) => (
-              <div key={q} className="exam-question">
-                <p className="exam-question-heading">
-                  <b>{question.heading}</b>
-                  {section.multipleChoice
-                    ? null
-                    : ` (${question.marks} mark${question.marks === 1 ? '' : 's'})`}
-                  {question.difficulty ? <Heat difficulty={question.difficulty} /> : null}
-                </p>
-                {question.chunks.map((chunk, c) => (
-                  <Part key={c} chunk={chunk} kind={kind} />
-                ))}
+                    <li>
+                      Choose the response that is <b>correct</b> or that <b>best answers</b> the
+                      question.
+                    </li>
+                    <li>A correct answer scores 1; an incorrect answer scores 0.</li>
+                    <li>
+                      Marks will <b>not</b> be deducted for incorrect answers.
+                    </li>
+                    <li>
+                      No marks will be given if more than one answer is completed for any question.
+                    </li>
+                  </ul>
+                ) : (
+                  <ul>
+                    <li>
+                      Answer <b>all</b> questions in the spaces provided.
+                    </li>
+                    <li>Write your responses in English.</li>
+                    {kind === 'maths' || kind === 'science' || kind === 'accounting' ? (
+                      <li>
+                        Show all working in your answers to numerical questions; no marks will be
+                        given for an incorrect answer unless it is accompanied by details of the
+                        working.
+                      </li>
+                    ) : null}
+                  </ul>
+                )}
               </div>
-            ))}
-            <p className="exam-end">
-              {i === exam.sections.length - 1
-                ? 'End of Question and Answer Book'
-                : `End of ${sectionName(section.title, i)}`}
-            </p>
-          </section>
-        ))
+              <hr className="exam-rule" />
+              {section.questions.map((question, q) => (
+                <div key={q} className="exam-question">
+                  {question.area ? <h3 className="exam-area">{question.area}</h3> : null}
+                  <p className="exam-question-heading">
+                    <b>{question.heading}</b>
+                    {mc || formatted?.kind === 'essay'
+                      ? null
+                      : ` (${question.marks} mark${question.marks === 1 ? '' : 's'})`}
+                    {question.difficulty && !format ? (
+                      <Heat difficulty={question.difficulty} />
+                    ) : null}
+                  </p>
+                  {question.chunks.map((chunk, c) => (
+                    <Part key={c} chunk={chunk} kind={kind} space={!separate && !mc} />
+                  ))}
+                </div>
+              ))}
+              {endLine(i) ? <p className="exam-end">{endLine(i)}</p> : null}
+              {i === exam.sections.length - 1 && format?.criteria.length ? (
+                <div className="exam-criteria">
+                  <h2 className="exam-section-title">
+                    <b>Assessment criteria</b>
+                  </h2>
+                  <Markdown>{format.criteria.join('\n').replace(/\n(?=\*\*)/g, '\n\n')}</Markdown>
+                  <p className="exam-end">End of {format.bookName}</p>
+                </div>
+              ) : null}
+            </section>
+          )
+        })
       ) : (
-        <section className="exam-section">
+        <section className="exam-section exam-solutions">
           <Markdown>{bodyMd.replace(/^#\s+.*$/m, '')}</Markdown>
         </section>
       )}
+      {separate && format && exam.structured ? (
+        <AnswerBook format={format} exam={exam} subject={subject} date={date} colour={band} />
+      ) : null}
     </article>
   )
 }

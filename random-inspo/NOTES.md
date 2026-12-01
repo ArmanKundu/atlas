@@ -280,3 +280,10 @@ pen, not revealed by a wipe; the pointer is its own small cursor that travels on
 beside the thing with a short label; a "click here" target pulses in rings. Atlas now matches this:
 one canvas, a pen-driven reveal, paper laid on empty space, see-through 3D, a caption pill instead
 of a big panel while it talks.
+
+## Exam builder (2026-12-01)
+
+No new visual references; the builder reuses the Operon look (06): a settings card on the left
+with segmented switches (paper, length, difficulty, sources) and blue-tint tag chips for topics
+(an orange dot marks a weak topic), and the paper on the right as a white A4 sheet. The paper
+itself follows the 2025 VCAA layouts page by page (see D-070), not an app reference.

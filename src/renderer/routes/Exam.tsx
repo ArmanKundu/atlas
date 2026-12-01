@@ -150,7 +150,7 @@ export function Exam() {
     },
     {
       title: 'Build a practice exam',
-      body: 'A printable official-format paper from the bank',
+      body: 'The real VCAA layout, from past and new questions',
       icon: FilePlus2,
       to: '/exam-builder',
     },

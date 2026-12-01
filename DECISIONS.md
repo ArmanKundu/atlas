@@ -775,3 +775,47 @@ mistaken for a sign-out.
   student's model and asks for full working, diagrams and 3D.
 - **Out of the way.** While Atlas explains, the panel folds into a caption pill; both can be
   dragged by their top bar.
+
+## D-070 Exam builder in each subject's official layout (2026-12-01)
+
+- **Formats.** `src/shared/vcaa-format.ts` describes each current written paper, measured from the
+  2025 papers (layout and standard instructions only, no questions): Chemistry (30 MC + 90 marks,
+  Data Book), Biology (40 MC + 80), Methods 1 (tech-free, 40) and 2 (20 MC + 60), Specialist 1
+  (40) and 2 (20 MC + 60), General 1 (40 MC, Multiple-Choice Question Book) and 2 (60), Accounting
+  (Question Book + Answer Book, 100) and English (Task Book + Answer Book, three 20-mark sections,
+  assessment criteria). Each has its books, times, approved and supplied materials, section names,
+  printed instructions, MC option count (A–D or A–E), answer-space style and area headings (General
+  Maths groups by area of study).
+- **Rendering.** The paper view follows the format: cover with the right book name, materials and
+  "Section A (30 questions, 30 marks)" contents, the section's own instructions, "End of Section A",
+  "End of Question and Answer Book" (or Task Book, Question Book…), area headings, and a separate
+  Answer Book with lined space per part or per essay where the real paper has one. Difficulty
+  flames are hidden on format papers because real papers have none. **Never copied:** VCAA's crest,
+  "Victorian Certificate of Education", the copyright line or a real exam date; the cover and
+  footer say "A practice paper made in Atlas. Not an official VCAA examination." This keeps D-018's
+  rule (no look of an official document) while matching the layout one to one, and matters more
+  now that exams are shared with other students.
+- **Sources.** "Both" fills about half of each section from the question bank (past VCAA papers
+  and any trial or external papers the student imported, found by the paper workspace's question
+  finder) and asks the AI for the rest in the same format; "Past papers" uses only the bank (and
+  says when it ran short); "New (AI)" writes it all. Past questions keep their source in the
+  marking guide. `src/shared/exam-compose.ts` merges them section by section, numbered from 1 in
+  each section as VCAA does.
+- **Filters.** Topics (the study design's areas and their first level), free-text concepts,
+  length (full, half or custom), difficulty (easier, exam level, harder) and writing time (scaled
+  with the marks). "Weight to my weak topics" puts untried and low-scoring questions and topics
+  first and tells the AI which topics are weakest.
+- **Shared library and de-duplication.** Every spec has a fingerprint (FNV hash of the format,
+  sorted topics, concepts, difficulty, sources, sizes and time). Before generating, Atlas looks for
+  the same fingerprint in this profile and then in the Shared library (`exam:findShared`, tag
+  `examfp-…`) and offers "Open it" or "Make a new one". New exams are shared to the group space
+  automatically (a switch turns it off). They travel as a readable note (paper, then solutions,
+  material "exam", tag `atlas-exam`) with the exact exam embedded in a base64 comment, so no
+  Supabase schema change was needed.
+- **AI features.** "Sit or mark it" prints the paper and marking guide into the library and makes
+  a paper (`exam:toPaper`) with the guide as its solutions. The paper workspace then finds the
+  questions from the PDF's text, so sit mode, marking, the explainer, model answers and Ask work
+  as they do on official papers. Solutions now end each written question with an "Examiner's
+  comment" box (new `examiner` callout).
+- **Not yet.** Accounting answer-book templates (pre-ruled journals and ledgers) are lined space
+  for now; Data Book and Formula Sheet are referred to, not reproduced.

@@ -58,10 +58,11 @@ Output format, exactly (the app lays the paper out from these headings):
 <stem or context for the question, if any>
 **a.** <part text> (2 marks)
 **b.** <part text> (4 marks)
+When the specification names the sections and their headings, use exactly those headings and sizes instead of the example above. When it names area headings, put a "#### <area>" line before the first question of each area.
 Rules: every question starts with a "### Question N" heading; in written sections the heading carries the question's total marks, and every part ends its line with its marks in brackets; a question with no parts ends with its marks in brackets. Leave out a section that has no questions. Restart numbering in each section.
 ${EXAM_STYLE}
 ===SOLUTIONS===
-<a solutions booklet in Markdown: a "### Question N" heading for each question, then for each part its label in bold and a worked solution>
+<a solutions booklet in Markdown with the same "## Section" headings as the paper and a "### Question N" heading for each question, then for each part its label in bold and a worked solution. End each written question's solution with a short "> [!examiner] Examiner's comment" box: what a full-mark answer needed and the most common way students lose marks>
 ${SOLUTION_STYLE}
 For multiple-choice questions give the answer letter in bold and one line on why it is right and the most tempting wrong option is wrong.`,
 

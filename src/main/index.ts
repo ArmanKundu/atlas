@@ -1,3 +1,4 @@
+import { fingerprintTag } from '@shared/vcaa-format'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
@@ -311,6 +312,13 @@ async function main(): Promise<void> {
   registry.handle('shared:remove', ({ id }) => shared.remove(id))
   registry.handle('shared:react', (input) => shared.react(input))
   registry.handle('shared:remix', ({ id }) => shared.remix(id))
+  registry.handle('exam:findShared', ({ fingerprint }) =>
+    shared.findByTag(fingerprintTag(fingerprint)),
+  )
+  registry.handle('exam:share', ({ examId, spaceId }) => shared.shareExam(examId, spaceId ?? null))
+  registry.handle('exam:importShared', ({ sharedId, subjectId }) =>
+    shared.importExam(sharedId, subjectId),
+  )
   registry.handle('vcaa:list', ({ subjectKey }) => shared.official(subjectKey))
   registry.handle('vcaa:import', (input) => shared.importOfficial(input))
   registry.handle('vcaa:open', ({ id }) => shared.openOfficial(id))

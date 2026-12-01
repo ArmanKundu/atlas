@@ -639,6 +639,29 @@ export const ipcContract = {
     request: z.object({ examId: id, variant: z.enum(['paper', 'solutions']) }),
     response: z.object({ path: z.string() }).nullable(),
   },
+  /** A generated exam with this spec fingerprint already in the Shared library, if any. */
+  'exam:findShared': {
+    request: z.object({ fingerprint: z.string().regex(/^[0-9a-f]{16}$/) }),
+    response: SharedCardSchema.nullable(),
+  },
+  /** Shares a generated exam to the group space (or the given one); returns the shared id. */
+  'exam:share': {
+    request: z.object({ examId: id, spaceId: z.string().max(64).nullable().default(null) }),
+    response: z.object({ id: z.string() }),
+  },
+  /** Saves a shared exam into this profile's exams; returns the local exam id. */
+  'exam:importShared': {
+    request: z.object({ sharedId: z.string().max(64), subjectId: id.nullable() }),
+    response: z.object({ examId: z.string() }),
+  },
+  /**
+   * Turns a generated exam into a paper in the library (the paper and its solutions as PDFs), so
+   * it opens in the paper workspace with sit mode, marking and every AI helper.
+   */
+  'exam:toPaper': {
+    request: z.object({ examId: id }),
+    response: z.object({ paperId: z.string() }),
+  },
 } as const satisfies Record<string, ChannelSpec>
 
 export type IpcChannel = keyof typeof ipcContract

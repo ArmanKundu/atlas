@@ -16,6 +16,15 @@ import {
 } from '@shared/vcaa'
 import { subjectKeyFor } from '@shared/papers'
 import {
+  EXAM_TAG,
+  fingerprintTag,
+  formatById,
+  formatTitle,
+  readSharedExam,
+  writeSharedExam,
+  type ExamSpec,
+} from '@shared/vcaa-format'
+import {
   AI_PENDING_TAG,
   FeedbackInputSchema,
   ProfileInputSchema,
@@ -889,6 +898,105 @@ export class CommunityLibrary {
       teachers: [...teachers].sort((a, b) => a.localeCompare(b)),
       storageUsed: [...seen.values()].reduce((a, b) => a + b, 0),
     }
+  }
+
+  /**
+   * The newest generated exam in any of the student's spaces carrying this tag (the exam's spec
+   * fingerprint), so the same paper is not generated twice. Null when there is none.
+   */
+  async findByTag(tag: string): Promise<SharedCard | null> {
+    const me = await this.userId()
+    const sb = this.supabase()
+    const [found, spaces] = await Promise.all([
+      sb
+        .from('item_cards')
+        .select(CARD_COLUMNS)
+        .contains('tags', [tag])
+        .order('created_at', { ascending: false })
+        .limit(1),
+      this.spaceMap(),
+    ])
+    if (found.error) throw friendly(found.error, 'Could not search the shared library.')
+    const row = ((found.data ?? []) as Row[])[0]
+    return row ? toCard(row, me, spaces) : null
+  }
+
+  /** Shares a generated exam as a readable note carrying the exact exam, tagged by its spec. */
+  async shareExam(examId: string, spaceId: string | null): Promise<{ id: string }> {
+    const db = this.deps.db()
+    const exam = db.get('exams_generated', examId)
+    if (!exam) throw new AtlasError('not_found', 'That exam no longer exists.')
+    const config = (exam['config'] ?? {}) as Record<string, unknown>
+    const spec = config['spec'] as ExamSpec | undefined
+    const fingerprint = typeof config['fingerprint'] === 'string' ? config['fingerprint'] : null
+    if (!spec || !fingerprint)
+      throw new AtlasError('bad_request', 'Only exams made with the exam builder can be shared.')
+    const space = spaceId ?? (await this.defaultSpaceId())
+    if (!space) throw new AtlasError('bad_request', 'Join a space in the Shared library first.')
+    const subject = exam['subjectId'] ? db.get('subjects', String(exam['subjectId'])) : undefined
+    const format = formatById(spec.formatId)
+    const title = String(exam['title'])
+    const card = await this.publish({
+      kind: 'note',
+      spaceId: space,
+      body: writeSharedExam({
+        v: 1,
+        spec,
+        title,
+        bodyMd: String(exam['bodyMd'] ?? ''),
+        solutionsMd: String(exam['solutionsMd'] ?? ''),
+      }),
+      title,
+      description: [
+        format
+          ? `A practice ${formatTitle(format)} paper in the official layout`
+          : 'A practice paper',
+        spec.topics.length ? `on ${spec.topics.join(', ')}` : 'on the whole course',
+        'with a solutions booklet. Open it in the exam builder to print or sit it.',
+      ].join(' '),
+      subject: String(subject?.['name'] ?? format?.subject ?? ''),
+      tags: [EXAM_TAG, fingerprintTag(fingerprint)],
+      material: 'exam',
+      aiSummary: false,
+    })
+    db.update('exams_generated', examId, { config: { ...config, sharedId: card.id } })
+    return { id: card.id }
+  }
+
+  /** Saves a shared exam into this profile, or returns the copy already saved. */
+  async importExam(sharedId: string, subjectId: string | null): Promise<{ examId: string }> {
+    const db = this.deps.db()
+    const existing = db
+      .list('exams_generated')
+      .find((row) => (row['config'] as Record<string, unknown> | null)?.['sharedId'] === sharedId)
+    if (existing) return { examId: String(existing['id']) }
+    const item = await this.get(sharedId)
+    const exam = readSharedExam(item.body)
+    if (!exam) throw new AtlasError('bad_response', 'That shared item is not an Atlas exam.')
+    const row = db.insert('exams_generated', {
+      subjectId,
+      title: exam.title,
+      config: {
+        spec: exam.spec,
+        fingerprint: item.tags.find((t) => t.startsWith('examfp-'))?.slice(7) ?? null,
+        sharedId,
+        minutes: exam.spec.writingMinutes,
+        from: item.author,
+      },
+      bodyMd: exam.bodyMd,
+      solutionsMd: exam.solutionsMd,
+      questionIds: [],
+      provider: 'shared',
+    })
+    void this.supabase().rpc('count_download', { item: sharedId })
+    return { examId: String(row['id']) }
+  }
+
+  /** The group space everyone is in, else the student's first space they can add to. */
+  async defaultSpaceId(): Promise<string | null> {
+    const spaces = await this.spaces()
+    const writable = spaces.filter((s) => s.role !== 'viewer')
+    return (writable.find((s) => s.isGroup) ?? writable[0])?.id ?? null
   }
 
   async get(id: string): Promise<SharedItem> {

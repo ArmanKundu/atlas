@@ -69,7 +69,7 @@ function need(id: string, latest: Map<string, number>): number {
 
 const ANSWER_ORDER = ['official_solution', 'examiner_report', 'sample', 'ai']
 
-function solutionFor(q: BankQuestion, answers: BankAnswer[]): string {
+export function solutionFor(q: BankQuestion, answers: BankAnswer[]): string {
   const own = answers
     .filter((a) => a.questionId === q.id)
     .sort((a, b) => ANSWER_ORDER.indexOf(a.kind) - ANSWER_ORDER.indexOf(b.kind))[0]
@@ -82,7 +82,7 @@ function solutionFor(q: BankQuestion, answers: BankAnswer[]): string {
   return parts.join('\n\n')
 }
 
-function origin(q: BankQuestion): string {
+export function origin(q: BankQuestion): string {
   const bits = [q.year ? String(q.year) : '', q.paper ?? '', q.number ? `Q${q.number}` : '']
   const text = bits.filter(Boolean).join(' ')
   return text ? `_From ${text}._\n\n` : ''

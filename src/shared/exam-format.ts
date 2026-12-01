@@ -18,6 +18,8 @@ export interface ExamQuestion {
   marks: number
   /** Easy, medium or hard, when the heading gives one like "[medium]". */
   difficulty: Difficulty | null
+  /** Area of study heading printed above this question ("#### Data analysis"), if it starts one. */
+  area: string | null
   chunks: ExamChunk[]
 }
 
@@ -57,7 +59,8 @@ export function parseExam(markdown: string): ParsedExam {
   let title = ''
   const sections: ExamSection[] = []
   let section: ExamSection | null = null
-  let question: { heading: string; lines: string[] } | null = null
+  let question: { heading: string; lines: string[]; area: string | null } | null = null
+  let area: string | null = null
 
   const closeQuestion = (): void => {
     if (!question || !section) return
@@ -89,6 +92,7 @@ export function parseExam(markdown: string): ParsedExam {
       heading: plainHeading.replace(MARKS_AT_END, '').trim(),
       marks,
       difficulty,
+      area: question.area,
       chunks,
     })
     section.marks += marks
@@ -109,13 +113,17 @@ export function parseExam(markdown: string): ParsedExam {
         marks: 0,
       }
       sections.push(section)
+    } else if (/^####\s+/.test(line)) {
+      closeQuestion()
+      area = line.replace(/^####\s+/, '').trim() || null
     } else if (/^###\s+/.test(line)) {
       closeQuestion()
       if (!section) {
         section = { title: '', multipleChoice: false, instructions: '', questions: [], marks: 0 }
         sections.push(section)
       }
-      question = { heading: line.replace(/^###\s+/, '').trim(), lines: [] }
+      question = { heading: line.replace(/^###\s+/, '').trim(), lines: [], area }
+      area = null
     } else if (question) {
       // Options and parts each start their own paragraph, as they do on a printed paper.
       const option = /^\s*\(?([A-E])[.)]\s+(.*)$/.exec(line)
