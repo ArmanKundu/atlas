@@ -4,7 +4,7 @@
 
 <p align="center">An open-source, local-first AI study buddy for VCE and any other subject.<br>Your files stay on your laptop, and the AI runs on your own plan: Claude, ChatGPT, Gemini, a local model, or your own API key.</p>
 
-<p align="center"><a href="../../releases/latest"><b>Download for Mac or Windows</b></a></p>
+<p align="center"><a href="../../releases/latest"><b>Download for Mac</b></a> · Windows coming soon</p>
 
 ![Chat](docs/screenshots/01-home.jpg)
 
@@ -59,7 +59,7 @@ Download the latest installer from the [Releases](../../releases/latest) page. A
 xattr -dr com.apple.quarantine /Applications/Atlas.app
 ```
 
-**Windows.** Run the `.exe`. On the blue SmartScreen window click **More info**, then **Run anyway**.
+**Windows.** Coming soon.
 
 Installing a newer version over an old one keeps all your data: it lives in your user data folder, never in the app folder.
 
@@ -89,14 +89,14 @@ npm install
 npm run dev
 ```
 
-| Command                                | What it does                                                                                                                                                                                  |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run check`                        | Lint, typecheck and unit tests. Run before every commit.                                                                                                                                      |
-| `npm run e2e`                          | Builds the app and runs the end-to-end tests against it.                                                                                                                                      |
-| `npm run dist:mac`                     | Builds the Mac installers (Apple silicon and Intel) into `release/`.                                                                                                                          |
-| `npm run dist:win`                     | Builds the Windows installer into `release/` (run on Windows, or let CI do it).                                                                                                               |
-| `npm run release`                      | Bumps the version and pushes a tag. GitHub Actions then builds the Mac (Apple silicon and Intel) and Windows installers and publishes the release, which shows the update banner to everyone. |
-| `node scripts/ai-smoke.mjs <provider>` | Sends one real request through a provider in the built app. Uses a little of your own plan.                                                                                                   |
+| Command                                | What it does                                                                                                                                                                      |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`                        | Lint, typecheck and unit tests. Run before every commit.                                                                                                                          |
+| `npm run e2e`                          | Builds the app and runs the end-to-end tests against it.                                                                                                                          |
+| `npm run dist:mac`                     | Builds the Mac installers (Apple silicon and Intel) into `release/`.                                                                                                              |
+| `npm run dist:win`                     | Builds the Windows installer into `release/` (run on Windows, or let CI do it).                                                                                                   |
+| `npm run release`                      | Bumps the version and pushes a tag. GitHub Actions then builds the Mac installers (Apple silicon and Intel) and publishes the release, which shows the update banner to everyone. |
+| `node scripts/ai-smoke.mjs <provider>` | Sends one real request through a provider in the built app. Uses a little of your own plan.                                                                                       |
 
 See `CONTRIBUTING.md` for how the code is organised, `DECISIONS.md` for the choices made so far, `KNOWN_ISSUES.md` for what is not built yet, `SECURITY.md` for the security model and `PLUGINS.md` for the planned plugin format.
 

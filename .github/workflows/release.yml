@@ -26,7 +26,7 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     steps:
-      # One draft is created up front, so the Mac and Windows jobs both upload to the same
+      # One draft is created up front, so every build job uploads to the same
       # release instead of racing to create their own.
       - name: Create the draft with generated notes
         run: gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || gh release create "$TAG" --repo "$REPO" --draft --title "Atlas ${TAG#v}" --generate-notes
@@ -45,9 +45,10 @@ jobs:
           - name: macOS arm64 + x64
             os: macos-latest
             args: --mac --arm64 --x64
-          - name: Windows x64
-            os: windows-latest
-            args: --win --x64
+          # Windows is "coming soon": add this back to build it again.
+          # - name: Windows x64
+          #   os: windows-latest
+          #   args: --win --x64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

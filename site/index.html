@@ -156,10 +156,7 @@
           check the app, open <b>System Settings → Privacy &amp; Security</b> and click
           <b>Open Anyway</b>.
         </li>
-        <li>
-          <b>Windows:</b> run the .exe. If SmartScreen appears, choose
-          <b>More info → Run anyway</b>.
-        </li>
+        <li><b>Windows:</b> coming soon.</li>
         <li>Then sign in, pick your subjects and connect your AI.</li>
       </ol>
     </main>
@@ -167,11 +164,10 @@
       const PLATFORMS = [
         { key: 'mac-arm64', ext: '.dmg', label: 'Mac with Apple chip', hint: 'M1, M2, M3, M4' },
         { key: 'mac-x64', ext: '.dmg', label: 'Mac with Intel chip', hint: 'Older Macs' },
-        { key: 'win-x64', ext: '.exe', label: 'Windows', hint: '64-bit' },
       ]
       async function guessPlatform() {
         const ua = navigator.userAgent
-        if (/Windows/i.test(ua)) return 'win-x64'
+        if (/Windows/i.test(ua)) return 'windows'
         if (!/Mac/i.test(ua)) return null
         try {
           const data = await navigator.userAgentData?.getHighEntropyValues?.(['architecture'])
@@ -199,6 +195,15 @@
         const asset = (p) =>
           release.assets.find((a) => a.name.includes(p.key) && a.name.endsWith(p.ext))
         const mine = await guessPlatform()
+        if (mine === 'windows') {
+          // Atlas is Mac only for now.
+          const primary = document.getElementById('primary')
+          primary.removeAttribute('href')
+          primary.setAttribute('aria-disabled', 'true')
+          primary.style.opacity = '0.55'
+          primary.style.pointerEvents = 'none'
+          primary.textContent = 'Windows coming soon'
+        }
         const pick = PLATFORMS.find((p) => p.key === mine)
         const best = pick && asset(pick)
         if (best) {
@@ -217,6 +222,12 @@
           link.innerHTML = `<span>${p.label}</span><small>${p.hint} · ${(a.size / 1e6).toFixed(0)} MB</small>`
           others.append(link)
         }
+        const soon = document.createElement('a')
+        soon.setAttribute('aria-disabled', 'true')
+        soon.style.opacity = '0.55'
+        soon.style.pointerEvents = 'none'
+        soon.innerHTML = '<span>Windows</span><small>Coming soon</small>'
+        others.append(soon)
       })()
     </script>
   </body>
