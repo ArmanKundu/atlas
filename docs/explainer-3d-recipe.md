@@ -25,6 +25,22 @@ teaches the AI, written out for people. Update it whenever a render audit finds 
 8. **Teach in this order:** hook question, build the idea visually, the key fact, the maths,
    the answer, a check question, the exam method with the common slip.
 
+## Video mode vocabulary (December 2026)
+
+- **Kits** (`src/shared/lesson-kits.ts`): `{"k":"kit","kit":"cricket-ball","id":"ball"}` builds a
+  ready-made prop as one group. A kit line replaces 10 to 30 lines of shapes, which is most of
+  what a 3D lesson used to cost. Add a kit when the same prop keeps being built by hand.
+- **Shots by name**: `"shot": "wide" | "side" | "front" | "behind" | "top" | "close:ID" |
+"follow:ID"`, framed by Atlas from the model's size. `"cut": true` cuts instead of gliding.
+  Held shots drift slightly so the frame is never dead.
+- **Motion** (`src/shared/motion.ts`): `move` with `path` `arc`, `bounce`, `curve` (late
+  drift), `swing` (pendulum), `orbit`, plus `spin`, `dur` and `delay`. Pure functions of the
+  lesson clock, so renders are repeatable. `"trail": ["id"]` draws a fading comet tail.
+- **Player**: a Video / Explore 3D switch. Video directs the camera; pausing lets the student
+  drag to look around, and pressing play glides back to the film's shot. Explore is the old
+  free mode with Reset and Turn.
+- **Labels** are dark chips with a dot in the part's colour, readable on any backdrop.
+
 ## Checklist before a lesson ships
 
 - [ ] Every `show`, `hide`, `move`, `glow` id exists in the model (the lesson test checks this).

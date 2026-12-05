@@ -4,9 +4,16 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { Hand, RotateCw, Undo2 } from 'lucide-react'
 import { cn } from '@/lib/cn'
-import type { LessonColor, LessonDirections, LessonModel, ModelObject } from '@shared/lesson'
+import {
+  ModelObjectSchema,
+  type LessonColor,
+  type LessonDirections,
+  type LessonModel,
+  type ModelObject,
+} from '@shared/lesson'
 import { LabelPlacer } from '@shared/label-layout'
 import { compileExpression } from '@shared/whiteboard'
+import { placeAt } from '@shared/motion'
 
 /** Element colours (CPK) and sizes for molecules. */
 const ELEMENTS: Record<string, [string, number]> = {
@@ -35,6 +42,80 @@ const v3 = (p: readonly [number, number, number]): THREE.Vector3 =>
 
 /** One scene's directions for the model, placed on the model's clock (seconds). */
 export type ModelCue = LessonDirections & { at: number; len: number }
+
+/** Leader lines from a label chip to its part: light, so they show on dark and light boards. */
+const LEADER = 'rgba(255,255,255,0.75)'
+/** Extra characters measured for each label so the chip's padding and dot fit in its spot. */
+const CHIP_PAD = '   '
+/** Where the Reset and Turn buttons sit (top right), kept clear of labels. */
+const CONTROLS_BOX = (width: number): { x: number; y: number; w: number; h: number } => ({
+  x: width - 120,
+  y: 0,
+  w: 120,
+  h: 64,
+})
+
+/**
+ * Moves `home` along its line of sight (from `look`) so every part fits in the camera's view
+ * with a margin, and centres `look` on the parts when the lesson left it at the origin.
+ */
+function fitHome(
+  parts: { object: THREE.Object3D }[],
+  home: THREE.Vector3,
+  look: THREE.Vector3,
+  camera: THREE.PerspectiveCamera,
+): THREE.Sphere {
+  const box = new THREE.Box3()
+  for (const p of parts) box.expandByObject(p.object)
+  const sphere = box.isEmpty()
+    ? new THREE.Sphere(look.clone(), 3)
+    : box.getBoundingSphere(new THREE.Sphere())
+  if (box.isEmpty() || !(sphere.radius > 0)) return sphere
+  if (look.lengthSq() < 1e-6) look.copy(sphere.center)
+  const dir = home.clone().sub(look)
+  if (dir.lengthSq() < 1e-6) dir.set(1, 0.6, 1)
+  dir.normalize()
+  const vertical = THREE.MathUtils.degToRad(camera.fov) / 2
+  const horizontal = Math.atan(Math.tan(vertical) * camera.aspect)
+  const half = Math.min(vertical, horizontal)
+  // The sphere's centre may be off the look point: allow for that offset too.
+  const reach = sphere.radius + sphere.center.distanceTo(look) * 0.5
+  const distance = (reach / Math.sin(half)) * 1.08
+  home.copy(look).addScaledVector(dir, Math.max(2, distance))
+  return sphere
+}
+
+/** How far away the camera must be for something of radius `r` to fill the view. */
+function viewDistance(r: number, camera: THREE.PerspectiveCamera): number {
+  const vertical = THREE.MathUtils.degToRad(camera.fov) / 2
+  const horizontal = Math.atan(Math.tan(vertical) * camera.aspect)
+  return (r / Math.sin(Math.min(vertical, horizontal))) * 1.08
+}
+
+/** Directions (lesson coordinates, z up) each named shot looks from. */
+const SHOT_DIRS: Record<string, [number, number, number]> = {
+  wide: [1, -1.4, 0.8],
+  side: [0, -1, 0.12],
+  front: [1, 0, 0.12],
+  behind: [-1, 0.12, 0.3],
+  top: [0.001, -0.12, 1],
+}
+
+/** Lesson coordinates (z up) from a scene point. */
+const l3 = (v: THREE.Vector3): [number, number, number] => [v.x, -v.z, v.y]
+
+/** The colour of the first coloured surface in a part, for the dot on its label. */
+function partColour(object: THREE.Object3D): string | null {
+  let found: string | null = null
+  object.traverse((child) => {
+    if (found) return
+    const m = (child as THREE.Mesh).material
+    const mat = Array.isArray(m) ? m[0] : m
+    if (mat && 'color' in mat && mat.color instanceof THREE.Color)
+      found = `#${mat.color.getHexString()}`
+  })
+  return found
+}
 
 /** Size of the handwritten labels on a 3D model, in CSS pixels. */
 const LABEL_SIZE = 27
@@ -120,6 +201,30 @@ function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Material)
 
 function build(o: ModelObject, col: (c: LessonColor) => string, ink: string): Omit<Tagged, 'at'>[] {
   switch (o.k) {
+    case 'group': {
+      // One part made of several shapes: the group is what moves, shows and glows; labels on
+      // its shapes (a kit's force arrows) still show, and follow the group.
+      const group = new THREE.Group()
+      group.position.copy(v3(o.at))
+      group.scale.setScalar(Math.max(0.05, Math.min(20, o.scale)))
+      const inner: Omit<Tagged, 'at'>[] = []
+      for (const raw of o.parts) {
+        const parsed = ModelObjectSchema.safeParse(raw)
+        if (!parsed.success || parsed.data.k === 'group') continue
+        for (const part of build(parsed.data, col, ink)) {
+          if (!part.object.parent) group.add(part.object)
+          if (part.label) {
+            part.object.userData.owner = group
+            inner.push({ ...part, draggable: false })
+          }
+        }
+      }
+      const top = new THREE.Box3().setFromObject(group)
+      const anchor = top.isEmpty()
+        ? new THREE.Vector3()
+        : new THREE.Vector3(0, (top.max.y - group.position.y) / group.scale.y, 0)
+      return [{ object: group, label: o.label, anchor, draggable: true }, ...inner]
+    }
     case 'flow': {
       const group = new THREE.Group()
       const points = o.path.map((p) => v3(p))
@@ -391,6 +496,8 @@ export function Model3D({
   time = 0,
   cues = [],
   still = false,
+  mode = 'explore',
+  playing = true,
 }: {
   model: LessonModel
   /** How far the scene that brought in the model has played, 0 to 1. */
@@ -401,6 +508,14 @@ export function Model3D({
   cues?: ModelCue[]
   /** Making a video: no buttons or hints, and everything moves by the lesson's clock. */
   still?: boolean
+  /**
+   * "video": the lesson directs the camera like a film; pausing lets the student grab and turn
+   * it, and playing glides back to the film's shot. "explore": the student drives, with Reset
+   * and Turn buttons.
+   */
+  mode?: 'video' | 'explore'
+  /** Whether the lesson is playing (Video mode hands the camera to the student when paused). */
+  playing?: boolean
   colors: Record<LessonColor, string>
   ink: string
   width: number
@@ -414,6 +529,12 @@ export function Model3D({
   const cuesRef = useRef(cues)
   const [spin, setSpin] = useState(model.spin)
   const spinRef = useRef(spin)
+  const modeRef = useRef(mode)
+  const playingRef = useRef(playing)
+  useEffect(() => {
+    modeRef.current = mode
+    playingRef.current = playing
+  }, [mode, playing])
   useEffect(() => {
     progressRef.current = progress
     timeRef.current = time
@@ -422,6 +543,11 @@ export function Model3D({
   }, [progress, time, cues, spin])
   const resetRef = useRef<() => void>(() => undefined)
   const [hint, setHint] = useState(true)
+  // The drag hint is a reminder, not furniture: it fades after a few seconds.
+  useEffect(() => {
+    const timer = setTimeout(() => setHint(false), 4000)
+    return () => clearTimeout(timer)
+  }, [model])
 
   useEffect(() => {
     const el = host.current
@@ -509,6 +635,19 @@ export function Model3D({
       }
     })
     const hidden = new Set(model.hidden)
+    // Frame the model: keep the direction the lesson chose to look from, but move the camera so
+    // the whole model fills the frame instead of sitting small in a corner or spilling off it.
+    const fit = fitHome(tagged, home, homeLook, camera)
+    // Each named part's size, for close-ups.
+    const sizes = new Map<string, number>()
+    for (const t of tagged) {
+      if (!t.id || sizes.has(t.id)) continue
+      const b = new THREE.Box3().setFromObject(t.object)
+      sizes.set(t.id, b.isEmpty() ? 1 : b.getBoundingSphere(new THREE.Sphere()).radius)
+    }
+    for (const t of tagged) t.object.userData.quat = t.object.quaternion.clone()
+    camera.position.copy(home)
+    controls.target.copy(homeLook)
     // A floor that only shows shadows, just under the lowest part.
     const bounds = new THREE.Box3()
     for (const t of tagged) if (t.object instanceof THREE.Mesh) bounds.expandByObject(t.object)
@@ -548,6 +687,7 @@ export function Model3D({
     }
     const down = (e: PointerEvent): void => {
       setHint(false)
+      if (modeRef.current === 'video' && playingRef.current) return
       ndc(e)
       ray.setFromCamera(pointer, camera)
       const hits = ray.intersectObjects(scene.children, true)
@@ -594,25 +734,44 @@ export function Model3D({
     const onScreen = new Set<number>()
     const els = tagged.map((t) => {
       if (!t.label) return null
+      // A label is a small dark chip with white words, so it reads on any backdrop: a dark
+      // board, white paper or the student's own desktop behind the screen helper. A dot in the
+      // part's colour keeps the link to the same colour in the working.
       const div = document.createElement('div')
-      div.textContent = t.label
+      const dot = document.createElement('span')
+      Object.assign(dot.style, {
+        width: '0.5em',
+        height: '0.5em',
+        borderRadius: '50%',
+        background: partColour(t.object) ?? '#ffffff',
+        flex: 'none',
+      })
+      const words = document.createElement('span')
+      words.textContent = t.label
+      div.append(dot, words)
       div.className = 'lesson-hand'
       Object.assign(div.style, {
         position: 'absolute',
         left: '0',
         top: '0',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '0.4em',
         whiteSpace: 'nowrap',
-        color: ink,
+        color: '#ffffff',
+        background: 'rgba(16,16,20,0.74)',
+        border: '1px solid rgba(255,255,255,0.18)',
+        borderRadius: '999px',
+        padding: '0 0.55em',
+        lineHeight: '1.45',
         fontSize: `${LABEL_SIZE}px`,
         fontFamily: '"Kalam", cursive',
-        // A dark halo keeps white labels readable over bright parts (water, a glowing disc).
-        textShadow:
-          '0 0 2px rgba(0,0,0,0.95), 0 1px 3px rgba(0,0,0,0.9), 0 0 10px rgba(0,0,0,0.55)',
         pointerEvents: 'none',
+        transition: 'opacity 160ms ease',
       })
       labels.appendChild(div)
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'line')
-      line.setAttribute('stroke', ink)
+      line.setAttribute('stroke', LEADER)
       line.setAttribute('stroke-opacity', '0.5')
       line.setAttribute('stroke-dasharray', '4 4')
       lines.appendChild(line)
@@ -625,27 +784,108 @@ export function Model3D({
     const up3 = new THREE.Vector3(0, 1, 0)
     const pos = new THREE.Vector3()
     const look = new THREE.Vector3()
-    const goal = new THREE.Vector3()
     const glowing = new Set<THREE.Object3D>()
+    let blend: { pos: THREE.Vector3; look: THREE.Vector3; at: number } | null = null
+    const homes = new Map<string, [number, number, number]>()
+    for (const t of tagged)
+      if (t.id && !homes.has(t.id)) homes.set(t.id, l3(t.object.userData.home as THREE.Vector3))
+    /** Where a named part is at time `time`, in scene space. */
+    const partAt = (id: string, time: number, cues: ModelCue[]): THREE.Vector3 =>
+      v3(placeAt(id, homes.get(id) ?? [0, 0, 0], cues, time).p)
+    const shotPos = new THREE.Vector3()
+    const shotLook = new THREE.Vector3()
+    const dirOf = new THREE.Vector3()
+    /** Fills shotPos and shotLook for a shot: exact points, or one framed from its name. */
+    const shotFor = (shot: NonNullable<ModelCue['shot']>, time: number, cues: ModelCue[]): void => {
+      if (typeof shot !== 'string') {
+        shotPos.copy(v3(shot.camera))
+        shotLook.copy(v3(shot.look))
+        return
+      }
+      const [kind, id] = shot.split(':')
+      if ((kind === 'close' || kind === 'follow') && id && homes.has(id)) {
+        shotLook.copy(partAt(id, time, cues))
+        dirOf.copy(home).sub(homeLook).normalize()
+        const r = sizes.get(id) ?? 1
+        const d = kind === 'close' ? viewDistance(r * 1.7, camera) : viewDistance(r * 4, camera)
+        shotPos.copy(shotLook).addScaledVector(dirOf, Math.max(1.2, d))
+        return
+      }
+      const dir = SHOT_DIRS[kind ?? ''] ?? SHOT_DIRS['wide'] ?? [1, -1, 1]
+      dirOf.copy(v3(dir)).normalize()
+      shotLook.copy(fit.center)
+      shotPos
+        .copy(fit.center)
+        .addScaledVector(dirOf, viewDistance(fit.radius, camera) * (kind === 'wide' ? 1.15 : 1))
+    }
+    // Trails: a comet tail of fading beads behind a moving part, drawn from where it was.
+    const trails = new Map<string, THREE.Mesh[]>()
+    const bead = new THREE.SphereGeometry(1, 12, 8)
+    const trailFor = (id: string): THREE.Mesh[] => {
+      const found = trails.get(id)
+      if (found) return found
+      const owner = tagged.find((t) => t.id === id)
+      const colour = owner ? (partColour(owner.object) ?? '#ffffff') : '#ffffff'
+      const r = Math.max(0.03, (sizes.get(id) ?? 0.5) * 0.35)
+      const beads = Array.from({ length: 18 }, (_, i) => {
+        const mesh = new THREE.Mesh(
+          bead,
+          new THREE.MeshBasicMaterial({
+            color: colour,
+            transparent: true,
+            opacity: 0.55 * (1 - i / 18),
+            depthWrite: false,
+          }),
+        )
+        mesh.scale.setScalar(r * (1 - i / 22))
+        scene.add(mesh)
+        return mesh
+      })
+      trails.set(id, beads)
+      return beads
+    }
+    const spinQ = new THREE.Quaternion()
+    const swingQ = new THREE.Quaternion()
+    const zAxis = new THREE.Vector3(0, 0, 1)
     const tick = (): void => {
       const dt = clock.getDelta()
       const T = timeRef.current
       const list = cuesRef.current
+      const video = modeRef.current === 'video'
+      // A playing video owns the camera; when it was turned while paused, glide back to the shot.
+      if (video && playingRef.current && !driven) {
+        driven = true
+        blend = { pos: camera.position.clone(), look: controls.target.clone(), at: T }
+      }
+      controls.enabled = !(video && playingRef.current)
       if (driven && !dragging) {
-        // Glide from shot to shot, then turn slowly around what we look at if asked.
+        // Glide (or cut) from shot to shot, then turn slowly around what we look at if asked.
         pos.copy(home)
         look.copy(homeLook)
         for (const c of list) {
           if (!c.shot || T < c.at) continue
-          const k = glide(c, T)
-          pos.lerp(goal.copy(v3(c.shot.camera)), k)
-          look.lerp(goal.copy(v3(c.shot.look)), k)
+          const k = c.cut ? 1 : glide(c, T)
+          shotFor(c.shot, T, list)
+          pos.lerp(shotPos, k)
+          look.lerp(shotLook, k)
         }
         if (spinRef.current)
           pos
             .sub(look)
             .applyAxisAngle(up3, T * 0.16)
             .add(look)
+        // A held shot is never quite still: the camera breathes a little, like a hand-held one.
+        else
+          pos
+            .sub(look)
+            .applyAxisAngle(up3, Math.sin(T * 0.22) * 0.05)
+            .add(look)
+        if (blend) {
+          const k = smooth((T - blend.at) / 0.9)
+          pos.lerp(blend.pos, 1 - k)
+          look.lerp(blend.look, 1 - k)
+          if (k >= 1) blend = null
+        }
         camera.position.copy(pos)
         controls.target.copy(look)
         camera.lookAt(look)
@@ -674,12 +914,20 @@ export function Model3D({
         t.object.scale.copy(base).multiplyScalar(Math.max(0.0001, e))
         t.object.visible = v > 0
         if (t.id && !t.object.userData.dragged) {
-          const at = goal.copy(t.object.userData.home as THREE.Vector3)
-          for (const c of list) {
-            const m = c.move.find((x) => x.id === t.id)
-            if (m && T >= c.at) at.lerp(v3(m.to), glide(c, T, 0.75, 6))
-          }
-          t.object.position.copy(at)
+          // Fly, bounce, swing, orbit or slide, worked out from the lesson's clock.
+          const placed = placeAt(t.id, homes.get(t.id) ?? [0, 0, 0], list, T)
+          t.object.position.copy(v3(placed.p))
+          const base = t.object.userData.quat as THREE.Quaternion
+          if (placed.swing || placed.spin) {
+            swingQ.setFromAxisAngle(zAxis, -placed.swing)
+            if (placed.spin)
+              spinQ.setFromAxisAngle(
+                v3(placed.spin.axis).normalize(),
+                placed.spin.turns * Math.PI * 2,
+              )
+            else spinQ.identity()
+            t.object.quaternion.copy(swingQ).multiply(spinQ).multiply(base)
+          } else t.object.quaternion.copy(base)
         }
         const flow = t.object.userData.flow as
           { points: THREE.Vector3[]; lengths: number[]; speed: number; count: number } | undefined
@@ -706,12 +954,24 @@ export function Model3D({
           else glowing.delete(t.object)
         }
       }
+      const trailing = new Set(list.filter((c) => T >= c.at).flatMap((c) => c.trail))
+      for (const id of trailing) {
+        if (!homes.has(id)) continue
+        trailFor(id).forEach((b, i) => {
+          b.position.copy(partAt(id, T - (i + 1) * 0.045, list))
+          b.visible = true
+        })
+      }
+      for (const [id, beads] of trails)
+        if (!trailing.has(id)) for (const b of beads) b.visible = false
       renderer.render(scene, camera)
 
       // Labels are placed in priority order: what the narrator is talking about, then what was
       // already on screen (so labels do not flicker), then the rest. A label with no clear spot
       // waits off screen instead of landing on another one.
       const placer = new LabelPlacer({ x: 8, y: 8, w: width - 16, h: height - 16 })
+      // Labels never land under the Reset and Turn buttons in the top-right corner.
+      if (!still) placer.reserve(CONTROLS_BOX(width))
       const talking = new Set(current?.glow ?? [])
       const rank = (i: number): number =>
         tagged[i]?.id && talking.has(tagged[i]?.id ?? '') ? 0 : onScreen.has(i) ? 1 : 2
@@ -725,8 +985,11 @@ export function Model3D({
           pair.div.style.opacity = '0'
           pair.line.setAttribute('stroke-opacity', '0')
         }
-        const shown =
-          t.object.visible && t.object.scale.x > 0.6 * (t.object.userData.scale as THREE.Vector3).x
+        const big = (o: THREE.Object3D): boolean =>
+          o.visible && o.scale.x > 0.6 * (o.userData.scale as THREE.Vector3).x
+        const owner = t.object.userData.owner as THREE.Object3D | undefined
+        // A shape inside a group (a kit) shows its label only while the group is on stage.
+        const shown = big(t.object) && (!owner || big(owner))
         if (!shown) {
           hide()
           continue
@@ -742,8 +1005,8 @@ export function Model3D({
         const y = ((1 - s.y) / 2) * height
         const spot =
           rank(i) === 0
-            ? placer.place(x + 10, y - 10, t.label, LABEL_SIZE, 'start')
-            : placer.placeIfClear(x + 10, y - 10, t.label, LABEL_SIZE, 'start')
+            ? placer.place(x + 10, y - 10, `${CHIP_PAD}${t.label}`, LABEL_SIZE, 'start')
+            : placer.placeIfClear(x + 10, y - 10, `${CHIP_PAD}${t.label}`, LABEL_SIZE, 'start')
         if (!spot) {
           hide()
           continue
@@ -780,14 +1043,17 @@ export function Model3D({
       renderer.dispose()
       renderer.domElement.remove()
     }
-  }, [model, colors, ink, width, height])
+  }, [model, colors, ink, width, height, still])
 
   return (
     <div
       ref={host}
-      data-interactive
+      // A playing video passes clicks through, so a click pauses it like anywhere on the board.
+      data-interactive={mode === 'video' && playing ? undefined : true}
       className="absolute inset-0"
-      onClick={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        if (!(mode === 'video' && playing)) e.stopPropagation()
+      }}
     >
       <svg
         ref={lineLayer}
@@ -796,34 +1062,42 @@ export function Model3D({
         height={height}
       />
       <div ref={labelLayer} className="pointer-events-none absolute inset-0" />
-      <div className={still ? 'hidden' : 'absolute right-3 bottom-3 flex gap-2'}>
+      <div className={still || mode === 'video' ? 'hidden' : 'absolute top-3 right-3 flex gap-2'}>
         <button
           type="button"
-          title="Put the model and camera back the way the lesson set them"
+          title="Reset: put the model and camera back the way the lesson set them"
+          aria-label="Reset model"
           onClick={() => resetRef.current()}
-          className="flex h-14 items-center gap-2.5 rounded-full bg-black/55 px-5 text-white hover:bg-black/75"
-          style={{ fontSize: 24 }}
+          className="grid size-11 place-items-center rounded-full bg-black/55 text-white hover:bg-black/75"
         >
-          <Undo2 className="size-6" aria-hidden /> Reset model
+          <Undo2 className="size-5" aria-hidden />
         </button>
         <button
           type="button"
           aria-pressed={spin}
+          aria-label={spin ? 'Stop turning' : 'Turn the model'}
+          title={spin ? 'Stop turning' : 'Turn the model'}
           onClick={() => setSpin((s) => !s)}
           className={cn(
-            'flex h-14 items-center gap-2.5 rounded-full px-5 text-white',
+            'grid size-11 place-items-center rounded-full text-white',
             spin ? 'bg-white/30 hover:bg-white/40' : 'bg-black/55 hover:bg-black/75',
           )}
-          style={{ fontSize: 24 }}
         >
           <RotateCw
-            className={spin ? 'size-6 animate-spin [animation-duration:3s]' : 'size-6'}
+            className={spin ? 'size-5 animate-spin [animation-duration:3s]' : 'size-5'}
             aria-hidden
           />
-          {spin ? 'Stop turning' : 'Turn'}
         </button>
       </div>
-      {hint && !still ? (
+      {mode === 'video' && !playing && !still ? (
+        <div
+          className="pointer-events-none absolute top-3 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/55 px-4 py-2 text-white"
+          style={{ fontSize: 24 }}
+        >
+          <Hand className="size-5" aria-hidden /> Paused · drag to look around · play to go back
+        </div>
+      ) : null}
+      {hint && !still && mode !== 'video' ? (
         <div
           className="pointer-events-none absolute top-3 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/50 px-4 py-2 text-white"
           style={{ fontSize: 26 }}

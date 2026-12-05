@@ -2,7 +2,15 @@ import { AnimatePresence, motion, useMotionValue } from 'framer-motion'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { flightMs, flightPoint, placePaper, toScreen, type BusyMap, type Rect } from '@shared/buddy'
+import {
+  besidePaper,
+  flightMs,
+  flightPoint,
+  placePaper,
+  toScreen,
+  type BusyMap,
+  type Rect,
+} from '@shared/buddy'
 import type { Lesson, LessonColor, LessonModel } from '@shared/lesson'
 import {
   INKS,
@@ -198,7 +206,10 @@ export function ScreenShow({
           setPaperOn(true)
         if (scene.model) {
           modelFrom = i
-          const box = scene.modelAt ? pctRect(scene.modelAt, area) : defaultModelBox(size, avoid)
+          const asked = scene.modelAt ? pctRect(scene.modelAt, area) : defaultModelBox(size, avoid)
+          // The model never covers the written card: it moves into the free space beside it.
+          const box =
+            planRef.current.firstPaper >= 0 ? besidePaper(asked, paper, area, avoid) : asked
           modelStart.current = { at: performance.now(), scene: i }
           setModel({ model: scene.model, box, scene: i })
         }
@@ -444,7 +455,8 @@ export function ScreenShow({
               time={modelClock.time}
               cues={cues}
               colors={INKS as Record<LessonColor, string>}
-              ink="#1f2328"
+              // Over the student's own desktop (light or dark), a mid grey shows on both.
+              ink="#9aa4b2"
               still
               width={model.box.w}
               height={model.box.h}

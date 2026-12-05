@@ -80,6 +80,9 @@ export function Player({
   const [scene, setScene] = useState(() => Math.min(startScene, lesson.scenes.length - 1))
   const [t, setT] = useState(0)
   const [playing, setPlaying] = useState(autoPlay)
+  // A lesson with a 3D model plays it like a film; Explore hands the camera to the student.
+  const hasModel = lesson.scenes.some((sc) => sc.model)
+  const [modelMode, setModelMode] = useState<'video' | 'explore'>('video')
   const [waiting, setWaiting] = useState(false)
   const [durations, setDurations] = useState<Record<number, number>>({})
   const [seek, setSeek] = useState(0)
@@ -449,6 +452,8 @@ export function Player({
           seconds={seconds}
           caption={captions ? subtitleAt(say, t, seconds[scene] ?? 6) : null}
           models3d={models3d}
+          mode={modelMode}
+          playing={playing}
           onAsk={onAsk ? sendQuestion : undefined}
           tutor={
             tutor
@@ -622,6 +627,33 @@ export function Player({
         <span className="mr-2 font-mono text-2xs text-white/50">
           {live ? 'writing…' : clock(total)}
         </span>
+        {hasModel && models3d ? (
+          <div
+            role="group"
+            aria-label="How the 3D model plays"
+            className="mr-1 flex h-8 items-center rounded-full bg-white/15 p-0.5 text-2xs font-medium"
+          >
+            {(['video', 'explore'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={modelMode === m}
+                title={
+                  m === 'video'
+                    ? 'Watch it like a film. Pause to grab and turn the model.'
+                    : 'Turn, zoom and pull the model apart yourself.'
+                }
+                onClick={() => setModelMode(m)}
+                className={cn(
+                  'h-7 rounded-full px-3',
+                  modelMode === m ? 'bg-white text-black' : 'text-white/80 hover:text-white',
+                )}
+              >
+                {m === 'video' ? 'Video' : 'Explore 3D'}
+              </button>
+            ))}
+          </div>
+        ) : null}
         {onAsk ? (
           <button
             type="button"

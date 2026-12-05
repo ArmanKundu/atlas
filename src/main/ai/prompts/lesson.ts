@@ -1,4 +1,5 @@
 import { LESSON_COLORS, LESSON_ICONS } from '@shared/lesson'
+import { kitCatalogue } from '@shared/lesson-kits'
 import { lookRule } from '@shared/lesson-looks'
 import { screenRule } from './buddy'
 
@@ -23,6 +24,27 @@ export interface LessonOptions {
   screen?: boolean
   /** The screen helper's Quick setting: a short answer, fast, instead of an in-depth one. */
   quick?: boolean
+  /**
+   * Whether this request could use a 3D model. The 3D rules are long, so they are only sent when
+   * it could (see `mightWant3d`); left out, they are sent.
+   */
+  wants3d?: boolean
+}
+
+/**
+ * Whether a lesson request could use a 3D model: the 3D look, a follow-up on a lesson that has
+ * one, or a question about something that is really three-dimensional or moving through space.
+ */
+export function mightWant3d(input: {
+  prompt: string
+  look?: string
+  followUpLesson?: string | null
+}): boolean {
+  if (input.look === '3d') return true
+  if (input.followUpLesson && /"model"\s*:\s*\{/.test(input.followUpLesson)) return true
+  return /\b(3d|three.?dimension|model|animat|video|rotat|spin|swing|orbit|projectile|pendulum|trajectory|flight|bounce|molecul|bond angle|vsepr|crystal|lattice|orbital|vector|plane|solid|volume of revolution|revolution|surface|prism|pyramid|cone|cylinder|sphere|cube|cell|organelle|heart|lung|eye|earth|moon|planet|tilt|season|magnetic field|field lines|airflow|aerodynamic|lift|torque|incline|ramp|collision|momentum|wave)/i.test(
+    input.prompt,
+  )
 }
 
 /** How to use the student's own question page on the board. */
@@ -92,10 +114,12 @@ Items ("t" is the type; every item may have an "id" so later scenes can refer to
 - {"t":"focus","id":"f"}: makes an earlier item glow while you talk about it. {"t":"remove","id":"f"}: takes it off.
 
 ${
-  options.models3d === false
+  options.models3d === false || options.wants3d === false
     ? ''
     : `3D models: when a picture is really three-dimensional (solids, vectors in space, planes and lines, surfaces z = f(x, y), solids of revolution, molecules and their shapes, crystal lattices, orbitals, the Earth and Moon, a cell, forces on a block, motion through space: a ball swinging or spinning in flight, projectiles, orbits, a pendulum, airflow around an object) or the student asks for 3D, give the scene a "model" instead of 2D diagram items. The student can turn it, zoom and drag the parts around. Coordinates are [x, y, z] with z pointing up, roughly -4 to 4.
-"model": {"spin": false, "camera": [6, -8, 5], "objects": [...]} where objects are:
+"model": {"spin": false, "objects": [...]} where objects are (Atlas frames the camera on the model for you; give "camera": [x,y,z] only to look from a particular side):
+- Kits, ready-made props: {"k":"kit","kit":"cricket-ball","id":"ball","at":[x,y,z],"scale":1,"c":"red","label":"Ball"}. Always use a kit when one fits instead of building it from shapes:
+${kitCatalogue()}
 - {"k":"axes","size":4}
 - {"k":"sphere","at":[x,y,z],"r":1,"c":"blue","label":"Nucleus","opacity":1}, {"k":"box","at":[x,y,z],"size":[w,d,h],"c":"green","label":""}, {"k":"cone","at":[x,y,z],"r":1,"h":2}, {"k":"cylinder","from":[x,y,z],"to":[x,y,z],"r":0.3}, {"k":"torus","at":[x,y,z],"r":1.5,"tube":0.3}
 - {"k":"arrow","from":[x,y,z],"to":[x,y,z],"c":"red","label":"F"} for vectors and forces
@@ -106,13 +130,15 @@ ${
 - {"k":"label","at":[x,y,z],"text":"words"}
 - {"k":"flow","path":[[x,y,z],...],"count":8,"speed":0.25,"c":"yellow","label":"electrons"}: small balls flowing along a path again and again (electrons in a wire, ions in a salt bridge, water pouring). Cones take "down": true to point down (a funnel, a conical tank).
 A model stays until another scene sets a new one or clears the board; keep the working (text and maths) on the left beside it. Labels are placed for you so they never overlap, but keep them to a few words.
-Direct the model like a film: give objects an "id", list ones that should wait off stage in the model's "hidden": ["id", ...], and set "look": [x,y,z] for what the camera looks at. Then later scenes (without a new "model") can say:
-- "shot": {"camera":[x,y,z],"look":[x,y,z]}: the camera glides there smoothly (move in close to zoom on a part, look edge-on at a plane, swing round to the side).
+Direct the model like a film: give objects an "id", list ones that should wait off stage in the model's "hidden": ["id", ...]. Then later scenes (without a new "model") can say:
+- "shot": "wide" | "side" | "front" | "behind" | "top" | "close:ID" | "follow:ID": the camera glides to that shot, framed by Atlas ("close:ball" fills the view with the ball, "follow:ball" keeps it in view as it moves). Add "cut": true to cut there instantly like a film edit. An exact {"camera":[x,y,z],"look":[x,y,z]} also works.
 - "show": ["id", ...] brings hidden parts in one after another; "hide": ["id", ...] takes parts away. "id@2.5" does it exactly 2.5 s into the scene (to animate a sequence: water levels rising, discs stacking).
-- "move": [{"id":"ion","to":[x,y,z]}]: a part slides to a new place during the scene (an ion leaving an electrode, a point sliding along a line).
+- "move": [{"id":"ion","to":[x,y,z]}]: a part slides to a new place during the scene. Add "path" to make it really move, worked out by Atlas: "arc" (thrown, "height"), "bounce" ("height", "bounces"), "curve" (drifts sideways late by "drift", like a swinging ball), "swing" (a pendulum: "angle" in degrees, "turns", optional "pivot"; no "to"), "orbit" (goes round "to" as the centre, "turns"). Optional "dur" (seconds), "delay" (seconds into the scene) and "spin" (turns per second, about "axis", default up).
+- "trail": ["id"]: the part leaves a fading trail as it moves, so its path stays visible.
 - "glow": ["id", ...]: parts pulse gently while the narrator talks about them.
 - "clearText": true wipes the working column but keeps the model, so a long 3D story can stay on one model.
-Plan every 3D lesson as one continuous model with shots, like a documentary: open wide, glide in to the part being explained, show it happening, pull back to the whole. Keep labels to 2 to 4 words and give every moving or highlighted part a colour that matches its working.
+Plan every 3D lesson as one continuous model filmed like a short science video: open "wide" on the whole thing, "cut" to "side" to show it happening (things should actually move: fly, bounce, swing, spin, flow), "close:" on the part that causes it while you explain why, then back to "wide" for the rule. Every scene should change the shot or make something move; a still model is a wasted scene. Keep labels to 2 to 4 words and give every moving or highlighted part a colour that matches its working.
+Keep a 3D lesson tight: at most ${options.quick ? 6 : 10} scenes, one model, and only the objects the explanation needs.
 `
 }
 ${
@@ -173,7 +199,7 @@ Be accurate above all. Check every number before you write it.`
 export function lessonFollowUpPrompt(options: LessonOptions): string {
   return `${lessonSystemPrompt(options)}
 
-The student is watching a lesson you made (its JSON is in the conversation) and has paused to ask about it. They interrupted the tutor, so answer like a tutor who was just asked a question mid-lesson: start the first "say" by picking up their question naturally ("Good question: why does the area come out negative?"), then answer exactly that in 1 to 4 scenes, building on the same colours and notation, and finish with a line that hands back to the lesson ("Let's get back to it."). Choose the lightest form that answers it well: a few lines of working and words on a cleared board when it is a quick "why", a labelled drawing when they want to see it, a 3D model when it is about shape or space, or a short animation when it is a process. You may add one quick check at the end if it helps.
+The student is watching a lesson you made (its JSON up to where they paused is in the conversation; earlier boards show only their narration) and has paused to ask about it. They interrupted the tutor, so answer like a tutor who was just asked a question mid-lesson: start the first "say" by picking up their question naturally ("Good question: why does the area come out negative?"), then answer exactly that in 1 to 4 scenes, building on the same colours and notation, and finish with a line that hands back to the lesson ("Let's get back to it."). Choose the lightest form that answers it well: a few lines of working and words on a cleared board when it is a quick "why", a labelled drawing when they want to see it, a 3D model when it is about shape or space, or a short animation when it is a process. You may add one quick check at the end if it helps.
 
 They are often talking out loud rather than typing, so their words may be loose ("what if it was five", "wait why"). Work out what they mean from the lesson.
 If they change a number or a condition ("what if the radius was 5?", "what if it was minus x squared?"), redraw the same picture with the new value: the same graph, layout, colours and labels, the new numbers, with the working redone, then say what changed and why. Keep "clear": true on the first scene so the new version replaces the old one.

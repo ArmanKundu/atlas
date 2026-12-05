@@ -19,12 +19,18 @@ import { actionRules } from '@shared/actions'
 import { citedSources, onTopic, wantsLibrary } from '@shared/retrieval'
 import { teamDirectory } from '@shared/characters'
 import { agentSystemPrompt } from './prompts/agents'
-import { lessonFollowUpPrompt, lessonSystemPrompt, type LessonOptions } from './prompts/lesson'
+import {
+  lessonFollowUpPrompt,
+  lessonSystemPrompt,
+  mightWant3d,
+  type LessonOptions,
+} from './prompts/lesson'
 import type { AiDetails } from '@shared/community'
 import { parseLesson, parseLessonPartial } from '@shared/lesson'
 import {
   applyScenePatch,
   auditLesson,
+  followUpContext,
   issueScenes,
   scenesText,
   tidyLessonText,
@@ -870,8 +876,18 @@ export class AiService {
     const { text: attached, files } = await this.attachments(input.files)
     const questions = this.questionText(input.questionIds)
     const sources = input.prompt.trim() ? this.retrieve(input.prompt, input.subjectId) : []
+    const options: LessonOptions = {
+      ...input.options,
+      wants3d:
+        input.options.wants3d ??
+        mightWant3d({
+          prompt: input.prompt,
+          look: input.options.look,
+          followUpLesson: input.followUp?.lesson ?? null,
+        }),
+    }
     const system = [
-      input.followUp ? lessonFollowUpPrompt(input.options) : lessonSystemPrompt(input.options),
+      input.followUp ? lessonFollowUpPrompt(options) : lessonSystemPrompt(options),
       this.studentContext(input.subjectId),
       sources.length
         ? `Pages from the student's own library that may help (their teacher's notation and methods; follow them):\n\n${sources.map((s) => `${s.title}, page ${s.page}\n${s.snippet}`).join('\n\n')}`
@@ -896,7 +912,10 @@ export class AiService {
     const messages: ChatTurn[] = input.followUp
       ? [
           { role: 'user', content: 'Make me a lesson.' },
-          { role: 'assistant', content: `\`\`\`atlas-lesson\n${input.followUp.lesson}\n\`\`\`` },
+          {
+            role: 'assistant',
+            content: followUpContext(input.followUp.lesson, input.followUp.scene),
+          },
           {
             role: 'user',
             content: `I paused on scene ${input.followUp.scene + 1}. ${ask}`,
@@ -918,7 +937,7 @@ export class AiService {
       task: 'explainer',
       system,
       messages,
-      fast: input.options.quick === true,
+      fast: options.quick === true,
       signal: controller.signal,
       files: files.length ? files : undefined,
       prefer: files.length ? (id) => files.every((f) => canSeeFiles(id, f)) : undefined,

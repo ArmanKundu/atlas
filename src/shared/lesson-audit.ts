@@ -208,3 +208,42 @@ export function applyScenePatch(text: string, patch: string): string | null {
     return null
   }
 }
+
+/**
+ * What a paused-on lesson looks like to the AI answering a question about it: the scenes on the
+ * board now (from the last cleared board, and the 3D model in play) in full, and only the
+ * narration of the scenes before. Scenes after the pause are left out. Much shorter than the
+ * whole lesson, which was sent with every question before.
+ */
+export function followUpContext(text: string, scene: number): string {
+  let raw: unknown
+  try {
+    raw = JSON.parse(jsonPart(text))
+  } catch {
+    return text
+  }
+  if (!isObj(raw) || !Array.isArray(raw['scenes'])) return text
+  const scenes = raw['scenes'] as unknown[]
+  const at = Math.max(0, Math.min(scenes.length - 1, scene))
+  let start = at
+  const cleared = (i: number): boolean => {
+    const s = scenes[i]
+    return isObj(s) && Boolean(s['clear'])
+  }
+  while (start > 0 && !cleared(start)) start--
+  let modelAt = -1
+  for (let i = at; i >= 0; i--) {
+    const s = scenes[i]
+    if (isObj(s) && isObj(s['model'])) {
+      modelAt = i
+      break
+    }
+    // A cleared board takes the model away with it.
+    if (isObj(s) && s['clear']) break
+  }
+  const out = scenes
+    .slice(0, at + 1)
+    .map((s, i) => (i >= start || i === modelAt || !isObj(s) ? s : { say: s['say'] ?? '' }))
+  const { sheets: _sheets, ...rest } = raw
+  return fenced({ ...rest, scenes: out })
+}

@@ -368,3 +368,34 @@ export function placePaper(
     }
   return { x: Math.round(best.x), y: Math.round(best.y) }
 }
+
+/**
+ * A model box moved clear of the paper, into the widest free strip beside it (left, right or
+ * below), keeping roughly its shape. Unchanged when it already misses the paper.
+ */
+export function besidePaper(box: Rect, paper: Rect, area: Rect, avoid: Rect | null): Rect {
+  const gap = 20
+  const hits = (a: Rect): boolean =>
+    a.x < paper.x + paper.w + gap &&
+    a.x + a.w + gap > paper.x &&
+    a.y < paper.y + paper.h + gap &&
+    a.y + a.h + gap > paper.y
+  if (!hits(box)) return box
+  const right = avoid ? Math.min(area.x + area.w, avoid.x - gap) : area.x + area.w
+  const strips: Rect[] = [
+    { x: area.x, y: area.y, w: paper.x - gap - area.x, h: area.h },
+    { x: paper.x + paper.w + gap, y: area.y, w: right - (paper.x + paper.w + gap), h: area.h },
+    {
+      x: area.x,
+      y: paper.y + paper.h + gap,
+      w: right - area.x,
+      h: area.y + area.h - (paper.y + paper.h + gap),
+    },
+  ].filter((r) => r.w > 200 && r.h > 160)
+  const best = strips.sort((a, b) => b.w * b.h - a.w * a.h)[0]
+  if (!best) return box
+  const ratio = box.h / Math.max(1, box.w)
+  const w = Math.min(best.w, best.h / ratio, 900)
+  const h = Math.min(best.h, w * ratio)
+  return { x: best.x + (best.w - w) / 2, y: best.y + (best.h - h) / 2, w, h }
+}

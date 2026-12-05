@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { expandKit } from './lesson-kits'
+import { MOTION_PATHS, type MoveSpec } from './motion'
 import { compileExpression, compileFormula } from './whiteboard'
 
 /**
@@ -376,6 +378,18 @@ export const ModelObjectSchema = z.discriminatedUnion('k', [
     scale: num.default(1),
   }),
   z.object({ k: z.literal('label'), id, at: pt3, text: words(80) }),
+  /**
+   * Several shapes that act as one part (moved, shown, hidden and glowing together), placed
+   * around the group's own origin. Kits become groups; `parts` are model objects, read when drawn.
+   */
+  z.object({
+    k: z.literal('group'),
+    id,
+    at: pt3.default([0, 0, 0]),
+    scale: num.default(1),
+    label: words(60).default(''),
+    parts: z.array(z.unknown()).max(40).catch([]),
+  }),
   /** Small balls flowing along a path again and again: electrons in a wire, ions in a bridge. */
   z.object({
     k: z.literal('flow'),
@@ -417,12 +431,43 @@ const ModelSchema = z.object({
  * bring hidden parts in, take parts away, slide parts to new places and make parts glow.
  */
 export interface LessonDirections {
-  shot: { camera: [number, number, number]; look: [number, number, number] } | null
+  /**
+   * Where the camera goes: an exact camera and look point, or a shot by name that Atlas frames
+   * from the model ("wide", "side", "front", "behind", "top", "close:ball", "follow:ball").
+   */
+  shot: { camera: [number, number, number]; look: [number, number, number] } | string | null
+  /** Cut to the shot instantly, like a film edit, instead of gliding. */
+  cut: boolean
   show: string[]
   hide: string[]
-  move: { id: string; to: [number, number, number] }[]
+  /** Parts that slide, fly, bounce, swing or orbit (see `MoveSpec`). */
+  move: MoveSpec[]
   glow: string[]
+  /** Parts that leave a fading trail behind them as they move. */
+  trail: string[]
 }
+
+export const SHOT_NAMES = ['wide', 'side', 'front', 'behind', 'top'] as const
+const SHOT_WORD = /^(wide|side|front|behind|top|close:[\w.-]{1,48}|follow:[\w.-]{1,48})$/
+
+const MoveSchema = z
+  .object({
+    id: z.string().max(48),
+    to: z.tuple([num, num, num]).optional().catch(undefined),
+    path: z.enum(MOTION_PATHS).optional().catch(undefined),
+    height: num.optional().catch(undefined),
+    bounces: num.optional().catch(undefined),
+    turns: num.optional().catch(undefined),
+    drift: num.optional().catch(undefined),
+    angle: num.optional().catch(undefined),
+    pivot: z.tuple([num, num, num]).optional().catch(undefined),
+    dur: num.optional().catch(undefined),
+    delay: num.optional().catch(undefined),
+    spin: num.optional().catch(undefined),
+    axis: z.tuple([num, num, num]).optional().catch(undefined),
+  })
+  // A move needs somewhere to go, unless it swings, orbits or only spins.
+  .refine((m) => m.to || m.path === 'swing' || m.path === 'orbit' || m.spin)
 
 const ShotSchema = z.object({
   camera: z.tuple([num, num, num]),
@@ -520,15 +565,13 @@ const SceneSchema = z.object({
   check: CheckSchema.nullable().optional().catch(null),
   chapter: words(80).catch('').default(''),
   key: words(300).catch('').default(''),
-  shot: ShotSchema.nullable().optional().catch(null),
+  shot: ShotSchema.or(z.string().max(60)).nullable().optional().catch(null),
   show: ids,
   hide: ids,
-  move: z
-    .array(z.object({ id: z.string().max(40), to: z.tuple([num, num, num]) }))
-    .max(40)
-    .catch([])
-    .default([]),
+  cut: z.boolean().catch(false).default(false),
+  move: z.array(z.unknown()).max(40).catch([]).default([]),
   glow: ids,
+  trail: ids,
   sheet: z.boolean().nullable().optional().catch(null),
   mood: z.enum(TUTOR_MOODS).nullable().optional().catch(null),
   point: z.tuple([num, num]).nullable().optional().catch(null),
@@ -571,7 +614,12 @@ function toScene(raw: unknown): LessonScene | null {
   })
   const model = s.data.model
     ? {
-        objects: s.data.model.objects.flatMap((o) => {
+        objects: s.data.model.objects.flatMap((raw) => {
+          // A kit ("cricket-ball") becomes its group of shapes; an unknown kit is dropped.
+          const o =
+            raw && typeof raw === 'object' && (raw as Record<string, unknown>)['k'] === 'kit'
+              ? expandKit(raw as Record<string, unknown>)
+              : raw
           const parsed = ModelObjectSchema.safeParse(o)
           return parsed.success ? [parsed.data] : []
         }),
@@ -609,11 +657,21 @@ function toScene(raw: unknown): LessonScene | null {
     ...(s.data.click ? { click: true } : {}),
     ...(s.data.modelAt ? { modelAt: pctBox(s.data.modelAt) } : {}),
     directions: {
-      shot: s.data.shot ?? null,
+      shot:
+        typeof s.data.shot === 'string'
+          ? SHOT_WORD.test(s.data.shot.trim().toLowerCase())
+            ? s.data.shot.trim().toLowerCase()
+            : null
+          : (s.data.shot ?? null),
+      cut: s.data.cut,
       show: s.data.show,
       hide: s.data.hide,
-      move: s.data.move,
+      move: s.data.move.flatMap((m) => {
+        const parsed = MoveSchema.safeParse(m)
+        return parsed.success ? [parsed.data as MoveSpec] : []
+      }),
       glow: s.data.glow,
+      trail: s.data.trail,
     },
   }
 }

@@ -541,6 +541,8 @@ export function Stage({
   caption,
   models3d = true,
   still = false,
+  mode = 'explore',
+  playing = true,
   tutor,
   onAsk,
 }: {
@@ -557,6 +559,10 @@ export function Stage({
   models3d?: boolean
   /** Making a video: no buttons or hints on the 3D model, and it moves by the lesson's clock. */
   still?: boolean
+  /** How a 3D model plays: directed like a film ("video"), or driven by the student. */
+  mode?: 'video' | 'explore'
+  /** Whether the lesson is playing (Video mode lets the student turn the model when paused). */
+  playing?: boolean
 }) {
   const box = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(0.5)
@@ -1311,13 +1317,19 @@ export function Stage({
   }
 
   // The working column scrolls up like a notebook once it is full; the newest line slides in.
-  const columnRoom = STAGE_H - top - bottomRoom - 40
+  // The tutor waits in the bottom-left corner, under the working: the column stops above it,
+  // so the tutor and its speech bubble never cover a line of working.
+  const columnRoom = STAGE_H - top - bottomRoom - 40 - (tutor ? 72 * 2 + 70 : 0)
   let used = 0
+  const starts: number[] = []
   board.left.forEach(({ item, p }, i) => {
     const h = lineHeight(item, leftW) + 20
+    starts.push(used)
     used += i === board.left.length - 1 ? h * Math.min(1, p * 4) : h
   })
-  const scroll = Math.max(0, used - columnRoom)
+  // Scroll whole lines away, so the top line is never left half cut off and faded.
+  const need = Math.max(0, used - columnRoom)
+  const scroll = need > 0 ? (starts.find((y) => y >= need) ?? need) : 0
   const writing = board.left.some(({ p }) => p > 0 && p < 1)
 
   // The tutor walks over to what is being explained and points at it: the mark being drawn on
@@ -1471,9 +1483,9 @@ export function Stage({
               left: leftX - 30,
               top: top,
               width: leftW + 60,
-              height: STAGE_H - top - bottomRoom,
+              height: columnRoom + 40,
               maskImage:
-                scroll > 0 ? 'linear-gradient(to bottom, transparent 0, #000 70px)' : undefined,
+                scroll > 0 ? 'linear-gradient(to bottom, transparent 0, #000 18px)' : undefined,
             }}
           >
             <div
@@ -1562,6 +1574,8 @@ export function Stage({
               time={board.modelT}
               cues={board.cues}
               still={still}
+              mode={still ? 'video' : mode}
+              playing={still || playing}
               colors={theme.colors}
               ink={theme.colors.ink}
               width={frame.w}

@@ -1002,6 +1002,7 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
 - The week's heading names the month most of the week falls in.
 
 ## D-078 Lessons cost less: lighter writer, scene-only repairs, measured usage
+
 - The post-lesson layout repair used to send the whole lesson back and have the AI rewrite all
   of it, roughly doubling a lesson's cost. Atlas now fixes unknown 3D ids and off-board items
   itself and asks the AI for only the scenes with problems (capped at 6k tokens).
@@ -1009,3 +1010,22 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
   model" under AI → Lesson writer. Opus tells the story a little better, so the choice stays.
 - Each lesson reports the tokens it took (from the provider's own usage numbers), kept on the
   device only, so savings are measured rather than guessed.
+
+## D-079 Video mode for 3D lessons, kits, readable labels (2026-12-06)
+
+- One lesson script plays two ways: **Video** (the lesson directs the camera like a short
+  science film) and **Explore 3D** (the student drives, with Reset and Turn). Generating a
+  separate video would double the cost, so it is one script. Pausing a video lets the student
+  drag to look around; play glides back to the shot.
+- The AI names shots ("wide", "side", "close:ball", "follow:ball", "cut": true) and motions
+  (`arc`, `bounce`, `curve`, `swing`, `orbit`, `spin`, `trail`); Atlas computes the framing and
+  every frame. Cheaper to write and better looking than coordinates.
+- Kits replace hand-built props in one line. The 3D rules are only sent when the request could
+  use 3D, a 3D lesson is capped at 10 scenes (6 when quick), and follow-up questions send only
+  the board in play instead of the whole lesson.
+- 3D labels are dark chips with a colour dot (the old near-black labels vanished on dark
+  backdrops), the model never covers the screen helper's written card, controls are small icons
+  kept clear of labels, the tutor parks under the working column, and the working scrolls by
+  whole lines.
+- I disagreed with moving the card around during narration (hard to read while it moves); it
+  stays put and reveals points with the voice.

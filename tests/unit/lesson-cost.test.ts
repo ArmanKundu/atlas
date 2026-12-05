@@ -61,3 +61,48 @@ describe('token usage from Claude Code', () => {
     expect(parseLine(line).final?.usage).toEqual({ input: 1210, output: 500 })
   })
 })
+
+describe('smaller prompts', () => {
+  it('keeps only the board in play and the narration before it for a follow-up', async () => {
+    const { followUpContext } = await import('../../src/shared/lesson-audit')
+    const text = JSON.stringify({
+      title: 'T',
+      scenes: [
+        { say: 'one', items: [{ t: 'text', text: 'a' }], model: { objects: [{ k: 'axes' }] } },
+        { say: 'two', clear: true, items: [{ t: 'text', text: 'b' }] },
+        { say: 'three', items: [{ t: 'text', text: 'c' }] },
+        { say: 'four', items: [{ t: 'text', text: 'd' }] },
+      ],
+    })
+    const out = JSON.parse(followUpContext(text, 2).replace(/^```atlas-lesson\n|\n```$/g, ''))
+    expect(out.scenes).toHaveLength(3)
+    expect(out.scenes[0]).toEqual({ say: 'one' })
+    expect(out.scenes[2].items).toHaveLength(1)
+  })
+
+  it('sends the 3D rules only when the question could use them', async () => {
+    const { lessonSystemPrompt, mightWant3d } = await import('../../src/main/ai/prompts/lesson')
+    const base = { subject: null, level: null, style: 'clear' as const, exam: false }
+    expect(mightWant3d({ prompt: 'why does a cricket ball swing' })).toBe(true)
+    expect(mightWant3d({ prompt: 'solve 2x + 3 = 7' })).toBe(false)
+    expect(mightWant3d({ prompt: 'anything', look: '3d' })).toBe(true)
+    const without = lessonSystemPrompt({ ...base, wants3d: false })
+    const withIt = lessonSystemPrompt({ ...base, wants3d: true })
+    expect(without).not.toContain('3D models:')
+    expect(withIt).toContain('3D models:')
+    expect(withIt.length - without.length).toBeGreaterThan(3000)
+  })
+})
+
+describe('screen helper layout', () => {
+  it('moves a 3D model off the written card into free space', async () => {
+    const { besidePaper } = await import('../../src/shared/buddy')
+    const area = { x: 0, y: 0, w: 1600, h: 900 }
+    const paper = { x: 100, y: 100, w: 600, h: 700 }
+    const out = besidePaper({ x: 300, y: 200, w: 600, h: 450 }, paper, area, null)
+    expect(out.x).toBeGreaterThanOrEqual(paper.x + paper.w)
+    expect(out.w / out.h).toBeCloseTo(600 / 450, 1)
+    const clear = { x: 800, y: 100, w: 500, h: 400 }
+    expect(besidePaper(clear, paper, area, null)).toBe(clear)
+  })
+})
