@@ -23,6 +23,7 @@ import { greetingFor } from '@/lib/greeting'
 import { call } from '@/lib/ipc'
 import { useNow } from '@/lib/now'
 import { Mascot } from '@/mascot/Mascot'
+import { expandEvents } from '@shared/recurrence'
 import { studyNext } from '@shared/study-next'
 import type { MascotAccessory, MascotColour } from '@/mascot/options'
 
@@ -130,9 +131,9 @@ export function Today() {
 
   const goalSeconds = (meta?.studyGoals.dailyMinutes ?? 120) * 60
   const todaySeconds = (stats.data?.todaySeconds ?? 0) + (timer.active ? timer.elapsed : 0)
-  const upcoming = (events.data ?? [])
-    .filter((e) => e.endsAt >= now && e.startsAt < now + 7 * DAY)
-    .slice(0, 6)
+  // Repeating events once per occurrence, from a day back (for "next class") to a week ahead.
+  const week = expandEvents(events.data ?? [], now - DAY, now + 7 * DAY)
+  const upcoming = week.filter((e) => e.endsAt >= now && e.startsAt < now + 7 * DAY).slice(0, 6)
   const nextExam = subjects
     .flatMap((subject) =>
       subject.examDates
@@ -148,7 +149,7 @@ export function Today() {
       .length,
     subjects,
     weekBySubject: stats.data?.weekBySubject ?? {},
-    events: (events.data ?? []).map((e) => ({
+    events: week.map((e) => ({
       title: e.title,
       kind: e.kind,
       startsAt: e.startsAt,
@@ -412,7 +413,7 @@ export function Today() {
             const subject = subjects.find((s) => s.id === event.subjectId)
             return (
               <div
-                key={event.id}
+                key={event.key}
                 className="flex items-center gap-3 border-b border-line px-4 py-2 last:border-b-0"
               >
                 <SubjectDot colour={subject?.colour ?? ''} />

@@ -1,4 +1,5 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { eventsBetween } from '../calendar/events'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { BrowserWindow, Notification, session } from 'electron'
@@ -578,22 +579,16 @@ export class CompassConnection {
     const startOfToday = new Date(`${localDay(now)}T00:00:00`).getTime()
     let events: { title: string; start: string; kind?: string }[]
     try {
-      events = this.profiles
-        .db()
-        .all(
-          `SELECT title, kind, source, starts_at FROM calendar_events
-           WHERE deleted_at IS NULL AND starts_at >= ? AND starts_at < ?`,
-          startOfToday,
-          startOfToday + 2 * DAY,
-        )
+      events = eventsBetween(this.profiles.db(), startOfToday, startOfToday + 2 * DAY)
+        .filter((r) => r.startsAt >= startOfToday)
         // With Compass lessons synced, the school iCal timetable would only repeat them.
-        .filter(
-          (r) => !(lessons.length && r['source'] === 'compass_ical' && r['kind'] === 'lesson'),
-        )
+        .filter((r) => !(lessons.length && r.source === 'compass_ical' && r.kind === 'lesson'))
         .map((r) => ({
-          title: String(r['title']),
-          start: new Date(Number(r['starts_at'])).toISOString(),
-          kind: String(r['kind']),
+          title: [r.title, r.location ? `at ${r.location}` : '', r.url ? `(online: ${r.url})` : '']
+            .filter(Boolean)
+            .join(' '),
+          start: new Date(r.startsAt).toISOString(),
+          kind: r.kind,
         }))
     } catch {
       events = []

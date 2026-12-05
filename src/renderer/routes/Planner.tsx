@@ -1,19 +1,24 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  MapPin,
   Plus,
   Repeat,
   Trash2,
+  Video,
   WandSparkles,
 } from 'lucide-react'
 import { autoPlan } from '@shared/auto-plan'
-import { EVENT_KINDS, type CalendarEvent, type Todo } from '@shared/models'
+import { eventColour, spareColours } from '@shared/event-colour'
+import { expandEvents } from '@shared/recurrence'
+import type { Todo } from '@shared/models'
 import { Button, IconButton } from '@/design/Button'
-import { Dialog } from '@/design/Dialog'
-import { WeeklyClasses } from '@/features/planner/WeeklyClasses'
-import { Field, Input, Select, Textarea } from '@/design/Form'
+import { EventDetails } from '@/features/planner/EventDetails'
+import { EventEditor, type EditorTarget } from '@/features/planner/EventEditor'
+import type { EventOccurrence } from '@/features/planner/series'
 import { useToast } from '@/design/Toast'
 import { db, useAction, useLive } from '@/lib/api'
 import { useSubjects } from '@/lib/app-state'
@@ -25,38 +30,14 @@ const HOUR_END = 22
 const HOUR_PX = 52
 const DAY = 86_400_000
 const GROUPS = ['This week', 'This month', 'Unscheduled', 'Personal']
-const KIND_LABELS: Record<(typeof EVENT_KINDS)[number], string> = {
-  lesson: 'Lesson',
-  sac: 'Assessment',
-  exam: 'Exam',
-  due: 'Due',
-  event: 'Event',
-  study_block: 'Study block',
-}
-
 function startOfWeek(time: number): Date {
   const d = new Date(time)
   d.setHours(0, 0, 0, 0)
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
   return d
 }
-const toLocalInput = (time: number): string => {
-  const d = new Date(time)
-  const p = (n: number): string => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
-}
 const timeLabel = (time: number): string =>
   new Date(time).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-
-interface Draft {
-  id?: string
-  title: string
-  kind: (typeof EVENT_KINDS)[number]
-  subjectId: string
-  start: string
-  end: string
-  notes: string
-}
 
 /** Week planner (reference 4): a to-do column and a week grid that events and study blocks sit on. */
 /** Marks blocks made by "Plan my week", so replanning never removes study blocks you added. */
@@ -66,9 +47,10 @@ const nowMs = (): number => Date.now()
 export function Planner() {
   const subjects = useSubjects()
   const toast = useToast()
-  const [weeklyOpen, setWeeklyOpen] = useState(false)
+  const [params, setParams] = useSearchParams()
   const [weekStart, setWeekStart] = useState(() => startOfWeek(Date.now()))
-  const [draft, setDraft] = useState<Draft | null>(null)
+  const [editor, setEditor] = useState<EditorTarget | null>(null)
+  const [selectedKey, setSelectedKey] = useState<string | null>(() => params.get('event'))
   const [newTodo, setNewTodo] = useState<Record<string, string>>({})
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const from = weekStart.getTime()
@@ -78,27 +60,40 @@ export function Planner() {
   const todos = useLive(['todos'], () => db.list('todos', { orderBy: 'createdAt' }))
 
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => new Date(from + i * DAY)), [from])
-  const weekEvents = (events.data ?? []).filter(
-    (e) => e.endsAt > from && e.startsAt < from + 7 * DAY,
+  // Repeating events appear once per date they fall on this week.
+  const weekEvents = useMemo(
+    () => expandEvents(events.data ?? [], from, from + 7 * DAY),
+    [events.data, from],
   )
   const today = new Date()
-
-  const save = useAction(async () => {
-    if (!draft) return
-    const values = {
-      title: draft.title.trim(),
-      kind: draft.kind,
-      subjectId: draft.subjectId || null,
-      startsAt: new Date(draft.start).getTime(),
-      endsAt: new Date(draft.end).getTime(),
-      notes: draft.notes || null,
-      source: draft.kind === 'study_block' ? ('planner' as const) : ('manual' as const),
-    }
-    if (!(values.endsAt > values.startsAt)) throw new Error('end')
-    if (draft.id) await db.update('calendarEvents', draft.id, values)
-    else await db.create('calendarEvents', values)
-    setDraft(null)
-  })
+  // A notification opens its event ("?event=<key>"); it may be in another week.
+  const selected = useMemo((): EventOccurrence | null => {
+    if (!selectedKey) return null
+    const inWeek = weekEvents.find((e) => e.key === selectedKey)
+    if (inWeek) return inWeek
+    const [id, date] = selectedKey.split('@')
+    const row = events.data?.find((e) => e.id === id)
+    if (!row) return null
+    const day = date ? new Date(`${date}T00:00:00`).getTime() : row.startsAt
+    return expandEvents([row], day - DAY, day + 2 * DAY).find((e) => e.key === selectedKey) ?? null
+  }, [selectedKey, weekEvents, events.data])
+  // Events without a subject each get their own colour, away from the subjects' colours.
+  const spare = spareColours(
+    (events.data ?? [])
+      .filter(
+        (e) => !e.subjectId && e.kind !== 'sac' && e.kind !== 'exam' && e.kind !== 'study_block',
+      )
+      .map((e) => e.title),
+    subjects.map((s) => s.colour),
+  )
+  const colourOf = (e: { title: string; kind: string; subjectId: string | null }): string => {
+    const subject = subjects.find((s) => s.id === e.subjectId)
+    return `var(--atlas-subject-${eventColour({ title: e.title, kind: e.kind, subjectColour: subject?.colour ?? null, spare })})`
+  }
+  const closeDetails = (): void => {
+    setSelectedKey(null)
+    if (params.get('event')) setParams({}, { replace: true })
+  }
 
   // Auto-planned blocks still to come this week; "Plan my week" replaces these, never your own.
   const plannedAhead = weekEvents.filter(
@@ -132,7 +127,7 @@ export function Planner() {
           weekSeconds: stats.weekBySubject[subject.id] ?? 0,
         }
       }),
-      busy: all.filter((e) => !removed.has(e.id) && !e.allDay),
+      busy: weekEvents.filter((e) => !removed.has(e.id) && !e.allDay),
     })
     for (const b of blocks)
       await db.create('calendarEvents', {
@@ -158,25 +153,12 @@ export function Planner() {
     for (const e of plannedAhead) await db.remove('calendarEvents', e.id)
   })
 
-  const openNew = (start: number, minutes = 60, title = '', kind: Draft['kind'] = 'event'): void =>
-    setDraft({
-      title,
-      kind,
-      subjectId: '',
-      start: toLocalInput(start),
-      end: toLocalInput(start + minutes * 60_000),
-      notes: '',
-    })
-  const openEdit = (event: CalendarEvent): void =>
-    setDraft({
-      id: event.id,
-      title: event.title,
-      kind: event.kind,
-      subjectId: event.subjectId ?? '',
-      start: toLocalInput(event.startsAt),
-      end: toLocalInput(event.endsAt),
-      notes: event.notes ?? '',
-    })
+  const openNew = (
+    start: number,
+    minutes = 60,
+    title = '',
+    kind: EventOccurrence['kind'] = 'event',
+  ): void => setEditor({ mode: 'new', start, minutes, title, kind })
 
   const slotTime = (day: Date, clientY: number, top: number): number => {
     const minutes = Math.round((((clientY - top) / HOUR_PX) * 60) / 15) * 15
@@ -190,7 +172,11 @@ export function Planner() {
       <header className="flex shrink-0 items-end justify-between gap-4 px-8 pt-7 pb-5">
         <div>
           <h1 className="text-[1.625rem] leading-8 font-semibold tracking-[-0.02em]">
-            {weekStart.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+            {/* The month most of the week is in (its Thursday's). */}
+            {new Date(from + 3 * DAY).toLocaleDateString(undefined, {
+              month: 'long',
+              year: 'numeric',
+            })}
           </h1>
         </div>
         <div className="flex items-center gap-1.5">
@@ -210,12 +196,6 @@ export function Planner() {
             onClick={() => void planWeek.run()}
           >
             {planWeek.pending ? 'Planning…' : plannedAhead.length ? 'Replan week' : 'Plan my week'}
-          </Button>
-          <Button
-            icon={<Repeat className="size-3.5" aria-hidden />}
-            onClick={() => setWeeklyOpen(true)}
-          >
-            Weekly classes
           </Button>
           <Button onClick={() => setWeekStart(startOfWeek(Date.now()))}>Today</Button>
           <IconButton label="Previous week" onClick={() => setWeekStart(new Date(from - 7 * DAY))}>
@@ -375,7 +355,10 @@ export function Planner() {
               return (
                 <div
                   key={day.getTime()}
-                  className="relative border-l border-line"
+                  className={cn(
+                    'relative border-l border-line',
+                    day.toDateString() === today.toDateString() && 'bg-accent/[0.035]',
+                  )}
                   style={{
                     height: (HOUR_END - HOUR_START) * HOUR_PX,
                     backgroundImage:
@@ -422,38 +405,44 @@ export function Planner() {
                           HOUR_PX -
                           2,
                       )
-                      const subject = subjects.find((s) => s.id === event.subjectId)
+                      const colour = colourOf(event)
                       return (
                         <button
-                          key={event.id}
+                          key={event.key}
                           type="button"
-                          onClick={() => openEdit(event)}
+                          onClick={() => setSelectedKey(event.key)}
                           onDoubleClick={(e) => e.stopPropagation()}
-                          style={{ top, height }}
+                          style={{
+                            top,
+                            height,
+                            background: `color-mix(in srgb, ${colour} 22%, var(--atlas-surface))`,
+                            borderLeftColor: colour,
+                          }}
                           className={cn(
-                            'absolute right-1 left-1 overflow-hidden rounded-md bg-sunken px-2 py-1 text-left ring-1 ring-line ring-inset hover:bg-hover',
+                            'absolute right-1 left-1 overflow-hidden rounded-md border-l-[3px] px-2 py-1 text-left transition-[filter] hover:brightness-[0.97]',
                             event.done && 'opacity-55',
                           )}
                         >
-                          <span className="block truncate text-2xs font-medium text-ink">
-                            {event.title}
+                          <span
+                            className="flex items-center gap-1 truncate text-2xs font-semibold"
+                            style={{ color: `color-mix(in srgb, ${colour} 70%, var(--atlas-ink))` }}
+                          >
+                            {event.series ? (
+                              <Repeat className="size-2.5 shrink-0 opacity-70" aria-hidden />
+                            ) : null}
+                            <span className="truncate">{event.title}</span>
                           </span>
                           {height > 34 ? (
-                            <span className="block truncate text-2xs text-ink-3">
+                            <span className="flex items-center gap-1 truncate text-2xs text-ink-2">
                               {timeLabel(event.startsAt)} to {timeLabel(event.endsAt)}
+                              {event.url ? (
+                                <Video className="size-3 shrink-0" aria-label="Online" />
+                              ) : null}
+                              {event.location ? (
+                                <MapPin className="size-3 shrink-0" aria-label="In person" />
+                              ) : null}
                             </span>
                           ) : null}
-                          <span
-                            aria-hidden
-                            className="absolute inset-x-0 bottom-0 h-[3px]"
-                            style={{
-                              background: subject
-                                ? `var(--atlas-subject-${subject.colour})`
-                                : event.kind === 'exam' || event.kind === 'sac'
-                                  ? 'var(--atlas-danger)'
-                                  : 'transparent',
-                            }}
-                          />
                         </button>
                       )
                     })}
@@ -467,96 +456,17 @@ export function Planner() {
         </div>
       </div>
 
-      <WeeklyClasses open={weeklyOpen} onOpenChange={setWeeklyOpen} />
-      <Dialog
-        open={draft !== null}
-        onOpenChange={(open) => !open && setDraft(null)}
-        title={draft?.id ? 'Edit' : 'Add to your week'}
-        footer={
-          <>
-            {draft?.id ? (
-              <Button
-                variant="danger"
-                className="mr-auto"
-                onClick={() => {
-                  void db.remove('calendarEvents', draft.id as string)
-                  setDraft(null)
-                }}
-              >
-                Delete
-              </Button>
-            ) : null}
-            <Button variant="ghost" onClick={() => setDraft(null)}>
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              disabled={!draft?.title.trim() || save.pending}
-              onClick={() => void save.run()}
-            >
-              Save
-            </Button>
-          </>
-        }
-      >
-        {draft ? (
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Title" className="col-span-2">
-              <Input
-                autoFocus
-                value={draft.title}
-                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-              />
-            </Field>
-            <Field label="Type">
-              <Select
-                value={draft.kind}
-                onChange={(e) => setDraft({ ...draft, kind: e.target.value as Draft['kind'] })}
-              >
-                {EVENT_KINDS.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {KIND_LABELS[kind]}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Subject">
-              <Select
-                value={draft.subjectId}
-                onChange={(e) => setDraft({ ...draft, subjectId: e.target.value })}
-              >
-                <option value="">None</option>
-                {subjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Starts">
-              <Input
-                type="datetime-local"
-                value={draft.start}
-                onChange={(e) => setDraft({ ...draft, start: e.target.value })}
-              />
-            </Field>
-            <Field label="Ends" error={save.error ? 'The end must be after the start.' : null}>
-              <Input
-                type="datetime-local"
-                value={draft.end}
-                onChange={(e) => setDraft({ ...draft, end: e.target.value })}
-              />
-            </Field>
-            <Field label="Notes" className="col-span-2">
-              <Textarea
-                value={draft.notes}
-                onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-                className="min-h-16"
-              />
-            </Field>
-          </div>
-        ) : null}
-      </Dialog>
+      <EventDetails
+        event={selected}
+        colour={selected ? colourOf(selected) : 'var(--atlas-accent)'}
+        subjectName={subjects.find((s) => s.id === selected?.subjectId)?.name ?? null}
+        onClose={closeDetails}
+        onEdit={(event) => {
+          closeDetails()
+          setEditor({ mode: 'edit', event })
+        }}
+      />
+      <EventEditor target={editor} onClose={() => setEditor(null)} />
     </div>
   )
 }

@@ -435,8 +435,9 @@ export const SOURCE_COLS_V8 = {
   origin_missing: 'bool',
 } as const satisfies Record<string, ColumnType>
 
-/** v9: repeating planner events (rule, skipped dates, and changed single dates). */
+/** v9: repeating planner events (rule, skipped dates, changed single dates) and an online link. */
 export const EVENT_COLS_V9 = {
+  url: 'text',
   recurrence: 'json{}',
   exdates: 'json[]',
   series_id: 'text',

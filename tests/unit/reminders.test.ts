@@ -35,4 +35,14 @@ describe('reminders', () => {
     expect(dueReminders(events, 980 * MIN, 995 * MIN).map((r) => r.eventId)).toEqual(['a'])
     expect(dueReminders(events, 995 * MIN, 1500 * MIN)).toEqual([])
   })
+
+  it('gives a class with a link or address half an hour of notice and the link', () => {
+    const rs = remindersFor(
+      event({ kind: 'lesson', url: 'https://zoom.us/j/1', location: '1 Main St' }),
+    )
+    expect(rs.map((r) => r.at)).toEqual([970 * MIN, 990 * MIN])
+    expect(rs[0]?.url).toBe('https://zoom.us/j/1')
+    expect(rs[0]?.body).toMatch(/Online link ready · At 1 Main St/)
+    expect(remindersFor(event({ kind: 'lesson' }))[0]?.url).toBeNull()
+  })
 })

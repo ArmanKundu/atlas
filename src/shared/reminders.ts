@@ -13,6 +13,10 @@ export interface ReminderEvent {
   startsAt: number
   allDay: boolean
   done: boolean
+  /** Address, for going in person. */
+  location?: string | null
+  /** Online class link. */
+  url?: string | null
 }
 
 export interface Reminder {
@@ -21,6 +25,8 @@ export interface Reminder {
   at: number
   title: string
   body: string
+  /** The online link, so the notification can offer "Join online". */
+  url: string | null
 }
 
 const clock = (t: number): string =>
@@ -35,6 +41,7 @@ export function remindersFor(e: ReminderEvent): Reminder[] {
     at: e.startsAt - before * MIN,
     title: e.title,
     body,
+    url: e.url ?? null,
   })
   if (e.kind === 'sac' || e.kind === 'exam') {
     const what = e.kind === 'sac' ? 'SAC' : 'Exam'
@@ -44,6 +51,15 @@ export function remindersFor(e: ReminderEvent): Reminder[] {
     ]
   }
   if (e.kind === 'due') return [make(24 * 60, `Due tomorrow at ${clock(e.startsAt)}.`)]
+  // A class with a link or an address (tuition) gets half an hour's notice to get there or log on.
+  const where = [e.url ? 'Online link ready' : '', e.location ? `At ${e.location}` : '']
+    .filter(Boolean)
+    .join(' · ')
+  if (where)
+    return [
+      make(30, `Starts in 30 minutes, at ${clock(e.startsAt)}. ${where}.`),
+      make(10, `Starts in 10 minutes. ${where}.`),
+    ]
   return [make(10, `Starts in 10 minutes, at ${clock(e.startsAt)}.`)]
 }
 

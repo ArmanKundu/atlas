@@ -1,4 +1,6 @@
-import { BrowserWindow, Notification } from 'electron'
+import { BrowserWindow, Notification, shell } from 'electron'
+import { eventsBetween } from './calendar/events'
+import { isSafeExternalUrl } from './security'
 import { dueReminders, type ReminderEvent } from '@shared/reminders'
 import type { Logger } from './log'
 import type { ProfileManager } from './profiles'
@@ -39,26 +41,30 @@ export class Reminders {
     try {
       const db = this.profiles.db()
       if (!db.getSetting<boolean>('reminders.enabled', true)) return
-      const rows = db.all(
-        `SELECT id, title, kind, starts_at, all_day, done, source FROM calendar_events
-         WHERE deleted_at IS NULL AND starts_at > ? AND starts_at < ?`,
-        now,
-        now + 2 * 86_400_000,
-      )
       const lessons = this.extra(now, now + 2 * 86_400_000)
-      const events: ReminderEvent[] = rows
-        .filter((r) => !(lessons.length && r['source'] === 'compass_ical'))
+      const events: ReminderEvent[] = eventsBetween(db, now, now + 2 * 86_400_000)
+        .filter((r) => r.startsAt > now)
+        .filter((r) => !(lessons.length && r.source === 'compass_ical'))
         .map((r) => ({
-          id: String(r['id']),
-          title: String(r['title']),
-          kind: String(r['kind']),
-          startsAt: Number(r['starts_at']),
-          allDay: Boolean(r['all_day']),
-          done: Boolean(r['done']),
+          id: r.key,
+          title: r.title,
+          kind: r.kind,
+          startsAt: r.startsAt,
+          allDay: r.allDay,
+          done: r.done,
+          location: r.location,
+          url: r.url,
         }))
       events.push(...lessons)
       for (const reminder of dueReminders(events, from, now)) {
-        const note = new Notification({ title: reminder.title, body: reminder.body })
+        const link = reminder.url
+        const note = new Notification({
+          title: reminder.title,
+          body: reminder.body,
+          // macOS shows this as a button on the notification.
+          actions: link ? [{ type: 'button', text: 'Join online' }] : [],
+        })
+        if (link && isSafeExternalUrl(link)) note.on('action', () => void shell.openExternal(link))
         note.on('click', () => {
           const win = BrowserWindow.getAllWindows()[0]
           if (!win) return
@@ -67,7 +73,7 @@ export class Reminders {
           void win.webContents.executeJavaScript(
             reminder.eventId.startsWith('compass:')
               ? "location.hash = '#/school'"
-              : "location.hash = '#/planner'",
+              : `location.hash = ${JSON.stringify(`#/planner?event=${encodeURIComponent(reminder.eventId)}`)}`,
           )
         })
         note.show()

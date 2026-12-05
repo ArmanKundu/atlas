@@ -150,7 +150,16 @@ export const CalendarEventInput = z.object({
     .default('manual'),
   externalId: optText(300),
   title: text(300).min(1),
+  /** Address, for going in person (opens in Maps). */
   location: optText(300),
+  /** Online class link (Zoom, Teams, Meet…): the Join button. http(s) only. */
+  url: z
+    .string()
+    .trim()
+    .max(2000)
+    .regex(/^https?:\/\/\S+$/i, 'Use a full link starting with https://')
+    .nullable()
+    .default(null),
   startsAt: ts,
   endsAt: ts,
   allDay: z.boolean().default(false),

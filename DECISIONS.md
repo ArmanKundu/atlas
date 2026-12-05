@@ -982,3 +982,21 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
 - Timetable, planner, Compass and app questions skip the library search, and only the pages an
   answer actually cites stay as its source chips (`src/shared/retrieval.ts`). Before, a question about
   tuition times came back with chips for unrelated exams.
+
+## D-077 Phase 2 of the December feedback: the planner (2026-12-05)
+
+- **Repeats on screen.** The event editor sets daily, weekly on chosen days, monthly, every N, and an
+  end date. Editing or deleting a repeat asks: this one, this and later, or all of them (D-075 rows).
+  The planner, Today, reminders and the assistant's briefing all expand repeats on read
+  (`src/main/calendar/events.ts` in the main process). The old "Weekly classes" dialog, which made one
+  row per week, is gone.
+- **Where.** An event has an online link (`url`, http/https only) and an address (`location`). The
+  popup shows "Join online" and opens the address in Maps. Classes with either get reminders 30 and
+  10 minutes before, and macOS shows "Join online" on the notification (https links only).
+- **Colour.** An event wears its subject's sidebar colour. Without a subject: SACs and exams are
+  red, study blocks blue, and everything else (tuition, piano, sport) gets its own colour from those
+  no subject uses, assigned by title (`src/shared/event-colour.ts`). Blocks are stronger tints with a
+  coloured edge.
+- **A popup, not a form.** Clicking an event opens its details: time, repeat, Join, address, notes,
+  and, for a Compass class, the teacher's lesson plan inline. Edit opens the editor.
+- The week's heading names the month most of the week falls in.
