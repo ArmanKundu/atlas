@@ -31,7 +31,7 @@ export interface LessonRequest {
 export type StreamState =
   | { status: 'idle' }
   | { status: 'writing'; lesson: Lesson | null; chars: number }
-  | { status: 'done'; lesson: Lesson; text: string; provider: string | null }
+  | { status: 'done'; lesson: Lesson; text: string; provider: string | null; tokens: number | null }
   | { status: 'error'; message: string; lesson: Lesson | null }
 
 type OnDone = (lesson: Lesson, text: string, provider: string | null) => void
@@ -71,7 +71,7 @@ function wire(): void {
       chars: store.text.length,
     })
   })
-  subscribe('explainer:done', ({ requestId, text: full, provider, error }) => {
+  subscribe('explainer:done', ({ requestId, text: full, provider, error, tokens }) => {
     if (requestId !== store.current) return
     store.current = null
     const lesson = withSheets(parseLesson(full) ?? parseLessonPartial(full))
@@ -83,7 +83,7 @@ function wire(): void {
         lesson: null,
       })
     else {
-      setState({ status: 'done', lesson, text: full, provider })
+      setState({ status: 'done', lesson, text: full, provider, tokens: tokens ?? null })
       store.onDone?.(lesson, full, provider)
     }
   })

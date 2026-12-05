@@ -52,9 +52,16 @@ export function canSeeFiles(id: ProviderId, path: string): boolean {
   return false
 }
 
+/** Tokens one reply took, when the provider reports them. */
+export interface TokenUsage {
+  input: number
+  output: number
+}
+
 export interface StreamResult {
   text: string
   model: string | null
+  usage?: TokenUsage
 }
 
 export interface AdapterContext {
@@ -399,7 +406,16 @@ async function streamAnthropic(request: StreamRequest, ctx: AdapterContext): Pro
   const text = final.content
     .flatMap((block) => (block.type === 'text' ? [block.text] : []))
     .join('')
-  return { text, model: final.model }
+  const u = final.usage
+  return {
+    text,
+    model: final.model,
+    usage: {
+      input:
+        u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0),
+      output: u.output_tokens,
+    },
+  }
 }
 
 async function streamOpenAiCompatible(
@@ -441,7 +457,7 @@ async function streamCli(id: ProviderId, request: StreamRequest): Promise<Stream
 
   const seen = (request.files ?? []).filter((f) => canSeeFiles(id, f))
   if (id === 'claude-code') {
-    let final: { ok: boolean; text: string } | undefined
+    let final: { ok: boolean; text: string; usage?: TokenUsage } | undefined
     const result = await runCli({
       binary,
       args: claudeCli.buildArgs({ system: request.system, model: request.model, files: seen }),
@@ -459,7 +475,7 @@ async function streamCli(id: ProviderId, request: StreamRequest): Promise<Stream
     if (final && !final.ok) throw classifyCliFailure(final.text || result.stderr)
     if (!text && final?.text) emit(final.text)
     if (!text) throw classifyCliFailure(result.stderr || result.stdout || 'no output')
-    return { text, model: request.model }
+    return { text, model: request.model, usage: final?.usage }
   }
 
   const prompt = flattenConversation(request.system, request.messages)

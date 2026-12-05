@@ -706,6 +706,9 @@ export function Explain() {
               stream.state.status === 'done' && stream.state.provider ? (
                 <p className="px-3 text-2xs text-ink-3">
                   Made with {stream.state.provider}
+                  {stream.state.tokens
+                    ? ` · ${stream.state.tokens >= 1000 ? `${Math.round(stream.state.tokens / 1000)}k` : stream.state.tokens} tokens`
+                    : ''}
                   {shareNote ? ` · ${shareNote}` : ''}
                 </p>
               ) : null

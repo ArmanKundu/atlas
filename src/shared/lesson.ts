@@ -672,7 +672,7 @@ export function compileWithSliders(
  * words before or after, and a missing closing fence: it keeps the first `{` up to the brace that
  * closes it (or to the end while it is still being written).
  */
-function jsonPart(text: string): string {
+export function jsonPart(text: string): string {
   const fence = /```[\w-]*[ \t]*\n([\s\S]*?)(?:```|$)/.exec(text)
   const body = fence?.[1]?.includes('{') ? fence[1] : text
   const start = body.indexOf('{')

@@ -711,6 +711,8 @@ export const ipcEvents = {
     text: z.string(),
     provider: z.string().nullable(),
     error: z.string().nullable(),
+    /** Tokens the whole lesson took (writing plus any fix-up), when the provider reports them. */
+    tokens: z.number().nullable().optional(),
   }),
   'library:changed': z.object({ sourceId: z.string().nullable() }),
   'buddy:invoked': BuddyInvokeSchema,

@@ -22,7 +22,13 @@ import { agentSystemPrompt } from './prompts/agents'
 import { lessonFollowUpPrompt, lessonSystemPrompt, type LessonOptions } from './prompts/lesson'
 import type { AiDetails } from '@shared/community'
 import { parseLesson, parseLessonPartial } from '@shared/lesson'
-import { auditLesson } from '@shared/lesson-audit'
+import {
+  applyScenePatch,
+  auditLesson,
+  issueScenes,
+  scenesText,
+  tidyLessonText,
+} from '@shared/lesson-audit'
 import { DETAILS_PROMPT, DIGEST_PROMPT, TASK_PROMPTS, type CompleteTask } from './prompts/tasks'
 import { extname } from 'node:path'
 import { extractText } from '../extract-text'
@@ -36,6 +42,7 @@ import {
   streamFrom,
   type AdapterContext,
   type ChatTurn,
+  type TokenUsage,
 } from './providers'
 import type { SecretStore } from './secrets'
 import { localModels } from './local-model'
@@ -131,6 +138,7 @@ export interface AiServiceDeps {
           text: string
           provider: string | null
           error: string | null
+          tokens?: number | null
         },
   ) => void
 }
@@ -304,7 +312,7 @@ export class AiService {
     prefer?: (id: ProviderId) => boolean
     /** Answer fast rather than deep (the screen helper's Quick setting). */
     fast?: boolean
-  }): Promise<{ text: string; provider: ProviderId; model: string | null }> {
+  }): Promise<{ text: string; provider: ProviderId; model: string | null; usage?: TokenUsage }> {
     let order = await this.order(input.task, input.preferred)
     const prefer = input.prefer
     if (prefer) order = [...order.filter(prefer), ...order.filter((id) => !prefer(id))]
@@ -316,10 +324,14 @@ export class AiService {
       let emitted = false
       try {
         const ctx = this.ctx(provider)
+        // Lessons are long structured JSON: the lighter model writes them well for far less of
+        // the student's plan, unless they asked for their chosen model.
+        const light =
+          input.fast || (input.task === 'explainer' && this.config().lessonWriter === 'light')
         const chosen =
           provider === input.preferred && input.model
             ? input.model
-            : ((input.fast ? quickModel(provider) : null) ??
+            : ((light ? quickModel(provider) : null) ??
               models[provider] ??
               fastDefault(provider, input.task))
         const model = await resolveModel(provider, chosen, ctx)
@@ -340,7 +352,7 @@ export class AiService {
           ctx,
         )
         this.bumpUsage(provider)
-        return { text: result.text, provider, model: result.model }
+        return { text: result.text, provider, model: result.model, usage: result.usage }
       } catch (error) {
         lastError = error instanceof AiError ? error : new AiError('unknown')
         this.deps.log.warn(`ai ${input.task} via ${provider} failed: ${lastError.code}`)
@@ -895,6 +907,13 @@ export class AiService {
     const controller = new AbortController()
     this.running.set(input.requestId, controller)
     let text = ''
+    // Every round trip for this lesson (writing, a resend, a fix-up) counts toward what it cost.
+    const spent = { tokens: 0, known: false }
+    const count = (usage: TokenUsage | undefined): void => {
+      if (!usage) return
+      spent.known = true
+      spent.tokens += usage.input + usage.output
+    }
     void this.run({
       task: 'explainer',
       system,
@@ -908,6 +927,10 @@ export class AiService {
         emit({ kind: 'delta', requestId: input.requestId, text: chunk })
       },
     })
+      .then((result) => {
+        count(result.usage)
+        return result
+      })
       .then((result) => ({
         text: result.text || text,
         provider: providerDef(result.provider).name,
@@ -928,7 +951,13 @@ export class AiService {
               "The AI didn't reply. Check your internet connection and that your AI is signed in, then try again."
           else if (!parseLessonPartial(done.text)) {
             // The answer was not a lesson (words instead of JSON, or broken JSON): ask once more.
-            const again = await this.resendLesson(done.text, system, messages, controller.signal)
+            const again = await this.resendLesson(
+              done.text,
+              system,
+              messages,
+              controller.signal,
+              count,
+            )
             if (again) done.text = again
           }
         }
@@ -936,9 +965,15 @@ export class AiService {
         const fixed =
           done.error || controller.signal.aborted
             ? null
-            : await this.repairLesson(done.text, system, messages, controller.signal)
+            : await this.repairLesson(done.text, system, messages, controller.signal, count)
         this.running.delete(input.requestId)
-        emit({ kind: 'done', requestId: input.requestId, ...done, text: fixed ?? done.text })
+        emit({
+          kind: 'done',
+          requestId: input.requestId,
+          ...done,
+          text: fixed ?? done.text,
+          tokens: spent.known ? spent.tokens : null,
+        })
       })
   }
 
@@ -948,6 +983,7 @@ export class AiService {
     system: string,
     messages: ChatTurn[],
     signal: AbortSignal,
+    count: (usage: TokenUsage | undefined) => void,
   ): Promise<string | null> {
     try {
       const result = await this.run({
@@ -965,6 +1001,7 @@ export class AiService {
         signal,
         onText: () => undefined,
       })
+      count(result.usage)
       return parseLessonPartial(result.text) ? result.text : null
     } catch {
       return null
@@ -973,40 +1010,52 @@ export class AiService {
 
   /**
    * Measures a finished lesson (overlapping boxes, words too long for their box, things off the
-   * board) and, if anything is wrong, asks the AI once to send it back corrected. Returns the
-   * corrected answer only when it really has fewer problems.
+   * board) the way a teacher would before showing it. Atlas fixes what it can itself; for the
+   * rest it asks the AI once to send back only the scenes with problems, never the whole lesson
+   * again (that used to double what a lesson cost). Returns the corrected text, or null.
    */
   private async repairLesson(
     text: string,
     system: string,
     messages: ChatTurn[],
     signal: AbortSignal,
+    count: (usage: TokenUsage | undefined) => void,
   ): Promise<string | null> {
-    const lesson = parseLesson(text)
+    const tidied = tidyLessonText(text)
+    const lesson = parseLesson(tidied)
     if (!lesson) return null
     const issues = auditLesson(lesson)
-    if (issues.length === 0) return null
+    const scenes = issueScenes(issues)
+    const original = scenesText(tidied, scenes)
+    if (issues.length === 0 || scenes.length === 0 || !original)
+      return tidied === text ? null : tidied
     try {
       const result = await this.run({
         task: 'explainer',
         system,
         messages: [
           ...messages,
-          { role: 'assistant', content: text },
+          {
+            role: 'assistant',
+            content: `(Lesson written. These are the scenes Atlas found problems in, by scene number:)\n${original}`,
+          },
           {
             role: 'user',
-            content: `Atlas measured the board and found layout problems:\n${issues.map((i) => `- ${i}`).join('\n')}\n\nSend the whole lesson again in one atlas-lesson block with only these fixed. Keep the narration and everything else the same.`,
+            content: `Atlas measured the board and found layout problems:\n${issues.map((i) => `- ${i}`).join('\n')}\n\nReply with only the fixed scenes, as one JSON object {"scenes": {"<number>": {...the whole fixed scene...}}}. Keep the narration and everything else the same. Do not send the other scenes.`,
           },
         ],
         signal,
+        maxTokens: 6000,
         onText: () => undefined,
       })
-      const again = parseLesson(result.text)
-      if (!again || again.scenes.length < lesson.scenes.length * 0.6) return null
-      return auditLesson(again).length < issues.length ? result.text : null
+      count(result.usage)
+      const patched = applyScenePatch(tidied, result.text)
+      const again = patched ? parseLesson(patched) : null
+      if (!patched || !again || again.scenes.length < lesson.scenes.length) return tidied
+      return auditLesson(again).length < issues.length ? patched : tidied
     } catch (error) {
       this.deps.log.warn(`lesson repair skipped: ${String(error)}`)
-      return null
+      return tidied === text ? null : tidied
     }
   }
 

@@ -35,8 +35,10 @@ export function buildArgs(options: {
 
 export interface ParsedLine {
   text?: string
-  final?: { ok: boolean; text: string }
+  final?: { ok: boolean; text: string; usage?: { input: number; output: number } }
 }
+
+const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 
 /** Reads one line of `stream-json` output. */
 export function parseLine(line: string): ParsedLine {
@@ -58,7 +60,24 @@ export function parseLine(line: string): ParsedLine {
     return {}
   }
   if (event['type'] === 'result') {
-    return { final: { ok: event['is_error'] !== true, text: String(event['result'] ?? '') } }
+    const u = event['usage'] as Record<string, unknown> | undefined
+    return {
+      final: {
+        ok: event['is_error'] !== true,
+        text: String(event['result'] ?? ''),
+        ...(u
+          ? {
+              usage: {
+                input:
+                  count(u['input_tokens']) +
+                  count(u['cache_read_input_tokens']) +
+                  count(u['cache_creation_input_tokens']),
+                output: count(u['output_tokens']),
+              },
+            }
+          : {}),
+      },
+    }
   }
   return {}
 }

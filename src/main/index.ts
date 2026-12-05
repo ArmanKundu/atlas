@@ -134,6 +134,7 @@ async function main(): Promise<void> {
               text: string
               provider: string | null
               error: string | null
+              tokens?: number | null
             },
           ),
   })

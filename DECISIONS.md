@@ -1000,3 +1000,12 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
 - **A popup, not a form.** Clicking an event opens its details: time, repeat, Join, address, notes,
   and, for a Compass class, the teacher's lesson plan inline. Edit opens the editor.
 - The week's heading names the month most of the week falls in.
+
+## D-078 Lessons cost less: lighter writer, scene-only repairs, measured usage
+- The post-lesson layout repair used to send the whole lesson back and have the AI rewrite all
+  of it, roughly doubling a lesson's cost. Atlas now fixes unknown 3D ids and off-board items
+  itself and asks the AI for only the scenes with problems (capped at 6k tokens).
+- Visual lessons are written by the lighter model (Sonnet) unless the student picks "My chosen
+  model" under AI → Lesson writer. Opus tells the story a little better, so the choice stays.
+- Each lesson reports the tokens it took (from the provider's own usage numbers), kept on the
+  device only, so savings are measured rather than guessed.

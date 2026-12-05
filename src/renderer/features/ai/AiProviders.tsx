@@ -257,6 +257,28 @@ export function AiProviders() {
         AI in Atlas runs on your own plan or key. Nothing goes through a server of ours, and every
         feature that does not need AI works without it.
       </p>
+      <section className="flex items-center justify-between gap-4 rounded-lg bg-sunken px-4 py-3">
+        <div>
+          <p className="font-semibold text-ink">Lesson writer</p>
+          <p className="text-ink-2">
+            Visual and 3D lessons are long. The lighter model writes them well and uses far less of
+            your plan.
+          </p>
+        </div>
+        <Select
+          aria-label="Lesson writer"
+          className="h-8 w-auto"
+          value={config.data.lessonWriter}
+          onChange={(e) =>
+            void call('ai:setConfig', {
+              lessonWriter: e.target.value as 'light' | 'chosen',
+            }).then(refresh)
+          }
+        >
+          <option value="light">Lighter model (recommended)</option>
+          <option value="chosen">My chosen model</option>
+        </Select>
+      </section>
       <BuiltInModel config={config.data} />
       {GROUPS.map((group) => (
         <section key={group.kind}>

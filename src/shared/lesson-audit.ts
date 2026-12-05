@@ -1,4 +1,10 @@
-import { compileFormula, unknownDirectionIds, type Lesson, type LessonItem } from './lesson'
+import {
+  compileFormula,
+  jsonPart,
+  unknownDirectionIds,
+  type Lesson,
+  type LessonItem,
+} from './lesson'
 import { overlap, textWidth, type Box } from './label-layout'
 
 /**
@@ -91,4 +97,114 @@ export function auditLesson(lesson: Lesson): string[] {
   for (const miss of unknownDirectionIds(lesson))
     issues.push(`${miss.replace(/^scene/, 'Scene')} is not the id of any part in the 3D model`)
   return [...new Set(issues)].slice(0, 20)
+}
+
+type Raw = Record<string, unknown>
+const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v)
+const fenced = (raw: unknown): string => `\`\`\`atlas-lesson\n${JSON.stringify(raw)}\n\`\`\``
+
+/**
+ * Fixes what Atlas can fix by itself, so the AI is not asked to resend a whole lesson for it:
+ * directions naming a 3D part that does not exist are dropped, and items placed off the board
+ * are pulled back on. Returns the lesson text unchanged when it is not a lesson.
+ */
+export function tidyLessonText(text: string): string {
+  let raw: unknown
+  try {
+    raw = JSON.parse(jsonPart(text))
+  } catch {
+    return text
+  }
+  if (!isObj(raw) || !Array.isArray(raw['scenes'])) return text
+  let known = new Set<string>()
+  let changed = false
+  for (const scene of raw['scenes']) {
+    if (!isObj(scene)) continue
+    const model = scene['model']
+    if (isObj(model) && Array.isArray(model['objects'])) {
+      known = new Set(
+        model['objects'].flatMap((o) => (isObj(o) && typeof o['id'] === 'string' ? [o['id']] : [])),
+      )
+      if (Array.isArray(model['hidden'])) {
+        const kept = model['hidden'].filter((id) => typeof id === 'string' && known.has(id))
+        if (kept.length !== model['hidden'].length) changed = true
+        model['hidden'] = kept
+      }
+    }
+    for (const key of ['show', 'hide', 'glow']) {
+      const list = scene[key]
+      if (!Array.isArray(list)) continue
+      const kept = list.filter((e) => typeof e === 'string' && known.has(e.split('@')[0] ?? ''))
+      if (kept.length !== list.length) changed = true
+      scene[key] = kept
+    }
+    if (Array.isArray(scene['move'])) {
+      const kept = scene['move'].filter(
+        (m) => isObj(m) && typeof m['id'] === 'string' && known.has(m['id']),
+      )
+      if (kept.length !== scene['move'].length) changed = true
+      scene['move'] = kept
+    }
+    if (!scene['graph'] && Array.isArray(scene['items'])) {
+      for (const item of scene['items']) {
+        const at = isObj(item) ? item['at'] : null
+        if (!Array.isArray(at) || at.length !== 2) continue
+        const fixed = at.map((v) => (typeof v === 'number' ? Math.max(2, Math.min(98, v)) : v))
+        if (fixed.some((v, i) => v !== at[i])) {
+          ;(item as Raw)['at'] = fixed
+          changed = true
+        }
+      }
+    }
+  }
+  return changed ? fenced(raw) : text
+}
+
+/** The scene numbers (1-based) that audit issues name. */
+export function issueScenes(issues: string[]): number[] {
+  const out = new Set<number>()
+  for (const issue of issues) {
+    const m = /^Scene (\d+)/i.exec(issue)
+    if (m) out.add(Number(m[1]))
+  }
+  return [...out].sort((a, b) => a - b)
+}
+
+/** The raw JSON of the given scenes (1-based), for asking the AI to fix only those. */
+export function scenesText(text: string, scenes: number[]): string | null {
+  try {
+    const raw = JSON.parse(jsonPart(text)) as Raw
+    const list = raw['scenes']
+    if (!Array.isArray(list)) return null
+    const picked: Raw = {}
+    for (const n of scenes) if (list[n - 1] !== undefined) picked[String(n)] = list[n - 1]
+    return JSON.stringify({ scenes: picked })
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Puts fixed scenes back into a lesson: `patch` is the AI's reply, `{"scenes": {"3": {...}}}`
+ * keyed by 1-based scene number. Returns the new lesson text, or null if the patch is unusable.
+ */
+export function applyScenePatch(text: string, patch: string): string | null {
+  try {
+    const raw = JSON.parse(jsonPart(text)) as Raw
+    const fix = JSON.parse(jsonPart(patch)) as Raw
+    const list = raw['scenes']
+    const scenes = isObj(fix['scenes']) ? fix['scenes'] : null
+    if (!Array.isArray(list) || !scenes) return null
+    let applied = 0
+    for (const [key, scene] of Object.entries(scenes)) {
+      const i = Number(key) - 1
+      if (Number.isInteger(i) && i >= 0 && i < list.length && isObj(scene)) {
+        list[i] = scene
+        applied++
+      }
+    }
+    return applied ? fenced(raw) : null
+  } catch {
+    return null
+  }
 }

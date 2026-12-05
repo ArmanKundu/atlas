@@ -579,6 +579,11 @@ export const AiConfigSchema = z.object({
   models: z.record(z.string(), z.string().max(160)).default({}),
   /** Optional per-task override: task kind → ordered provider list. */
   routes: z.record(z.string(), z.array(ProviderIdSchema)).default({}),
+  /**
+   * Which model writes visual lessons on Claude: "light" (Sonnet, uses far less of the plan) or
+   * "chosen" (the model picked for the provider, often Opus).
+   */
+  lessonWriter: z.enum(['light', 'chosen']).default('light'),
 })
 export type AiConfig = z.infer<typeof AiConfigSchema>
 
