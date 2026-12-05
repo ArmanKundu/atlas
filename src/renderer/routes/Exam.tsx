@@ -235,18 +235,25 @@ export function Exam() {
           </div>
           {data.loading && !data.data ? <SkeletonList rows={4} /> : null}
           {data.data && groups.length === 0 ? (
-            <EmptyState eyebrow="No papers yet" title="Import past papers for this subject">
-              Import exam PDFs and their examiner reports in the{' '}
-              <Link to="/library" className="text-blue hover:underline">
-                Library
-              </Link>
-              . Atlas recognises official file names and pairs each paper with its report.
-              <div className="mt-3 flex justify-center">
-                <Button variant="secondary" onClick={() => setAdding(true)}>
-                  Add a paper by hand
-                </Button>
-              </div>
-            </EmptyState>
+            // Nothing added yet: the official papers are the way in, so they come first.
+            <div className="flex flex-col gap-3">
+              <VcaaLibrary subject={subject} title={null} />
+              <p className="text-2xs text-ink-3">
+                Have your own papers? Import them in the{' '}
+                <Link to="/library" className="text-blue hover:underline">
+                  Library
+                </Link>{' '}
+                or{' '}
+                <button
+                  type="button"
+                  onClick={() => setAdding(true)}
+                  className="text-blue hover:underline"
+                >
+                  add one by hand
+                </button>
+                .
+              </p>
+            </div>
           ) : null}
           <div className="flex flex-col gap-2">
             {groups.map(({ group, items }) => {
@@ -422,7 +429,7 @@ export function Exam() {
           </div>
         </section>
 
-        <VcaaLibrary subject={subject} />
+        {groups.length ? <VcaaLibrary subject={subject} /> : null}
       </div>
       {sitPaper ? (
         <SitSetup
