@@ -1345,3 +1345,109 @@
   margin-left: 0;
   vertical-align: -0.1em;
 }
+
+/* ---------- Exam builder: making the paper (BuildProgress) ---------- */
+.exam-build-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 11rem;
+  height: 8.5rem;
+}
+.exam-build-stage > :last-child {
+  position: relative;
+  z-index: 1;
+}
+.exam-build-sheet {
+  position: absolute;
+  width: 4.6rem;
+  height: 6rem;
+  border-radius: 0.4rem;
+  background:
+    repeating-linear-gradient(
+        to bottom,
+        transparent 0 0.62rem,
+        color-mix(in srgb, var(--color-blue) 22%, transparent) 0.62rem 0.7rem
+      )
+      0.6rem 1.1rem / calc(100% - 1.2rem) calc(100% - 1.6rem) no-repeat,
+    var(--color-surface);
+  box-shadow:
+    0 0 0 0.5px var(--color-line-strong),
+    0 10px 24px -14px rgb(0 0 0 / 0.5);
+  animation: exam-sheet-drift 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.exam-build-sheet-1 {
+  --r: -14deg;
+  --x: -3.4rem;
+  animation-delay: 0s;
+}
+.exam-build-sheet-2 {
+  --r: 3deg;
+  --x: 0rem;
+  top: 0;
+  animation-delay: -1.2s;
+}
+.exam-build-sheet-3 {
+  --r: 15deg;
+  --x: 3.4rem;
+  animation-delay: -2.4s;
+}
+@keyframes exam-sheet-drift {
+  0%,
+  100% {
+    transform: translateX(var(--x)) rotate(var(--r)) translateY(0);
+  }
+  50% {
+    transform: translateX(var(--x)) rotate(calc(var(--r) * 0.6)) translateY(-0.45rem);
+  }
+}
+.exam-build-seg {
+  background: var(--color-line);
+  overflow: hidden;
+  transition: background-color 0.4s ease;
+}
+.exam-build-seg.is-done {
+  background: var(--color-blue);
+}
+.exam-build-seg.is-failed {
+  background: var(--color-danger);
+}
+.exam-build-seg.is-writing {
+  background: linear-gradient(
+    90deg,
+    var(--color-line) 0%,
+    color-mix(in srgb, var(--color-blue) 70%, transparent) 50%,
+    var(--color-line) 100%
+  );
+  background-size: 200% 100%;
+  animation: atlas-shimmer 1.4s linear infinite;
+}
+.exam-build-spin {
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, var(--color-blue) 25%, transparent);
+  border-top-color: var(--color-blue);
+  animation: exam-spin 0.8s linear infinite;
+}
+@keyframes exam-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.exam-build-tip {
+  animation: exam-tip-in 0.5s ease both;
+}
+@keyframes exam-tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .exam-build-sheet,
+  .exam-build-seg.is-writing,
+  .exam-build-spin {
+    animation: none;
+  }
+}

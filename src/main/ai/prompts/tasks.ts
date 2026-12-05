@@ -5,6 +5,7 @@ export type CompleteTask =
   | 'flashcards'
   | 'summary'
   | 'exam'
+  | 'exam_outline'
   | 'plan'
   | 'quiz'
   | 'topics'
@@ -70,6 +71,10 @@ ${EXAM_STYLE}
 then "**Allowable variations:**" (equivalent forms that still get full marks) and "**Common errors:**" (each mistake with the mark it loses, like "Forgetting the chain rule factor: lose M1"). On papers where technology is allowed, add "**CAS:**" with the TI-Nspire and ClassPad command that checks the answer, like solve(f(x)=0, x). End each written question's solution with a short "> [!examiner] Examiner's comment" box: what a full-mark answer needed and the most common way students lose marks>
 ${SOLUTION_STYLE}
 For multiple-choice questions give the answer letter in bold on its own line, then one or two sentences: why it is right, and for the most tempting wrong options the specific mistake that leads to each ("B is the variance, not the standard deviation"; "D forgets to divide by the width of the interval").`,
+
+  exam_outline: `${HOUSE_RULES}
+
+Task: plan a practice exam before it is written. Several writers will each write a few of its questions at the same time from your plan, so give every question its own sub-topic and context: no two questions may test the same idea or use the same reaction, compound, function, scenario or data set, and together they should cover the course the way a real paper does, from routine to discriminating. These are new questions; do not plan reproductions of published ones. Output only the JSON asked for.`,
 
   plan: `${HOUSE_RULES}
 

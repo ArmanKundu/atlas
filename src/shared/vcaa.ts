@@ -150,3 +150,71 @@ export function officialYears(docs: OfficialDoc[]): {
     .map((e) => ({ ...e, exams: e.exams.sort(byExam), reports: e.reports.sort(byExam) }))
     .sort((a, b) => b.year - a.year || a.sitting.localeCompare(b.sitting))
 }
+
+/** One area of study from a study design, with its topics and their dot points. */
+export const CourseAreaSchema = z.object({
+  unit: z.number().int().min(1).max(4),
+  code: z.string().max(20),
+  title: z.string().max(300),
+  topics: z
+    .array(z.object({ title: z.string().max(300), points: z.array(z.string().max(2000)).max(80) }))
+    .max(80),
+})
+export type CourseArea = z.infer<typeof CourseAreaSchema>
+
+/** A subject's topics from the shared vcaa_topics table (loaded once from the study design). */
+export const CourseTopicsSchema = z.object({
+  state: z.enum(['ready', 'signedOut', 'noAccess', 'unavailable', 'unknownSubject']),
+  source: z.string().nullable(),
+  areas: z.array(CourseAreaSchema),
+})
+export type CourseTopics = z.infer<typeof CourseTopicsSchema>
+
+export interface CourseTopicRow {
+  /** Index into the returned rows of this row's area, or null for an area itself. */
+  parent: number | null
+  title: string
+  code: string
+  kind: 'area' | 'topic'
+  sort: number
+  notes: string | null
+}
+
+/**
+ * The topic rows to add for a subject's units: each area of study not already in the profile
+ * (matched by code), then its topics with their dot points as notes.
+ */
+export function courseTopicRows(
+  course: { source: string | null; areas: CourseArea[] },
+  focus: '12' | '34' | 'all',
+  haveCodes: Set<string>,
+  startSort = 0,
+): CourseTopicRow[] {
+  const rows: CourseTopicRow[] = []
+  let sort = startSort
+  for (const area of course.areas) {
+    if (focus === '34' ? area.unit < 3 : focus === '12' ? area.unit > 2 : false) continue
+    if (haveCodes.has(area.code)) continue
+    const units = area.code.startsWith('3-4') ? 'Units 3–4' : `Unit ${area.unit}`
+    const parent = rows.length
+    rows.push({
+      parent: null,
+      title: (focus === 'all' ? `${units}: ${area.title}` : area.title).slice(0, 300),
+      code: area.code,
+      kind: 'area',
+      sort: sort++,
+      notes: course.source ? `From the ${course.source}.` : null,
+    })
+    area.topics.forEach((topic, i) => {
+      rows.push({
+        parent,
+        title: topic.title.slice(0, 300),
+        code: `${area.code}.${i + 1}`,
+        kind: 'topic',
+        sort: i,
+        notes: topic.points.length ? topic.points.map((p) => `- ${p}`).join('\n') : null,
+      })
+    })
+  }
+  return rows
+}

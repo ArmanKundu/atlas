@@ -710,8 +710,10 @@ export function readSharedExam(body: string): SharedExamBody | null {
 
 /** Instructions for the AI, describing the paper to write in the format's own terms. */
 export function specPrompt(f: ExamFormat, spec: ExamSpec, bankCount: number): string {
-  const sections = f.sections.map((s, i) => {
+  const sections = f.sections.flatMap((s, i) => {
     const chosen = spec.sections[i] ?? s
+    // A section with nothing to write is left out, so the model does not invent questions for it.
+    if (chosen.questions <= 0) return []
     const label = sectionLabel(s) || 'The paper'
     const what =
       s.kind === 'mc'
@@ -722,7 +724,7 @@ export function specPrompt(f: ExamFormat, spec: ExamSpec, bankCount: number): st
     const heading = s.letter
       ? `## Section ${s.letter}${s.name ? ` - ${s.name}` : ''}`
       : '## Questions'
-    return `- ${label}: ${what}. Section heading: "${heading}".`
+    return [`- ${label}: ${what}. Section heading: "${heading}".`]
   })
   return [
     `Paper: ${formatTitle(f)}, ${f.bookName}, writing time ${spec.writingMinutes} minutes.`,

@@ -19,13 +19,13 @@ import {
   composeExam,
   examTitle,
   needsAi,
-  pairSolutions,
   pickFromBank,
   remainingSpec,
-  splitExam,
   topicScores,
   type BankPick,
+  type SplitSection,
 } from '@shared/exam-compose'
+import { SOLUTIONS_SEPARATOR as SEPARATOR } from '@shared/exam-batches'
 import {
   defaultSpec,
   formatMarks,
@@ -36,7 +36,6 @@ import {
   scaledMinutes,
   sectionLabel,
   specFingerprint,
-  specPrompt,
   QUESTION_STYLES,
   type Difficulty,
   type ExamFormat,
@@ -59,8 +58,9 @@ import { useAppState, useSubjects } from '@/lib/app-state'
 import { cn } from '@/lib/cn'
 import { call } from '@/lib/ipc'
 import { useSetting } from '@/lib/settings'
-
-const SEPARATOR = '===SOLUTIONS==='
+import { BuildProgress } from '@/features/exam/build-progress'
+import { writeInPieces, type Progress } from '@/features/exam/write-pieces'
+import { useCourseTopics } from '@/features/exam/useCourseTopics'
 
 type Length = 'full' | 'half' | 'custom'
 
@@ -133,6 +133,8 @@ export function ExamBuilder() {
   const [unitChoice, setUnitChoice] = useState<UnitFocus | null>(null)
   const [activeId, setActiveId] = useState<string | null>(params.get('exam'))
   const [tab, setTab] = useState<'paper' | 'solutions'>('paper')
+  /** What the build is doing, piece by piece, while it runs. */
+  const [progress, setProgress] = useState<Progress | null>(null)
   const [found, setFound] = useState<{ card: SharedCard; spec: ExamSpec } | null>(null)
   const exams = useLive(['exams'], () => db.list('exams'))
   const bank = useBank(subject?.id ?? '')
@@ -181,6 +183,9 @@ export function ExamBuilder() {
       )
       .filter((g) => g.children.length || g.root.title.toLowerCase().includes(q))
   }, [topicOptions, topicQuery])
+
+  // A subject with no topics yet gets them from its study design in the Shared library.
+  const courseTopics = useCourseTopics(subject, bank.data?.topics.length, signedIn)
 
   const weakTopics = useMemo(() => {
     if (!bank.data) return new Set<string>()
@@ -288,9 +293,27 @@ export function ExamBuilder() {
     openExam(examId)
   })
 
+  /** The study design's dot points for the chosen topics, so new questions stay on the course. */
+  const dotPoints = (): string => {
+    const chosen = topicOptions
+      .map((o) => o.topic)
+      .filter((t) => topics.includes(t.id) && t.notes?.trim().startsWith('- '))
+    if (!chosen.length) return ''
+    const lines = chosen.map((t) => `${t.title}:\n${(t.notes ?? '').trim()}`).join('\n')
+    return `Study design dot points for these topics (keep every question within them):\n${lines}`.slice(
+      0,
+      8000,
+    )
+  }
+
   /** Subjects with no modelled VCAA paper: the old free-form practice paper. */
   const buildFreeform = async (): Promise<void> => {
     if (!subject) return
+    setProgress({
+      stage: 'write',
+      startedAt: Date.now(),
+      pieces: [{ label: 'The whole paper and its solutions', state: 'writing' }],
+    })
     const prompt = [
       `Subject: ${subject.name}`,
       `Topics: ${
@@ -329,7 +352,7 @@ export function ExamBuilder() {
     openExam(exam.id)
   }
 
-  const build = useAction(async (force: boolean) => {
+  const buildExam = async (force: boolean): Promise<void> => {
     if (!subject) return
     // A matching exam may already be here or in the Shared library.
     if (spec && fingerprint && !force) {
@@ -385,23 +408,26 @@ export function ExamBuilder() {
       })
     }
     const rest = remainingSpec(format, spec, pick)
-    let ai: ReturnType<typeof splitExam> = []
+    let ai: SplitSection[] = []
     let provider: string | null = null
+    let missing: string[] = []
     if (spec.sources !== 'past' && needsAi(rest)) {
       const weak = weakFirst
         ? topicOptions.filter((o) => weakTopics.has(o.topic.id)).map((o) => o.topic.title)
         : []
-      const prompt = [
-        specPrompt(format, rest, pick.questionIds.length),
+      const extra = [
+        pick.questionIds.length
+          ? `${pick.questionIds.length} questions from past papers are already placed; write only the questions asked for here.`
+          : '',
         weak.length ? `The student is weakest on: ${weak.join('; ')}. Give these more weight.` : '',
-      ]
-        .filter(Boolean)
-        .join('\n')
-      const result = await call('ai:complete', { task: 'exam', prompt, subjectId: subject.id })
-      const [paper = '', solutions = ''] = result.text.split(SEPARATOR)
-      ai = pairSolutions(splitExam(paper), splitExam(solutions))
-      provider = result.provider
+        dotPoints(),
+      ].filter(Boolean)
+      const written = await writeInPieces(format, rest, extra, subject.id, setProgress)
+      ai = written.sections
+      provider = written.provider
+      missing = written.missing
     }
+    setProgress((p) => (p ? { ...p, stage: 'save' } : p))
     const placed = pick.questionIds.length + ai.reduce((n, s) => n + s.questions.length, 0)
     if (placed === 0) {
       throw new Error(
@@ -422,6 +448,11 @@ export function ExamBuilder() {
       provider: provider ?? (pick.questionIds.length ? 'bank' : null),
     })
     openExam(exam.id)
+    if (missing.length)
+      toast({
+        title: 'A few questions are missing',
+        description: `${missing.join('; ')} could not be written. Build again to try once more.`,
+      })
     if (
       spec.sources === 'past' &&
       pick.questionIds.length < spec.sections.reduce((n, s) => n + s.questions, 0)
@@ -434,6 +465,14 @@ export function ExamBuilder() {
       void call('exam:share', { examId: exam.id, spaceId: null })
         .then(() => toast({ title: 'Added to the Shared library' }))
         .catch(() => toast({ title: 'Not shared', description: 'Share it from the paper later.' }))
+  }
+
+  const build = useAction(async (force: boolean) => {
+    try {
+      await buildExam(force)
+    } finally {
+      setProgress(null)
+    }
   })
 
   // A chat action (or a link) can open the builder already filled in: ?topics=…&go=1.
@@ -786,7 +825,13 @@ export function ExamBuilder() {
                 </div>
               ) : (
                 <p className="text-2xs text-ink-3">
-                  Import the study design in the Library to pick topics. For now, name them below.
+                  {courseTopics.loading
+                    ? 'Loading the topics from the study design…'
+                    : !signedIn
+                      ? 'Sign in to the Shared library to load the topics from the study design, or name them below.'
+                      : courseTopics.state === 'noAccess'
+                        ? 'Your Shared library access is still waiting for approval. Name the topics below for now.'
+                        : 'No study design topics for this subject yet. Name them below.'}
                 </p>
               )}
             </Field>
@@ -918,7 +963,7 @@ export function ExamBuilder() {
               <p className="text-ink-3">
                 {effectiveSources === 'past'
                   ? 'Picking past questions…'
-                  : 'Writing new questions can take a minute or two.'}
+                  : 'The questions are written in pieces at the same time: usually a couple of minutes.'}
               </p>
             ) : null}
             {found ? (
@@ -998,7 +1043,11 @@ export function ExamBuilder() {
           </Card>
         </div>
 
-        {active ? (
+        {progress ? (
+          <Card className="min-w-0">
+            <BuildProgress progress={progress} />
+          </Card>
+        ) : active ? (
           <Card className="min-w-0 p-6">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <Segmented

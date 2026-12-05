@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { BuddyInvokeSchema } from './buddy'
-import { OfficialLibrarySchema, OfficialOverviewSchema } from './vcaa'
+import { CourseTopicsSchema, OfficialLibrarySchema, OfficialOverviewSchema } from './vcaa'
 import { LESSON_LOOK_IDS } from './lesson-looks'
 import { UpdateStatusSchema } from './update'
 import { ScanSessionSchema } from './scanner'
@@ -264,6 +264,14 @@ export const ipcContract = {
   'vcaa:open': { request: z.object({ id: z.string().uuid() }), response: none },
   'vcaa:overview': { request: none, response: OfficialOverviewSchema },
   'vcaa:autoAdd': { request: none, response: z.object({ count: z.number() }) },
+  'vcaa:topics': {
+    request: z.object({ subjectKey: z.string().max(40) }),
+    response: CourseTopicsSchema,
+  },
+  'vcaa:addTopics': {
+    request: z.object({ subjectId: id }),
+    response: z.object({ added: z.number(), state: CourseTopicsSchema.shape.state }),
+  },
   'shared:recheckAccess': { request: none, response: CommunityStatusSchema },
   'admin:access': { request: none, response: z.array(AccessEntrySchema) },
   'admin:setAccess': {
@@ -569,6 +577,7 @@ export const ipcContract = {
         'flashcards',
         'summary',
         'exam',
+        'exam_outline',
         'plan',
         'quiz',
         'topics',

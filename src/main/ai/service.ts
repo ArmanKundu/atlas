@@ -159,7 +159,12 @@ export interface AiServiceDeps {
  * about a second sooner than the CLI's default. Marking, explainers and notes keep the default.
  */
 function fastDefault(provider: ProviderId, task: string): string | null {
-  return provider === 'claude-code' && task === 'chat' ? 'claude-sonnet-5-5' : null
+  // Exams are written in parallel pieces: the faster model keeps a paper to a couple of minutes.
+  // A model the student picked in Settings still wins.
+  return provider === 'claude-code' &&
+    (task === 'chat' || task === 'exam' || task === 'exam_outline')
+    ? 'claude-sonnet-5-5'
+    : null
 }
 
 /**
@@ -720,7 +725,9 @@ export class AiService {
         task,
         system,
         messages: [{ role: 'user', content: prompt }],
-        signal: AbortSignal.timeout(task === 'exam' ? 300_000 : 180_000),
+        signal: AbortSignal.timeout(
+          task === 'exam' ? 360_000 : task === 'exam_outline' ? 120_000 : 180_000,
+        ),
         onText: () => undefined,
         maxTokens: task === 'title' ? 200 : undefined,
       })

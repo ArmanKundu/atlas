@@ -8,13 +8,17 @@ import { AtlasError } from '@shared/errors'
 import { LIBRARY_KEY, LIBRARY_URL } from '@shared/constants'
 import { GROUP_SUBJECTS } from '@shared/group-subjects'
 import {
+  CourseAreaSchema,
   VCAA_SUBJECTS,
+  courseTopicRows,
   officialFileName,
+  type CourseTopics,
   type OfficialDoc,
   type OfficialLibrary,
   type OfficialOverview,
 } from '@shared/vcaa'
 import { subjectKeyFor } from '@shared/papers'
+import { readUnits } from '@shared/units'
 import {
   EXAM_TAG,
   fingerprintTag,
@@ -1472,6 +1476,66 @@ export class CommunityLibrary {
     return { state: 'ready', docs }
   }
 
+  /** A subject's topics from its study design, shared by every approved account. */
+  async courseTopics(subjectKey: string): Promise<CourseTopics> {
+    const subject = VCAA_SUBJECTS[subjectKey]
+    if (!subject) return { state: 'unknownSubject', source: null, areas: [] }
+    if (!this.config()) return { state: 'unavailable', source: null, areas: [] }
+    const sb = this.supabase()
+    const { data: session } = await sb.auth.getSession()
+    if (!session.session) return { state: 'signedOut', source: null, areas: [] }
+    const { data, error } = await sb
+      .from('vcaa_topics')
+      .select('source, areas')
+      .eq('subject', subject)
+      .maybeSingle()
+    if (error) throw friendly(error, 'Could not load the study design topics.')
+    if (!data) {
+      const { data: ok } = await sb.rpc('has_access')
+      return { state: ok === true ? 'ready' : 'noAccess', source: null, areas: [] }
+    }
+    const areas = CourseAreaSchema.array().safeParse((data as Row)['areas'])
+    return {
+      state: 'ready',
+      source: String((data as Row)['source'] ?? ''),
+      areas: areas.success ? areas.data : [],
+    }
+  }
+
+  /**
+   * Adds a subject's study design topics to the profile: the areas of study for its units, each
+   * with its topics and their dot points. Areas already there are skipped, so it is safe to repeat.
+   */
+  async addCourseTopics(
+    subjectId: string,
+  ): Promise<{ added: number; state: CourseTopics['state'] }> {
+    const db = this.deps.db()
+    const subject = db.get('subjects', subjectId)
+    if (!subject) return { added: 0, state: 'unknownSubject' }
+    const key = subjectKeyFor(String(subject['name'] ?? ''))
+    if (!key) return { added: 0, state: 'unknownSubject' }
+    const course = await this.courseTopics(key)
+    if (course.state !== 'ready') return { added: 0, state: course.state }
+    const existing = db.list('topics', { subjectId })
+    const have = new Set(existing.filter((t) => !t['parentId']).map((t) => String(t['code'] ?? '')))
+    const focus = readUnits(subject['unitRange'] as string | null) ?? '34'
+    const rows = courseTopicRows(course, focus, have, existing.length)
+    const ids: string[] = []
+    for (const row of rows) {
+      const created = db.insert('topics', {
+        subjectId,
+        parentId: row.parent === null ? null : (ids[row.parent] ?? null),
+        title: row.title,
+        code: row.code,
+        kind: row.kind,
+        sort: row.sort,
+        notes: row.notes,
+      })
+      ids.push(String(created['id']))
+    }
+    return { added: rows.filter((r) => r.kind === 'topic').length, state: 'ready' }
+  }
+
   /** How many official papers each VCAA subject has, for the Shared library home. */
   async officialOverview(): Promise<OfficialOverview> {
     if (!this.config()) return { state: 'unavailable', subjects: [] }
@@ -1551,6 +1615,12 @@ export class CommunityLibrary {
       for (let i = 0; i < ids.length; i += 20) {
         const chunk = ids.slice(i, i + 20)
         count += (await this.importOfficial({ subjectId: String(s['id']), ids: chunk })).count
+      }
+      // A subject with no topics yet gets them from its study design.
+      if (!this.deps.db().list('topics', { subjectId: String(s['id']) }).length) {
+        await this.addCourseTopics(String(s['id'])).catch((error: unknown) =>
+          this.deps.log.warn(`study design topics failed: ${String(error)}`),
+        )
       }
     }
     return { count }

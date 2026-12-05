@@ -1053,3 +1053,26 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
 - **Phone page on iPad and computers.** Pages redraw sharply when the width changes (rotation,
   split view, window size); wider screens get roomier pages, zoom buttons, keyboard shortcuts
   (1, 2, 3, +, −) and a side-by-side view of the paper and its solutions (from 1000 px wide).
+
+## D-081 Exams written in parallel pieces; study design topics shared from Supabase (2026-12-06)
+
+- **Why.** A half Chemistry paper was one AI call writing the paper and its whole marking guide.
+  On the default (deepest) Claude model it ran past the 5-minute limit and showed "Stopped.".
+- **Pieces in parallel.** `exam-batches.ts` splits the AI's share into pieces of at most 10
+  multiple-choice questions or about 20 written marks. A quick outline call (`exam_outline`)
+  first gives every question its own sub-topic and context; each piece is told its lines and
+  what the others cover, so no two questions test the same idea or reuse a reaction, function or
+  scenario. Up to 4 pieces run at once; a failed piece is tried once more and the paper is made
+  from the rest, naming what is missing. Measured: a half Chemistry paper (15 MC + 45 marks) in
+  2 min 46 s, where one call had failed after 5 minutes.
+- **Faster model for exams.** With no model chosen in Settings, Claude Code writes exams and
+  outlines with Sonnet, as chat already did. A model the student picks still wins.
+- **Progress panel.** While building, the paper area shows the mascot over drifting pages, a
+  timer, one bar segment and one row per piece (queued, writing, written, skipped), and tips.
+- **Study design topics.** New Supabase table `vcaa_topics` (supabase/vcaa-topics.sql), read by
+  approved accounts: per subject, each area of study by unit with its topics and dot points,
+  extracted once from the VCAA study designs already in the 'vcaa' bucket (Methods 3–4 dot points
+  get short names because their symbols do not survive as text). At start-up, and when the exam
+  builder opens a subject with no topics, Atlas adds the areas for the subject's units as topics,
+  dot points as notes. Chosen topics' dot points go into the exam prompt so questions stay on
+  the course. The topic text lives only in Supabase, never in this repo.
