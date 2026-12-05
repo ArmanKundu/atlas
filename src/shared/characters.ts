@@ -175,12 +175,9 @@ export function teamDirectory(): string {
 const PAGE_HELPERS: [RegExp, string][] = [
   [/^\/(planner|calendar|school|today)/, 'planner'],
   [/^\/(exam|questions|paper|sit|drills|exam-builder)/, 'examiner'],
-  [/^\/essay/, 'essay-coach'],
-  [/^\/accounting/, 'accounting-tutor'],
   [/^\/(calculator|formulas)/, 'maths-coach'],
   [/^\/(periodic-table|data-book)/, 'chem-partner'],
   [/^\/flashcards/, 'cards'],
-  [/^\/notes/, 'notes'],
   [/^\/explain/, 'tutor'],
 ]
 

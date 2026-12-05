@@ -953,3 +953,32 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
   badge, and "all on / all off" per feature.
 - **3D:** on by default for approved accounts, and the lesson prompt now counts motion through space
   (a swinging ball, projectiles, orbits) as a reason to build a 3D model.
+
+## D-074 Phase 1 of the December feedback: chat files and delete, flat team, a shorter Study (2026-12-05)
+
+- **Attach files on any chat**, including a new one: paperclip, drag and drop, or paste. Files are
+  copied into the profile (`attachments/`, `ai:attach`) so a chat keeps them; documents go to the
+  model as text, images and scanned PDFs as files. At most 8 per message, 40 MB each.
+- **Delete chats from Recents**: a ⋯ menu per chat (pin to top, rename, select several, delete).
+  A delete waits six seconds with Undo before the chat is removed; "Select several" deletes many at
+  once. Recents shows 15, then "Show all chats".
+- **The team is flat again**: coloured shapes with white eyes. Only Atlas keeps the glowing app-icon
+  look of D-072.
+- **Study keeps what gets used**: Drills, Notes and every subject tool (calculator, periodic table,
+  data book, formula sheet, essay workspace, accounting workbook) are deleted, code and all. Old links
+  go to Study. Notes already saved stay in the database but have no screen; the agents no longer offer
+  to make notes.
+- **Password** is now a clear row under Settings → You → Account, not a small link.
+
+## D-075 Repeating planner events: groundwork (2026-12-05)
+
+- One row per repeating event with a rule (`recurrence`: daily, weekly on chosen days, monthly, every
+  N, until a date or a count), skipped dates (`exdates`) and changed single dates as their own rows
+  (`series_id`, `original_date`), as iCalendar does. Occurrences are worked out on read
+  (`src/shared/recurrence.ts`). Schema v9. The planner screens for it come in Phase 2.
+
+## D-076 The chat searches the library only when it helps (2026-12-05)
+
+- Timetable, planner, Compass and app questions skip the library search, and only the pages an
+  answer actually cites stay as its source chips (`src/shared/retrieval.ts`). Before, a question about
+  tuition times came back with chips for unrelated exams.

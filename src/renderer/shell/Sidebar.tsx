@@ -1,19 +1,19 @@
 import { useState, type ReactElement, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { ChevronRight, Plus, Search, Settings, SquarePen } from 'lucide-react'
-import { CHARACTERS, characterForHelper } from '@shared/characters'
+import { CHARACTERS } from '@shared/characters'
 import type { Subject } from '@shared/models'
 import { SubjectDot } from '@/design/Form'
 import { Kbd } from '@/design/Kbd'
 import { Tooltip } from '@/design/Tooltip'
 import { AgentAvatar } from '@/features/agents/AgentAvatar'
 import { useSharedStatus } from '@/features/shared/useSharedStatus'
-import { db, useLive } from '@/lib/api'
 import { useAppState, useSubjects } from '@/lib/app-state'
 import { cn } from '@/lib/cn'
 import { isMac, modKey } from '@/lib/keys'
 import { useNow } from '@/lib/now'
 import { NAV_ADMIN, NAV_PRIMARY, type NavItem } from './nav'
+import { Recents } from './Recents'
 
 const DAY = 86_400_000
 
@@ -144,32 +144,6 @@ function SubjectLink({ subject }: { subject: Subject }) {
       </span>
       <span className="truncate">{subject.name}</span>
     </NavLink>
-  )
-}
-
-/** Recent chats, each with the face of the specialist who answered. */
-function Recents() {
-  const { pathname } = useLocation()
-  const [params] = useSearchParams()
-  const chats = useLive(['chats'], () =>
-    db.list('chats', { orderBy: 'updatedAt', desc: true, limit: 15 }),
-  )
-  const open = pathname === '/' ? params.get('chat') : null
-  if (!chats.data?.length) return null
-  return (
-    <Section title="Recents">
-      {chats.data.map((chat) => (
-        <NavLink
-          key={chat.id}
-          to={`/?chat=${chat.id}`}
-          aria-current={chat.id === open ? 'page' : undefined}
-          className={row(false, chat.id === open)}
-        >
-          <AgentAvatar id={characterForHelper(chat.agent).id} size={15} />
-          <span className="truncate">{chat.title}</span>
-        </NavLink>
-      ))}
-    </Section>
   )
 }
 
@@ -306,7 +280,10 @@ export function Sidebar({
                 <p className="px-2.5 py-1 text-ink-3 select-none">No subjects yet</p>
               ) : null}
             </Section>
-            <Recents />
+            <Recents
+              section={(props) => <Section {...props} />}
+              rowClass={(active) => row(false, active)}
+            />
           </>
         )}
       </div>

@@ -129,7 +129,7 @@ Actions: you can change the student's Atlas, not just advise. When the student a
 [{"type": "event.add", "title": "Methods revision: integration", "start": "${today}T16:00", "end": "${today}T17:00", "kind": "study_block"},
  {"type": "todo.add", "title": "Finish Chem worksheet 6", "due": "${today}T20:00"}]
 \`\`\`
-Types: event.add {title,start,end?,kind: lesson|sac|exam|due|event|study_block,notes?}; event.move {title (of an existing event), start, end?}; todo.add {title,due?}; note.create {title, body (Markdown)}; cards.create {cards:[{front,back}]}; handoff {to, why} (pass the student to a better-suited specialist).
+Types: event.add {title,start,end?,kind: lesson|sac|exam|due|event|study_block,notes?}; event.move {title (of an existing event), start, end?}; todo.add {title,due?}; cards.create {cards:[{front,back}]}; handoff {to, why} (pass the student to a better-suited specialist).
 Times are local, written YYYY-MM-DDTHH:MM. Today is ${today} (${now.toLocaleDateString('en-AU', { weekday: 'long' })}). Planner events get a reminder 10 minutes before (SACs and exams the day before and an hour before), so a "remind me" is an event.add.
 Say in one line what the card will do; never claim it is done. When planning around school, keep lessons, tutoring and other commitments from the schedule clear.
 The team (refer the student on with a handoff when another specialist fits better):

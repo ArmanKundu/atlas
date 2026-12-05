@@ -435,6 +435,19 @@ export const SOURCE_COLS_V8 = {
   origin_missing: 'bool',
 } as const satisfies Record<string, ColumnType>
 
+/** v9: repeating planner events (rule, skipped dates, and changed single dates). */
+export const EVENT_COLS_V9 = {
+  recurrence: 'json{}',
+  exdates: 'json[]',
+  series_id: 'text',
+  original_date: 'text',
+} as const satisfies Record<string, ColumnType>
+
+/** v9: files and images attached to a chat message. */
+export const CHAT_MESSAGE_COLS_V9 = {
+  attachments: 'json[]',
+} as const satisfies Record<string, ColumnType>
+
 /**
  * The current shape of every table: v1 plus later migrations.
  * v2 adds `questions.regions`, the boxes drawn around a question on its source's pages.
@@ -444,6 +457,7 @@ export const SOURCE_COLS_V8 = {
  * v6 adds `mistakes.review_count`.
  * v7 adds `annotations.width`.
  * v8 adds the linked-folder columns to `sources`.
+ * v9 adds repeats to `calendar_events` and attachments to `chat_messages`.
  */
 export const TABLES: Record<string, TableDef> = {
   ...SCHEMA_V1,
@@ -467,6 +481,15 @@ export const TABLES: Record<string, TableDef> = {
   annotations: {
     ...SCHEMA_V1.annotations,
     cols: { ...SCHEMA_V1.annotations.cols, ...ANNOTATION_COLS_V7 },
+  },
+  calendar_events: {
+    ...SCHEMA_V1.calendar_events,
+    indexes: [...SCHEMA_V1.calendar_events.indexes, ['series_id']],
+    cols: { ...SCHEMA_V1.calendar_events.cols, ...EVENT_COLS_V9 },
+  },
+  chat_messages: {
+    ...SCHEMA_V1.chat_messages,
+    cols: { ...SCHEMA_V1.chat_messages.cols, ...CHAT_MESSAGE_COLS_V9 },
   },
   papers: PAPERS_V3,
   lessons: LESSONS_V4,

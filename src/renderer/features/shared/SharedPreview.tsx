@@ -65,10 +65,8 @@ export function SharedPreview({
       })
     } else if (result.kind === 'note' && result.id) {
       toast({
-        title: 'Copied to your notes',
-        description: 'It is yours now: edit it however you like.',
+        title: 'Saved a copy',
         tone: 'success',
-        action: { label: 'Open', onSelect: () => void navigate('/notes') },
       })
     } else if (result.kind === 'flashcards') {
       toast({ title: `Added ${result.count} flashcards`, tone: 'success' })

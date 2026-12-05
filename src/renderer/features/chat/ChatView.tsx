@@ -1,21 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import {
-  ArrowUp,
   BookOpen,
   Check,
   ChevronDown,
   Copy,
   Layers,
-  NotebookPen,
   Plus,
-  Square,
   Trash2,
   ThumbsDown,
   ThumbsUp,
 } from 'lucide-react'
 import { AUTO_HELPER, pickHelper } from '@shared/helper-pick'
-import type { AgentInfo, Chat, ChatMessage, ChatSource } from '@shared/models'
+import type { AgentInfo, Chat, ChatAttachment, ChatMessage, ChatSource } from '@shared/models'
 import { Button, IconButton } from '@/design/Button'
 import { Badge } from '@/design/Form'
 import { Markdown } from '@/design/Markdown'
@@ -30,6 +27,7 @@ import { useNow } from '@/lib/now'
 import { providerName } from '@/features/ai/names'
 import { MicButton } from '@/features/voice/MicButton'
 import { HelperPicker } from './HelperPicker'
+import { AttachmentChip, Composer } from './Composer'
 import { ShareActionCard } from '@/features/shared/ShareActionCard'
 import { BoardCard } from '@/features/whiteboard/BoardCard'
 import { ActionCard, HANDOFF_EVENT } from '@/features/agents/ActionCard'
@@ -176,19 +174,6 @@ function MessageBubble({
 }) {
   const toast = useToast()
   const [rated, setRated] = useState<'up' | 'down' | null>(null)
-  const saveNote = useAction(async () => {
-    await db.create('notes', {
-      subjectId,
-      title:
-        message.contentMd
-          .replace(/[#*_`]/g, '')
-          .trim()
-          .split('\n')[0]
-          ?.slice(0, 80) || 'Saved answer',
-      bodyMd: message.contentMd,
-    })
-    toast({ title: 'Saved to notes' })
-  })
   const makeCards = useAction(async () => {
     const result = await call('ai:complete', {
       task: 'flashcards',
@@ -209,10 +194,19 @@ function MessageBubble({
 
   if (message.role === 'user') {
     return (
-      <div className="flex justify-end">
-        <div className="max-w-[75%] rounded-[20px] bg-sunken px-4 py-2.5 text-[0.9375rem] leading-6 whitespace-pre-wrap text-ink">
-          {message.contentMd}
-        </div>
+      <div className="flex flex-col items-end gap-1.5">
+        {message.attachments.length > 0 ? (
+          <div className="flex max-w-[75%] flex-wrap justify-end gap-1.5">
+            {message.attachments.map((a) => (
+              <AttachmentChip key={a.path} attachment={a} />
+            ))}
+          </div>
+        ) : null}
+        {message.contentMd ? (
+          <div className="max-w-[75%] rounded-[20px] bg-sunken px-4 py-2.5 text-[0.9375rem] leading-6 whitespace-pre-wrap text-ink">
+            {message.contentMd}
+          </div>
+        ) : null}
       </div>
     )
   }
@@ -253,14 +247,6 @@ function MessageBubble({
               <Copy className="size-3.5" aria-hidden />
             </IconButton>
             <IconButton
-              label="Save to notes"
-              size="sm"
-              disabled={saveNote.pending}
-              onClick={() => void saveNote.run()}
-            >
-              <NotebookPen className="size-3.5" aria-hidden />
-            </IconButton>
-            <IconButton
               label={makeCards.pending ? 'Making flashcards…' : 'Make flashcards'}
               size="sm"
               disabled={makeCards.pending}
@@ -290,9 +276,9 @@ function MessageBubble({
             >
               <ThumbsDown className="size-3.5" aria-hidden />
             </IconButton>
-            {makeCards.error || saveNote.error ? (
+            {makeCards.error ? (
               <span role="alert" className="text-danger">
-                {makeCards.error ?? saveNote.error}
+                {makeCards.error}
               </span>
             ) : null}
           </div>
@@ -344,6 +330,8 @@ export function ChatView({
   })
   // Another page can start a question, e.g. “Check my work” after a scan.
   const [draft, setDraft] = useState(() => (dock ? '' : (params.get('ask') ?? '')))
+  const [attachments, setAttachments] = useState<ChatAttachment[]>([])
+  const toast = useToast()
   const bottom = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
 
@@ -458,13 +446,14 @@ export function ChatView({
 
   const send = useAction(async () => {
     const content = draft.trim()
-    if (!content || streaming) return
+    const files = attachments
+    if ((!content && files.length === 0) || streaming) return
     let chatId = activeId
     if (!chatId) {
       const helper =
         agentId === AUTO_HELPER
           ? pickHelper(
-              content,
+              content || files.map((f) => f.name).join(' '),
               agentGroups.flatMap((g) => g.items.map((a) => a.id)),
               subject.data?.kind,
             )
@@ -479,6 +468,7 @@ export function ChatView({
       }
     }
     setDraft('')
+    setAttachments([])
     // Show the question straight away, with "Thinking", while it is saved and sent.
     const target = chatId
     const startedAt = Date.now()
@@ -490,6 +480,7 @@ export function ChatView({
         contentMd: content,
         status: 'done',
         sources: [],
+        attachments: files,
         error: null,
         provider: null,
         model: null,
@@ -502,6 +493,7 @@ export function ChatView({
         contentMd: '',
         status: 'streaming',
         sources: [],
+        attachments: [],
         error: null,
         provider: null,
         model: null,
@@ -510,7 +502,11 @@ export function ChatView({
     ]
     setMessages((current) => [...current, ...optimistic], target)
     try {
-      const { user, assistant } = await call('ai:send', { chatId: target, content })
+      const { user, assistant } = await call('ai:send', {
+        chatId: target,
+        content,
+        attachments: files,
+      })
       setMessages(
         (current) => [
           ...current.filter(
@@ -524,6 +520,7 @@ export function ChatView({
     } catch (error) {
       setMessages((current) => current.filter((m) => !m.id.startsWith('pending:')), target)
       setDraft(content)
+      setAttachments(files)
       throw error
     }
     changed('chats')
@@ -543,6 +540,37 @@ export function ChatView({
     </p>
   ) : null
   const board = useOpenBoard()
+  const composer = (
+    <Composer
+      inputRef={input}
+      draft={draft}
+      setDraft={setDraft}
+      attachments={attachments}
+      setAttachments={setAttachments}
+      placeholder={agent?.placeholder ?? 'Ask anything'}
+      onSend={() => void send.run()}
+      sending={send.pending}
+      streaming={streaming}
+      onStop={() => activeId && void call('ai:cancel', { chatId: activeId })}
+      onError={(message) => toast({ title: message })}
+      picker={
+        <HelperPicker
+          value={active?.agent ?? agentId}
+          groups={agentGroups}
+          disabled={Boolean(active)}
+          onChange={setAgentId}
+        />
+      }
+      mic={
+        <MicButton
+          onText={(text) => {
+            setDraft((d) => (d.trim() ? `${d.trim()} ${text}` : text))
+            requestAnimationFrame(() => input.current?.focus())
+          }}
+        />
+      }
+    />
+  )
 
   return (
     <div className="flex h-full min-h-0">
@@ -619,63 +647,7 @@ export function ChatView({
               {noAi ? <NoAiBanner /> : null}
               <div className="mt-7 w-full">
                 {errorLine}
-                <form
-                  onSubmit={(event) => {
-                    event.preventDefault()
-                    void send.run()
-                  }}
-                  className="rounded-[24px] bg-surface p-2.5 shadow-composer transition-shadow"
-                >
-                  <textarea
-                    ref={input}
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                        e.preventDefault()
-                        void send.run()
-                      }
-                    }}
-                    rows={Math.min(8, Math.max(1, draft.split('\n').length))}
-                    placeholder={agent?.placeholder ?? 'Ask anything'}
-                    aria-label="Message"
-                    className="block w-full resize-none bg-transparent px-2.5 py-2 text-[0.9375rem] leading-6 text-ink outline-none placeholder:text-ink-3"
-                  />
-                  <div className="flex items-center gap-2 pt-1">
-                    <HelperPicker
-                      value={active?.agent ?? agentId}
-                      groups={agentGroups}
-                      disabled={Boolean(active)}
-                      onChange={setAgentId}
-                    />
-                    <span className="min-w-0 flex-1" />
-                    <MicButton
-                      onText={(text) => {
-                        setDraft((d) => (d.trim() ? `${d.trim()} ${text}` : text))
-                        requestAnimationFrame(() => input.current?.focus())
-                      }}
-                    />
-                    {streaming ? (
-                      <button
-                        type="button"
-                        aria-label="Stop"
-                        onClick={() => activeId && void call('ai:cancel', { chatId: activeId })}
-                        className="flex size-9 items-center justify-center rounded-full bg-accent text-accent-fg hover:bg-accent-hover active:scale-90"
-                      >
-                        <Square className="size-3.5 fill-current" aria-hidden />
-                      </button>
-                    ) : (
-                      <button
-                        type="submit"
-                        aria-label="Send"
-                        disabled={!draft.trim() || send.pending}
-                        className="flex size-9 items-center justify-center rounded-full bg-accent text-accent-fg transition-[transform,opacity] hover:bg-accent-hover active:scale-90 disabled:opacity-30"
-                      >
-                        <ArrowUp className="size-4" aria-hidden />
-                      </button>
-                    )}
-                  </div>
-                </form>
+                {composer}
               </div>
               <div className="mt-4 grid w-full grid-cols-2 gap-2.5 md:grid-cols-4">
                 {STARTERS.map((starter) => {
@@ -738,63 +710,7 @@ export function ChatView({
             </div>
             <div className={cn('mx-auto w-full max-w-[760px]', dock ? 'px-3 pb-3' : 'px-6 pb-5')}>
               {errorLine}
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  void send.run()
-                }}
-                className="rounded-[24px] bg-surface p-2.5 shadow-composer transition-shadow"
-              >
-                <textarea
-                  ref={input}
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                      e.preventDefault()
-                      void send.run()
-                    }
-                  }}
-                  rows={Math.min(8, Math.max(1, draft.split('\n').length))}
-                  placeholder={agent?.placeholder ?? 'Ask anything'}
-                  aria-label="Message"
-                  className="block w-full resize-none bg-transparent px-2.5 py-2 text-[0.9375rem] leading-6 text-ink outline-none placeholder:text-ink-3"
-                />
-                <div className="flex items-center gap-2 pt-1">
-                  <HelperPicker
-                    value={active?.agent ?? agentId}
-                    groups={agentGroups}
-                    disabled={Boolean(active)}
-                    onChange={setAgentId}
-                  />
-                  <span className="min-w-0 flex-1" />
-                  <MicButton
-                    onText={(text) => {
-                      setDraft((d) => (d.trim() ? `${d.trim()} ${text}` : text))
-                      requestAnimationFrame(() => input.current?.focus())
-                    }}
-                  />
-                  {streaming ? (
-                    <button
-                      type="button"
-                      aria-label="Stop"
-                      onClick={() => activeId && void call('ai:cancel', { chatId: activeId })}
-                      className="flex size-9 items-center justify-center rounded-full bg-accent text-accent-fg hover:bg-accent-hover active:scale-90"
-                    >
-                      <Square className="size-3.5 fill-current" aria-hidden />
-                    </button>
-                  ) : (
-                    <button
-                      type="submit"
-                      aria-label="Send"
-                      disabled={!draft.trim() || send.pending}
-                      className="flex size-9 items-center justify-center rounded-full bg-accent text-accent-fg transition-[transform,opacity] hover:bg-accent-hover active:scale-90 disabled:opacity-30"
-                    >
-                      <ArrowUp className="size-4" aria-hidden />
-                    </button>
-                  )}
-                </div>
-              </form>
+              {composer}
               {dock ? null : (
                 <p className="mt-2 text-center text-2xs text-ink-3">
                   Atlas can make mistakes. Check important answers against your course.

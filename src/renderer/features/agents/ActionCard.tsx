@@ -95,7 +95,6 @@ const WHERE: Partial<Record<AtlasAction['type'], string>> = {
   'event.add': '/planner',
   'event.move': '/planner',
   'todo.add': '/planner',
-  'note.create': '/notes',
   'cards.create': '/flashcards',
 }
 

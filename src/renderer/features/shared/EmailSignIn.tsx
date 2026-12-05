@@ -253,16 +253,24 @@ function ChangePassword() {
   })
   if (!open)
     return (
-      <div className="flex items-center gap-2 text-2xs text-ink-3">
-        {done ? <span className="text-success">Password saved.</span> : null}
-        <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
-          {done ? 'Change again' : 'Set or change password'}
+      <div className="flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 ring-1 ring-line ring-inset">
+        <Lock className="size-4 shrink-0 text-ink-3" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <p className="font-medium text-ink">Password</p>
+          <p className="text-2xs text-ink-3">
+            {done
+              ? 'Saved. Use it with your email to sign in on any computer.'
+              : 'Use it with your email to sign in. Forgot it? The Atlas admin can reset it.'}
+          </p>
+        </div>
+        <Button size="sm" onClick={() => setOpen(true)}>
+          {done ? 'Change password' : 'Set or change password'}
         </Button>
       </div>
     )
   return (
     <form
-      className="flex items-start gap-2"
+      className="flex items-start gap-2 rounded-xl px-4 py-3 ring-1 ring-line ring-inset"
       onSubmit={(e) => {
         e.preventDefault()
         if (password.length >= 8) void save.run()

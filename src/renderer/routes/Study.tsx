@@ -11,16 +11,8 @@ const ABOUT: Record<string, string> = {
   '/exam': 'Find any VCAA question, with the examiner’s report',
   '/questions': 'Your question bank and the mistakes to fix',
   '/exam-builder': 'A practice exam in the real VCAA layout, with a marking guide',
-  '/drills': 'Command terms and explain-it-back practice',
   '/explain': 'A whiteboard lesson on any idea',
-  '/notes': 'Notes in your own words',
   '/flashcards': 'Spaced review of what you need to remember',
-  '/calculator': 'Scientific and graphing calculator',
-  '/periodic-table': 'Elements, configurations and trends',
-  '/data-book': 'The chemistry data book, searchable',
-  '/formulas': 'Maths formula sheets',
-  '/essay': 'Plan and write English essays with feedback',
-  '/accounting': 'Journals, ledgers and reports',
   '/library': 'Your PDFs, papers and imported files',
   '/shared': 'Resources shared by friends and the community',
   '/results': 'Marks, SAC scores and what-ifs',
@@ -31,7 +23,6 @@ const ABOUT: Record<string, string> = {
 const GROUP_AGENT: Record<string, string> = {
   Practise: 'examiner',
   Learn: 'tutor',
-  'Subject tools': 'maths',
   'Library and progress': 'ledger',
 }
 

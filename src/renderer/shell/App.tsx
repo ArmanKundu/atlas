@@ -26,18 +26,10 @@ import { TimerRoute } from '@/routes/Timer'
 import { Today } from '@/routes/Today'
 import { Shared } from '@/routes/Shared'
 import {
-  AccountingRoute,
-  EssayRoute,
-  DataBookRoute,
-  FormulaSheetRoute,
   AssistantRoute,
-  CalculatorRoute,
-  DrillsRoute,
   FlashcardsRoute,
   LibraryRoute,
-  NotesRoute,
   NotFound,
-  PeriodicTableRoute,
   ResultsRoute,
 } from '@/routes/Tools'
 import { Viewer } from '@/routes/Viewer'
@@ -76,7 +68,6 @@ const router = createHashRouter([
       { path: 'library', element: <LibraryRoute />, handle: { crumb: 'Library' } },
       { path: 'shared', element: <Shared />, handle: { crumb: 'Shared library' } },
       { path: 'viewer/:sourceId', element: <Viewer />, handle: { crumb: 'Library' } },
-      { path: 'notes', element: <NotesRoute />, handle: { crumb: 'Notes' } },
       { path: 'exam', element: <Exam />, handle: { crumb: 'Exam' } },
       { path: 'questions', element: <Questions />, handle: { crumb: 'Questions' } },
       { path: 'flashcards', element: <FlashcardsRoute />, handle: { crumb: 'Flashcards' } },
@@ -88,21 +79,17 @@ const router = createHashRouter([
       },
       { path: 'study', element: <Study />, handle: { crumb: 'Study' } },
       { path: 'school', element: <School />, handle: { crumb: 'School' } },
-      {
-        path: 'periodic-table',
-        element: <PeriodicTableRoute />,
-        handle: { crumb: 'Periodic table' },
-      },
-      {
-        path: 'accounting',
-        element: <AccountingRoute />,
-        handle: { crumb: 'Accounting workbook' },
-      },
-      { path: 'formulas', element: <FormulaSheetRoute />, handle: { crumb: 'Formula sheet' } },
-      { path: 'data-book', element: <DataBookRoute />, handle: { crumb: 'Data book' } },
-      { path: 'essay', element: <EssayRoute />, handle: { crumb: 'Essay workspace' } },
-      { path: 'drills', element: <DrillsRoute />, handle: { crumb: 'Drills' } },
-      { path: 'calculator', element: <CalculatorRoute />, handle: { crumb: 'Calculator' } },
+      // Tools that were removed (Notes, Drills, the subject tools): old links land on Study.
+      ...[
+        'notes',
+        'drills',
+        'calculator',
+        'periodic-table',
+        'data-book',
+        'formulas',
+        'essay',
+        'accounting',
+      ].map((path) => ({ path, element: <Navigate to="/study" replace /> })),
       { path: 'results', element: <ResultsRoute />, handle: { crumb: 'Results' } },
       { path: 'timer', element: <TimerRoute />, handle: { crumb: 'Timer' } },
       { path: 'exam-builder', element: <ExamBuilder />, handle: { crumb: 'Exam builder' } },

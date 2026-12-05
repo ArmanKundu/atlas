@@ -7,7 +7,6 @@ import {
   FolderUp,
   Layers,
   MessageCircle,
-  NotebookPen,
   Play,
   Timer,
 } from 'lucide-react'
@@ -35,7 +34,7 @@ const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
 const DAY = 86_400_000
 
 /** Helpers offered as one-tap choices under the question box. */
-const QUICK_HELPERS = ['tutor', 'solver', 'marker', 'notes', 'quiz', 'calendar'] as const
+const QUICK_HELPERS = ['tutor', 'solver', 'marker', 'quiz', 'calendar'] as const
 
 function Ring({ value, size = 64 }: { value: number; size?: number }) {
   const clamped = Math.max(0, Math.min(1, value))
@@ -115,9 +114,6 @@ export function Today() {
   )
   const chats = useLive(['chats'], () =>
     db.list('chats', { orderBy: 'updatedAt', desc: true, limit: 3 }),
-  )
-  const notes = useLive(['notes'], () =>
-    db.list('notes', { orderBy: 'updatedAt', desc: true, limit: 3 }),
   )
   const mistakes = useLive(['mistakes'], () => db.list('mistakes', { where: { status: 'open' } }))
   const agents = useLive([], () => call('ai:agents'))
@@ -265,7 +261,7 @@ export function Today() {
           <div>
             <p className="font-medium text-ink">Add your first subject</p>
             <p className="text-ink-2">
-              Each subject gets its own workspace for resources, notes, flashcards and a tutor.
+              Each subject gets its own workspace for resources, flashcards and a tutor.
             </p>
           </div>
           <Button variant="primary" onClick={() => void navigate('/settings?tab=subjects')}>
@@ -381,20 +377,13 @@ export function Today() {
         </Card>
       ) : null}
 
-      <div className="mb-4 grid grid-cols-3 gap-4">
+      <div className="mb-4 grid grid-cols-2 gap-4">
         <Stat
           to="/library"
           icon={<FolderUp className="size-3.5" aria-hidden />}
           label="Library"
           value={String(counts?.sources ?? 0)}
           hint={`${counts?.pages ?? 0} pages searchable`}
-        />
-        <Stat
-          to="/notes"
-          icon={<NotebookPen className="size-3.5" aria-hidden />}
-          label="Notes"
-          value={String(counts?.notes ?? 0)}
-          hint="written so far"
         />
         <Stat
           to="/assistant"
@@ -442,8 +431,8 @@ export function Today() {
 
         <Card>
           <p className="border-b border-line px-4 py-2.5 font-semibold">Continue</p>
-          {(chats.data ?? []).length + (notes.data ?? []).length === 0 ? (
-            <p className="px-4 py-4 text-ink-3">Your recent chats and notes show up here.</p>
+          {(chats.data ?? []).length === 0 ? (
+            <p className="px-4 py-4 text-ink-3">Your recent chats show up here.</p>
           ) : null}
           {chats.data?.map((chat) => (
             <Link
@@ -453,16 +442,6 @@ export function Today() {
             >
               <MessageCircle className="size-3.5 shrink-0 text-ink-3" aria-hidden />
               <span className="min-w-0 flex-1 truncate">{chat.title}</span>
-            </Link>
-          ))}
-          {notes.data?.map((note) => (
-            <Link
-              key={note.id}
-              to="/notes"
-              className="flex items-center gap-3 border-b border-line px-4 py-2 last:border-b-0 hover:bg-sunken"
-            >
-              <NotebookPen className="size-3.5 shrink-0 text-ink-3" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{note.title}</span>
             </Link>
           ))}
         </Card>

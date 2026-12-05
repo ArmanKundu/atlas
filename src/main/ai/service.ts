@@ -5,6 +5,7 @@ import {
   AiConfigSchema,
   PROVIDER_IDS,
   type AiConfig,
+  type ChatAttachment,
   type ChatMessage,
   type ChatSource,
   type ProviderId,
@@ -15,6 +16,7 @@ import type { Logger } from '../log'
 import type { ProfileManager } from '../profiles'
 import { AiError, shouldFallThrough } from './errors'
 import { actionRules } from '@shared/actions'
+import { citedSources, onTopic, wantsLibrary } from '@shared/retrieval'
 import { teamDirectory } from '@shared/characters'
 import { agentSystemPrompt } from './prompts/agents'
 import { lessonFollowUpPrompt, lessonSystemPrompt, type LessonOptions } from './prompts/lesson'
@@ -104,6 +106,7 @@ function toChatMessage(row: Row): ChatMessage {
     provider: (row['provider'] as string | null) ?? null,
     model: (row['model'] as string | null) ?? null,
     sources: Array.isArray(row['sources']) ? (row['sources'] as ChatSource[]) : [],
+    attachments: Array.isArray(row['attachments']) ? (row['attachments'] as ChatAttachment[]) : [],
     status:
       (['streaming', 'done', 'error', 'cancelled'] as const).find((s) => s === row['status']) ??
       'done',
@@ -409,25 +412,59 @@ export class AiService {
       )
   }
 
+  /**
+   * Library pages for a question: full-text matches that share enough of its words, from the
+   * chat's subject, or (with none) a subject the question names, else any active subject.
+   */
   private retrieve(question: string, subjectId: string | null): ChatSource[] {
     const match = toRetrievalQuery(question)
     if (!match) return []
+    const words = match.split(' OR ').map((w) => w.replace(/"/g, ''))
+    const subjects = subjectId ? [subjectId] : this.subjectsNamedIn(question)
     const rows = this.db().all(
       `SELECT p.source_id, p.number, p.text, s.title FROM pages_fts
        JOIN pages p ON p.rowid = pages_fts.rowid JOIN sources s ON s.id = p.source_id
-       WHERE pages_fts MATCH ? AND s.deleted_at IS NULL AND (? IS NULL OR s.subject_id = ?)
-       ORDER BY rank LIMIT 6`,
+       LEFT JOIN subjects sub ON sub.id = s.subject_id
+       WHERE pages_fts MATCH ? AND s.deleted_at IS NULL
+         AND (s.subject_id IS NULL OR (sub.deleted_at IS NULL AND sub.active = 1))
+         ${subjects.length ? `AND s.subject_id IN (${subjects.map(() => '?').join(', ')})` : ''}
+       ORDER BY rank LIMIT 12`,
       match,
-      subjectId,
-      subjectId,
+      ...subjects,
     )
-    return rows.map((row, index) => ({
-      n: index + 1,
+    const pages = rows.map((row) => ({
       sourceId: String(row['source_id']),
       title: String(row['title']),
       page: Number(row['number']),
-      snippet: excerptAround(String(row['text']), question),
+      text: String(row['text']),
     }))
+    return onTopic(pages, words)
+      .slice(0, 6)
+      .map((row, index) => ({
+        n: index + 1,
+        sourceId: row.sourceId,
+        title: row.title,
+        page: row.page,
+        snippet: excerptAround(row.text, question),
+      }))
+  }
+
+  /** Active subjects a question names ("methods", "chem"), so their pages are searched first. */
+  private subjectsNamedIn(question: string): string[] {
+    const lower = question.toLowerCase()
+    const words = new Set(lower.split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4))
+    const generic = /^(math|maths|mathematics|mathematical|general|studies|unit|units|vce)$/
+    return this.db()
+      .all('SELECT id, name, code FROM subjects WHERE deleted_at IS NULL AND active = 1')
+      .filter((row) => {
+        const keys = String(row['name'])
+          .toLowerCase()
+          .split(/[^\p{L}]+/u)
+          .filter((w) => w.length >= 4 && !generic.test(w))
+        // "chem" for Chemistry, "spec" for Specialist: a word that starts the subject's word.
+        return keys.some((k) => [...words].some((w) => k.startsWith(w) || w.startsWith(k)))
+      })
+      .map((row) => String(row['id']))
   }
 
   /** Pages from the student's imported study designs that match the question. */
@@ -491,6 +528,7 @@ export class AiService {
   async send(
     chatId: string,
     content: string,
+    attachments: ChatAttachment[] = [],
   ): Promise<{ user: ChatMessage; assistant: ChatMessage }> {
     const chat = this.db().get('chats', chatId)
     if (!chat) throw new AtlasError('not_found', 'That chat no longer exists.')
@@ -504,8 +542,15 @@ export class AiService {
     const history: ChatTurn[] = this.messages(chatId)
       .filter((m) => m.status === 'done' && m.contentMd.trim())
       .slice(-24)
-      .map((m) => ({ role: m.role, content: m.contentMd }))
-    const general = this.retrieve(content, subjectId)
+      .map((m) => ({
+        role: m.role,
+        content: m.attachments.length
+          ? `${m.contentMd}\n\n(Attached earlier: ${m.attachments.map((a) => a.name).join(', ')})`
+          : m.contentMd,
+      }))
+    // Timetable, planner and Compass questions don't search the library (D-076).
+    const lookUp = wantsLibrary(content, String(chat['agent'] ?? '')) && !!content.trim()
+    const general = lookUp ? this.retrieve(content, subjectId) : []
     const designQuestion = isStudyDesignQuestion(content)
     const design = designQuestion ? this.retrieveStudyDesign(content, subjectId, 1) : []
     // Study-design pages first, then the rest, without repeats, at most six in all.
@@ -521,8 +566,11 @@ export class AiService {
         contentMd: content,
         status: 'done',
         sources: [],
+        attachments,
       }),
     )
+    // Documents are read (and images listed) while the reply starts, never before it is saved.
+    const reading = this.attachments(attachments.map((a) => a.path))
     const assistant = toChatMessage(
       db.insert('chat_messages', {
         chatId,
@@ -533,7 +581,9 @@ export class AiService {
       }),
     )
     if (chat['title'] === 'New chat') {
-      const rough = content.replace(/\s+/g, ' ').trim().slice(0, 64) || 'New chat'
+      const rough =
+        content.replace(/\s+/g, ' ').trim().slice(0, 64) ||
+        (attachments[0] ? `About ${attachments[0].name}` : 'New chat')
       db.update('chats', chatId, { title: rough })
       // A tidy title from the AI on this computer, if it is installed.
       void this.quick(TASK_PROMPTS.title, content.slice(0, 1500)).then((title) => {
@@ -552,21 +602,45 @@ export class AiService {
         agentSystemPrompt(String(chat['agent'])) + actionRules(new Date(), teamDirectory()),
         this.studentContext(subjectId, true),
         sources.length
-          ? `Sources from the student's own library. Cite them as [n].\n\n${sources.map((s) => `[${s.n}] ${s.title}, page ${s.page}\n${s.snippet}`).join('\n\n')}`
+          ? `Sources from the student's own library. Cite a source as [n] only where you used it; ignore any that do not help with this message.\n\n${sources.map((s) => `[${s.n}] ${s.title}, page ${s.page}\n${s.snippet}`).join('\n\n')}`
           : "No matching pages were found in the student's library for this message.",
         ...(designQuestion ? [studyDesignRule(design.map((_, i) => i + 1))] : []),
         ...(shared ? [shared] : []),
+        ...(attachments.length
+          ? [
+              'The student attached files to their latest message (screenshots, photos or documents). Read them carefully: a timetable screenshot (for example from Compass) lists classes by day and time, so turn it into planner actions when asked.',
+            ]
+          : []),
       ].join('\n\n')
 
-    void sharedLookup
-      .then((shared) =>
+    void Promise.all([sharedLookup, reading])
+      .then(([shared, attached]) =>
         this.run({
           task: 'chat',
           system: systemFor(shared),
-          messages: [...history, { role: 'user', content }],
+          messages: [
+            ...history,
+            {
+              role: 'user',
+              content:
+                [
+                  content,
+                  ...attached.text,
+                  attached.files.length
+                    ? `${attached.files.length} file(s) are attached for you to look at.`
+                    : '',
+                ]
+                  .filter(Boolean)
+                  .join('\n\n') || 'See the attached file.',
+            },
+          ],
           preferred: (chat['provider'] as string | null) ?? null,
           model: (chat['model'] as string | null) ?? null,
           signal: controller.signal,
+          files: attached.files.length ? attached.files : undefined,
+          prefer: attached.files.length
+            ? (id) => attached.files.every((f) => canSeeFiles(id, f))
+            : undefined,
           onText: (chunk) => {
             text += chunk
             this.partial.set(assistant.id, text)
@@ -580,11 +654,14 @@ export class AiService {
         provider: result.provider,
         model: result.model,
         error: null,
+        // Only the pages the answer cites stay as its sources (D-076).
+        sources: citedSources(result.text || text, sources),
       }))
       .catch((error: unknown) => {
         const failure = error instanceof AiError ? error : new AiError('unknown')
         return {
           contentMd: text,
+          sources: citedSources(text, sources),
           status: failure.code === 'cancelled' ? 'cancelled' : 'error',
           provider: null,
           model: null,
@@ -711,7 +788,11 @@ export class AiService {
 
   /* ---------- Explainer ---------- */
 
-  /** What the student attached, as text for the prompt plus files a vision model should see. */
+  /**
+   * What the student attached, as text for the prompt plus files a vision model should see.
+   * Used by chat and the Explainer. Images go to the model as files; documents as their text;
+   * scanned PDFs as files.
+   */
   private async attachments(paths: string[]): Promise<{ text: string[]; files: string[] }> {
     const text: string[] = []
     const files: string[] = []
@@ -728,7 +809,7 @@ export class AiService {
         else if (out.text.trim())
           text.push(`Attached file "${name}":\n${out.text.slice(0, 40_000)}`)
       } catch (error) {
-        this.deps.log.warn(`explainer: could not read an attachment: ${String(error)}`)
+        this.deps.log.warn(`could not read an attachment: ${String(error)}`)
       }
     }
     return { text, files }

@@ -35,6 +35,7 @@ import {
   LocalModelInfoSchema,
   AiConfigSchema,
   BackupInfoSchema,
+  ChatAttachmentSchema,
   ChatMessageSchema,
   ENTITY_NAMES,
   PageTextSchema,
@@ -485,8 +486,21 @@ export const ipcContract = {
   },
   'ai:login': { request: z.object({ provider: ProviderIdSchema }), response: none },
   'ai:messages': { request: z.object({ chatId: id }), response: z.array(ChatMessageSchema) },
+  /** Copies a file the student attached to a chat into their profile (a path, or pasted bytes). */
+  'ai:attach': {
+    request: z.object({
+      path: z.string().max(4000).nullable().default(null),
+      bytes: z.instanceof(Uint8Array).nullable().default(null),
+      name: z.string().min(1).max(300),
+    }),
+    response: ChatAttachmentSchema,
+  },
   'ai:send': {
-    request: z.object({ chatId: id, content: z.string().min(1).max(100_000) }),
+    request: z.object({
+      chatId: id,
+      content: z.string().max(100_000),
+      attachments: z.array(ChatAttachmentSchema).max(8).default([]),
+    }),
     response: z.object({ user: ChatMessageSchema, assistant: ChatMessageSchema }),
   },
   'ai:cancel': { request: z.object({ chatId: id }), response: none },

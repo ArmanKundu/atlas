@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { randomBytes } from 'node:crypto'
 import { BrowserWindow, dialog } from 'electron'
@@ -29,6 +29,26 @@ import type { PrefsStore } from '../../prefs'
 import type { ProfileManager } from '../../profiles'
 import { computeStats } from '../../stats'
 import type { IpcRegistry } from '../registry'
+
+const MIME: Record<string, string> = {
+  pdf: 'application/pdf',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  heic: 'image/heic',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  txt: 'text/plain',
+  md: 'text/markdown',
+  csv: 'text/csv',
+}
+
+/** A file's type from its extension, for the chip shown on the message. */
+function mimeFor(name: string): string {
+  return MIME[name.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream'
+}
 
 export interface DataHandlerDeps {
   registry: IpcRegistry
@@ -294,7 +314,25 @@ export function registerDataHandlers(deps: DataHandlerDeps): void {
   registry.handle('ai:test', ({ provider }) => ai.test(provider))
   registry.handle('ai:login', ({ provider }) => ai.login(provider))
   registry.handle('ai:messages', ({ chatId }) => ai.messages(chatId))
-  registry.handle('ai:send', ({ chatId, content }) => ai.send(chatId, content))
+  registry.handle('ai:attach', async ({ path, bytes, name }) => {
+    const data = bytes ?? (path ? await readFile(path) : null)
+    if (!data) throw new AtlasError('bad_request', 'Nothing to attach.')
+    if (data.byteLength > 40 * 1024 * 1024)
+      throw new AtlasError('bad_request', 'That file is over 40 MB. Try a smaller one.')
+    const safe = name.replace(/[^\w .()-]+/g, '').slice(0, 100) || 'file'
+    const relative = join('attachments', `${Date.now()}-${randomBytes(3).toString('hex')}-${safe}`)
+    await mkdir(join(filesDir(), 'attachments'), { recursive: true })
+    await writeFile(join(filesDir(), relative), data)
+    return {
+      path: join(filesDir(), relative),
+      name: name.slice(0, 300),
+      mime: mimeFor(safe),
+      size: data.byteLength,
+    }
+  })
+  registry.handle('ai:send', ({ chatId, content, attachments }) =>
+    ai.send(chatId, content, attachments),
+  )
   registry.handle('ai:cancel', ({ chatId }) => ai.cancel(chatId))
   registry.handle('explainer:generate', (input) => {
     const database = db()

@@ -7,6 +7,8 @@ import {
   MISTAKE_COLS_V6,
   ANNOTATION_COLS_V7,
   SOURCE_COLS_V8,
+  EVENT_COLS_V9,
+  CHAT_MESSAGE_COLS_V9,
   LESSONS_V4,
   PAPERS_V3,
   QUESTION_COLS_V3,
@@ -102,6 +104,18 @@ ${Object.entries(QUESTION_COLS_V3)
       .map(([name, type]) => `ALTER TABLE sources ADD COLUMN ${columnDdl(name, type)};`)
       .join('\n')}
 CREATE INDEX idx_sources_link_id ON sources (link_id);`,
+  },
+  {
+    version: 9,
+    name: 'repeating events and chat attachments',
+    sql: `${Object.entries(EVENT_COLS_V9)
+      .map(([name, type]) => `ALTER TABLE calendar_events ADD COLUMN ${columnDdl(name, type)};`)
+      .join('\n')}
+UPDATE calendar_events SET recurrence = 'null';
+CREATE INDEX idx_calendar_events_series_id ON calendar_events (series_id);
+${Object.entries(CHAT_MESSAGE_COLS_V9)
+  .map(([name, type]) => `ALTER TABLE chat_messages ADD COLUMN ${columnDdl(name, type)};`)
+  .join('\n')}`,
   },
 ]
 

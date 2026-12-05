@@ -154,6 +154,8 @@ function ProfileTab() {
         ) : null}
       </Section>
 
+      <SharedAccountSection />
+
       <Section title="Mascot">
         <Card className="flex items-center gap-8 p-5">
           <div className="flex size-28 shrink-0 items-center justify-center rounded-lg bg-canvas">
@@ -201,8 +203,6 @@ function ProfileTab() {
           </Row>
         </Card>
       </Section>
-
-      <SharedAccountSection />
     </>
   )
 }
@@ -216,8 +216,8 @@ function SharedAccountSection() {
   if (!status.data?.configured) return null
   return (
     <Section
-      title="Shared library"
-      description="Your account for spaces with friends. Only what you share goes online."
+      title="Account"
+      description="Your Atlas account: email, password and the shared library. Only what you share goes online."
     >
       <Card>
         <div className="px-4 py-4">

@@ -1,16 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import {
-  Atom,
-  BookOpenCheck,
-  Calculator,
-  FlaskConical,
-  PenLine,
-  Plus,
-  Trash2,
-  Sigma,
-  TrendingUp,
-} from 'lucide-react'
+import { Plus, Trash2, TrendingUp } from 'lucide-react'
 import { MASTERY_LABELS, topicMastery, type MasteryLevel, type TopicMastery } from '@shared/mastery'
 import { SUBJECT_COLOURS, SUBJECT_KINDS, type Subject } from '@shared/models'
 import { UNIT_FOCI, readUnits, unitRangeOf } from '@shared/units'
@@ -22,17 +12,15 @@ import { EmptyState } from '@/design/States'
 import { ChatView } from '@/features/chat/ChatView'
 import { FlashcardsView } from '@/features/flashcards/FlashcardsView'
 import { LibraryView } from '@/features/library/LibraryView'
-import { NotesView } from '@/features/notes/NotesView'
 import { db, useLive } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { useNow } from '@/lib/now'
 
-const TABS = ['overview', 'library', 'notes', 'flashcards', 'ask'] as const
+const TABS = ['overview', 'library', 'flashcards', 'ask'] as const
 type Tab = (typeof TABS)[number]
 const TAB_LABELS: Record<Tab, string> = {
   overview: 'Overview',
   library: 'Library',
-  notes: 'Notes',
   flashcards: 'Flashcards',
   ask: 'Ask',
 }
@@ -43,31 +31,6 @@ const KIND_LABELS: Record<(typeof SUBJECT_KINDS)[number], string> = {
   accounting: 'Accounting',
   language: 'Language',
   other: 'Other',
-}
-
-/** Tools that fit the subject, shown on its overview. */
-function toolsFor(subject: Subject): { to: string; label: string; icon: typeof Atom }[] {
-  const name = subject.name.toLowerCase()
-  const tools: { to: string; label: string; icon: typeof Atom }[] = []
-  if (subject.kind === 'accounting' || name.includes('accounting'))
-    tools.push({ to: '/accounting', label: 'Accounting workbook', icon: BookOpenCheck })
-  if (subject.kind === 'essay' || /english|literature/.test(name))
-    tools.push({ to: '/essay', label: 'Essay workspace', icon: PenLine })
-  if (name.includes('chem'))
-    tools.push(
-      { to: '/periodic-table', label: 'Periodic table', icon: Atom },
-      { to: '/data-book', label: 'Data book', icon: FlaskConical },
-    )
-  if (subject.kind === 'maths' || /math/.test(name))
-    tools.push({
-      to: `/formulas?course=${/special/.test(name) ? 'specialist' : /general|further/.test(name) ? 'general' : 'methods'}`,
-      label: 'Formula sheet',
-      icon: Sigma,
-    })
-  if (subject.kind === 'maths' || subject.kind === 'science' || subject.kind === 'accounting')
-    tools.push({ to: '/calculator', label: 'Calculator', icon: Calculator })
-  tools.push({ to: '/results', label: 'Results', icon: TrendingUp })
-  return tools
 }
 
 const MASTERY_TONE: Record<MasteryLevel, string> = {
@@ -127,9 +90,6 @@ function Overview({ subject }: { subject: Subject }) {
     () => db.list('sources', { where: { subjectId: subject.id } }),
     [subject.id],
   )
-  const notes = useLive(['notes'], () => db.list('notes', { where: { subjectId: subject.id } }), [
-    subject.id,
-  ])
   const cards = useLive(
     ['flashcards'],
     () => db.list('flashcards', { where: { subjectId: subject.id } }),
@@ -138,10 +98,9 @@ function Overview({ subject }: { subject: Subject }) {
 
   return (
     <div className="mx-auto max-w-[var(--atlas-reading-w)] px-8 py-7">
-      <div className="mb-8 grid grid-cols-3 gap-4">
+      <div className="mb-8 grid grid-cols-2 gap-4">
         {[
           ['Resources', sources.data?.length ?? 0],
-          ['Notes', notes.data?.length ?? 0],
           ['Flashcards', cards.data?.length ?? 0],
         ].map(([label, value]) => (
           <Card key={label} className="p-4">
@@ -152,21 +111,18 @@ function Overview({ subject }: { subject: Subject }) {
       </div>
 
       <div className="mb-8 flex flex-wrap gap-2">
-        {toolsFor(subject).map((tool) => (
-          <Button
-            key={tool.to}
-            icon={<tool.icon className="size-3.5" aria-hidden />}
-            onClick={() => void navigate(tool.to)}
-          >
-            {tool.label}
-          </Button>
-        ))}
+        <Button
+          icon={<TrendingUp className="size-3.5" aria-hidden />}
+          onClick={() => void navigate('/results')}
+        >
+          Results
+        </Button>
       </div>
 
       <div className="grid grid-cols-2 gap-8">
         <Section
           title="Topics"
-          description="The areas you need to cover. Add them by hand; they organise notes and practice."
+          description="The areas you need to cover. Add them by hand; they organise practice."
         >
           <Card>
             {(topics.data ?? []).length === 0 ? (
@@ -378,7 +334,7 @@ function Overview({ subject }: { subject: Subject }) {
   )
 }
 
-/** One subject's workspace: overview, its library, notes, flashcards and a grounded tutor. */
+/** One subject's workspace: overview, its library, flashcards and a grounded tutor. */
 export function SubjectRoute() {
   const { subjectId = '' } = useParams()
   const [params, setParams] = useSearchParams()
@@ -435,7 +391,6 @@ export function SubjectRoute() {
             <LibraryView subjectId={subjectId} />
           </div>
         ) : null}
-        {tab === 'notes' ? <NotesView subjectId={subjectId} /> : null}
         {tab === 'flashcards' ? (
           <div className="mx-auto max-w-[var(--atlas-reading-w)] px-8 py-7">
             <FlashcardsView subjectId={subjectId} />

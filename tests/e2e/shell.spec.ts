@@ -184,17 +184,10 @@ test('import a PDF and a text file, then find text inside them', async () => {
   }
 })
 
-test('notes, flashcards and the timer work without AI', async () => {
+test('flashcards and the timer work without AI', async () => {
   const atlas = await launchReady()
   try {
     const { page } = atlas
-
-    await goto(page, '/notes')
-    await page.getByRole('button', { name: 'New note' }).first().click()
-    await page.getByLabel('Note title').fill('Enzymes')
-    await page.getByLabel('Note text').fill('Rate law: $v = k[A]$ and **bold**')
-    await expect(page.locator('.katex').first()).toBeVisible()
-    await expect(page.getByRole('button', { name: /Enzymes/ })).toBeVisible()
 
     await goto(page, '/flashcards')
     await page.getByRole('button', { name: 'New card' }).first().click()

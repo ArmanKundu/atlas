@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { RecurrenceSchema } from './recurrence'
 
 /**
  * Shapes of everything that crosses the IPC boundary. The main process validates writes against
@@ -157,6 +158,20 @@ export const CalendarEventInput = z.object({
   kind: z.enum(EVENT_KINDS).default('event'),
   notes: optText(5000),
   done: z.boolean().default(false),
+  /** How it repeats; null for a one-off (see shared/recurrence). */
+  recurrence: RecurrenceSchema.nullable().default(null),
+  /** Dates ("YYYY-MM-DD") a repeating event skips. */
+  exdates: z
+    .array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/))
+    .max(2000)
+    .default([]),
+  /** A changed single date of a repeating event: the series it belongs to and its date. */
+  seriesId: refId,
+  originalDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .default(null),
 })
 
 export const TodoInput = z.object({
@@ -580,6 +595,15 @@ export const ChatSourceSchema = z.object({
 })
 export type ChatSource = z.infer<typeof ChatSourceSchema>
 
+/** A file or image the student attached to a message, copied into their profile. */
+export const ChatAttachmentSchema = z.object({
+  path: z.string().max(2000),
+  name: z.string().max(300),
+  mime: z.string().max(120),
+  size: z.number().int().nonnegative(),
+})
+export type ChatAttachment = z.infer<typeof ChatAttachmentSchema>
+
 export const ChatMessageSchema = z.object({
   id: z.string(),
   chatId: z.string(),
@@ -589,6 +613,7 @@ export const ChatMessageSchema = z.object({
   provider: z.string().nullable(),
   model: z.string().nullable(),
   sources: z.array(ChatSourceSchema),
+  attachments: z.array(ChatAttachmentSchema).default([]),
   status: z.enum(['streaming', 'done', 'error', 'cancelled']),
   error: z.string().nullable(),
 })
