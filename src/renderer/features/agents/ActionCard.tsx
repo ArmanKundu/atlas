@@ -4,12 +4,20 @@ import {
   CalendarPlus,
   CalendarClock,
   Check,
+  FileText,
   ListPlus,
   Layers,
   NotebookPen,
   Undo2,
 } from 'lucide-react'
-import { describeAction, parseActions, parseWhen, type AtlasAction } from '@shared/actions'
+import {
+  describeAction,
+  examBuilderLink,
+  parseActions,
+  parseWhen,
+  type AtlasAction,
+} from '@shared/actions'
+import type { Subject } from '@shared/models'
 import { character } from '@shared/characters'
 import { Button } from '@/design/Button'
 import { useToast } from '@/design/Toast'
@@ -75,6 +83,22 @@ async function run(a: AtlasAction): Promise<Undo | string> {
         await Promise.all(rows.map((r) => db.remove('flashcards', r.id)))
       }
     }
+    case 'exam.create': {
+      const subjects = (await db.list('subjects')) as Subject[]
+      const want = a.subject.toLowerCase()
+      const short = (name: string): string =>
+        name
+          .toLowerCase()
+          .replace(/^mathematical\s+/, '')
+          .replace(/\s+mathematics$/, '')
+      const match =
+        subjects.find((s) => s.name.toLowerCase() === want) ??
+        subjects.find((s) => short(s.name) === short(want)) ??
+        subjects.find((s) => s.name.toLowerCase().includes(want) || want.includes(short(s.name)))
+      if (!match) return `Add ${a.subject} to your subjects first, then ask again.`
+      window.location.hash = `#${examBuilderLink(a, match.id)}`
+      return async () => undefined
+    }
     case 'handoff': {
       const who = character(a.to)
       window.dispatchEvent(new CustomEvent(HANDOFF_EVENT, { detail: who.helpers[0] ?? null }))
@@ -89,6 +113,7 @@ const ICON = {
   'todo.add': ListPlus,
   'note.create': NotebookPen,
   'cards.create': Layers,
+  'exam.create': FileText,
 } as const
 
 const WHERE: Partial<Record<AtlasAction['type'], string>> = {
@@ -96,6 +121,7 @@ const WHERE: Partial<Record<AtlasAction['type'], string>> = {
   'event.move': '/planner',
   'todo.add': '/planner',
   'cards.create': '/flashcards',
+  'exam.create': '/exam-builder',
 }
 
 function ActionRow({ action }: { action: AtlasAction }) {
@@ -147,7 +173,7 @@ function ActionRow({ action }: { action: AtlasAction }) {
               Open
             </Button>
           ) : null}
-          {action.type === 'handoff' ? null : (
+          {action.type === 'handoff' || action.type === 'exam.create' ? null : (
             <Button
               size="sm"
               variant="ghost"
@@ -168,7 +194,11 @@ function ActionRow({ action }: { action: AtlasAction }) {
             if (e.key === 'Enter' || e.key === ' ') void go()
           }}
         >
-          {action.type === 'handoff' ? 'Switch' : 'Do it'}
+          {action.type === 'handoff'
+            ? 'Switch'
+            : action.type === 'exam.create'
+              ? 'Make it'
+              : 'Do it'}
         </Button>
       )}
     </div>

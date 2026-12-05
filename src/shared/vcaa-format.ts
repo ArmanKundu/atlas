@@ -542,6 +542,33 @@ export const sectionLabel = (s: FormatSection): string => (s.letter ? `Section $
 
 export type Difficulty = 'easier' | 'exam' | 'harder'
 export type SourceMix = 'past' | 'new' | 'mix'
+/** How many figures (graphs, diagrams, tables) the new questions use. */
+export type FigureMix = 'any' | 'more' | 'none'
+
+/** Question styles the student can ask for more of. */
+export const QUESTION_STYLES = [
+  { id: 'context', label: 'Real-world contexts', prompt: 'set in real-world contexts' },
+  {
+    id: 'multistep',
+    label: 'Multi-step',
+    prompt: 'multi-step, with later parts building on earlier ones',
+  },
+  { id: 'data', label: 'Data and graphs', prompt: 'reading and analysing data, tables and graphs' },
+  { id: 'calc', label: 'Calculations', prompt: 'calculations with full working' },
+  {
+    id: 'explain',
+    label: 'Explain and justify',
+    prompt: 'explaining, justifying and evaluating in words',
+  },
+  { id: 'proof', label: 'Show that', prompt: '"show that" and proof-style parts' },
+  { id: 'sketch', label: 'Sketching', prompt: 'sketching graphs and drawing diagrams' },
+  {
+    id: 'unfamiliar',
+    label: 'Unfamiliar twists',
+    prompt: 'unfamiliar situations that need the usual method applied in a new way',
+  },
+] as const
+export type QuestionStyle = (typeof QUESTION_STYLES)[number]['id']
 
 /** Everything that decides what a generated paper contains: two equal specs make the same exam. */
 export interface ExamSpec {
@@ -557,6 +584,10 @@ export interface ExamSpec {
   writingMinutes: number
   /** Which units the paper covers; missing means Units 3 and 4 (papers made before this). */
   units?: UnitFocus
+  /** Figures in new questions; missing means as the real paper has them. */
+  figures?: FigureMix
+  /** Question styles to give more weight; missing means a normal spread. */
+  styles?: QuestionStyle[]
 }
 
 export function defaultSpec(f: ExamFormat): ExamSpec {
@@ -603,6 +634,8 @@ export function canonicalSpec(spec: ExamSpec): string {
     m: spec.writingMinutes,
     // Only papers outside Units 3 and 4 carry it, so older fingerprints stay the same.
     ...(spec.units && spec.units !== '34' ? { u: spec.units } : {}),
+    ...(spec.figures && spec.figures !== 'any' ? { g: spec.figures } : {}),
+    ...(spec.styles?.length ? { y: [...spec.styles].sort() } : {}),
   })
 }
 
@@ -705,6 +738,17 @@ export function specPrompt(f: ExamFormat, spec: ExamSpec, bankCount: number): st
     spec.topics.length ? `Topics: ${spec.topics.join('; ')}.` : '',
     spec.concepts.trim() ? `Stress these concepts and skills: ${spec.concepts.trim()}.` : '',
     `Difficulty: ${spec.difficulty === 'easier' ? 'a little easier than the real exam, for building confidence' : spec.difficulty === 'harder' ? 'harder than the real exam, like the hardest questions of past papers' : 'the same as the real exam: a spread from routine to discriminating'}.`,
+    spec.figures === 'more'
+      ? 'Figures: use more than the real paper does; most written questions and many multiple-choice questions should have a graph, diagram, chart or table to work from.'
+      : spec.figures === 'none'
+        ? 'Figures: write every question in words, tables and maths only: no graph, chart, network, energy or diagram blocks, and no parts that ask for a sketch.'
+        : '',
+    spec.styles?.length
+      ? `Give more weight to questions that are ${spec.styles
+          .map((id) => QUESTION_STYLES.find((q) => q.id === id)?.prompt)
+          .filter(Boolean)
+          .join('; ')}.`
+      : '',
     bankCount > 0
       ? `${bankCount} questions from past papers are already placed; write only the questions asked for here.`
       : '',

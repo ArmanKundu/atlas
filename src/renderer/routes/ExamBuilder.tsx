@@ -1,6 +1,18 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { BookOpen, Download, FilePlus2, Share2, Trash2, Users } from 'lucide-react'
+import {
+  BookOpen,
+  Download,
+  FilePlus2,
+  Flame,
+  Search,
+  Share2,
+  Sparkles,
+  Timer,
+  Trash2,
+  Users,
+  Zap,
+} from 'lucide-react'
 import type { Answer, Attempt, Exam, Question, Topic } from '@shared/models'
 import type { SharedCard } from '@shared/community'
 import {
@@ -25,8 +37,11 @@ import {
   sectionLabel,
   specFingerprint,
   specPrompt,
+  QUESTION_STYLES,
   type Difficulty,
   type ExamFormat,
+  type FigureMix,
+  type QuestionStyle,
   type ExamSpec,
   type SourceMix,
 } from '@shared/vcaa-format'
@@ -40,7 +55,7 @@ import { useToast } from '@/design/Toast'
 import { ExamPaper } from '@/features/exam/ExamPaper'
 import { useSharedStatus } from '@/features/shared/useSharedStatus'
 import { db, useAction, useLive } from '@/lib/api'
-import { useSubjects } from '@/lib/app-state'
+import { useAppState, useSubjects } from '@/lib/app-state'
 import { cn } from '@/lib/cn'
 import { call } from '@/lib/ipc'
 import { useSetting } from '@/lib/settings'
@@ -87,6 +102,7 @@ function useBank(subjectId: string) {
  */
 export function ExamBuilder() {
   const subjects = useSubjects()
+  const studentName = useAppState().meta?.name ?? null
   const toast = useToast()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
@@ -110,6 +126,9 @@ export function ExamBuilder() {
   const [concepts, setConcepts] = useState('')
   const [difficulty, setDifficulty] = useState<Difficulty>('exam')
   const [sources, setSources] = useState<SourceMix>('mix')
+  const [figures, setFigures] = useState<FigureMix>('any')
+  const [styles, setStyles] = useState<QuestionStyle[]>([])
+  const [topicQuery, setTopicQuery] = useState('')
   /** Chosen units; null follows the subject's own setting. */
   const [unitChoice, setUnitChoice] = useState<UnitFocus | null>(null)
   const [activeId, setActiveId] = useState<string | null>(params.get('exam'))
@@ -144,6 +163,24 @@ export function ExamBuilder() {
     }
     return list.length ? list : all.map((topic) => ({ topic, depth: 0 }))
   }, [bank.data])
+
+  /** Topics grouped under their area of study, filtered by the search box. */
+  const topicGroups = useMemo(() => {
+    const groups: { root: Topic; children: Topic[] }[] = []
+    for (const { topic, depth } of topicOptions) {
+      if (depth === 0) groups.push({ root: topic, children: [] })
+      else groups[groups.length - 1]?.children.push(topic)
+    }
+    const q = topicQuery.trim().toLowerCase()
+    if (!q) return groups
+    return groups
+      .map((g) =>
+        g.root.title.toLowerCase().includes(q)
+          ? g
+          : { ...g, children: g.children.filter((t) => t.title.toLowerCase().includes(q)) },
+      )
+      .filter((g) => g.children.length || g.root.title.toLowerCase().includes(q))
+  }, [topicOptions, topicQuery])
 
   const weakTopics = useMemo(() => {
     if (!bank.data) return new Set<string>()
@@ -180,6 +217,8 @@ export function ExamBuilder() {
       sources: effectiveSources,
       sections,
       units,
+      ...(figures !== 'any' ? { figures } : {}),
+      ...(styles.length ? { styles } : {}),
       writingMinutes:
         length === 'full'
           ? format.writingMinutes
@@ -187,7 +226,19 @@ export function ExamBuilder() {
             ? custom.minutes
             : scaledMinutes(format, marks),
     }
-  }, [format, length, custom, topics, topicOptions, concepts, difficulty, effectiveSources, units])
+  }, [
+    format,
+    length,
+    custom,
+    topics,
+    topicOptions,
+    concepts,
+    difficulty,
+    effectiveSources,
+    units,
+    figures,
+    styles,
+  ])
 
   const fingerprint = spec ? specFingerprint(spec) : null
   const totalMarks = spec?.sections.reduce((n, s) => n + s.marks, 0) ?? 0
@@ -197,6 +248,25 @@ export function ExamBuilder() {
       (q) => !wanted.size || q.topicIds.some((t) => wanted.has(t)),
     ).length
   }, [bank.data, topics])
+
+  /** One tap sets length, difficulty and style together. */
+  const applyPreset = (preset: 'quick' | 'half' | 'full' | 'tough'): void => {
+    if (preset === 'quick') {
+      setLength('custom')
+      setCustom({ mc: 5, marks: 10, minutes: 20 })
+      setDifficulty('exam')
+    } else if (preset === 'half') {
+      setLength('half')
+      setDifficulty('exam')
+    } else if (preset === 'full') {
+      setLength('full')
+      setDifficulty('exam')
+    } else {
+      setLength('half')
+      setDifficulty('harder')
+      setStyles(['multistep', 'unfamiliar'])
+    }
+  }
 
   const openExam = (id: string): void => {
     setActiveId(id)
@@ -234,6 +304,14 @@ export function ExamBuilder() {
       `Extended-response marks: ${custom.marks}`,
       `Writing time: ${custom.minutes} minutes`,
       `Difficulty: ${difficulty}`,
+      figures === 'more'
+        ? 'Use plenty of graphs, diagrams and tables.'
+        : figures === 'none'
+          ? 'Use no graphs or diagrams.'
+          : '',
+      styles.length
+        ? `More questions that are: ${styles.map((id) => QUESTION_STYLES.find((q) => q.id === id)?.label).join(', ')}`
+        : '',
     ]
       .filter(Boolean)
       .join('\n')
@@ -358,6 +436,79 @@ export function ExamBuilder() {
         .catch(() => toast({ title: 'Not shared', description: 'Share it from the paper later.' }))
   })
 
+  // A chat action (or a link) can open the builder already filled in: ?topics=…&go=1.
+  // These effects copy the link's details into the form once, then start the build: syncing
+  // from the URL, so setting state here is intended.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  const applied = useRef(false)
+  const [pendingBuild, setPendingBuild] = useState(false)
+  useEffect(() => {
+    if (applied.current || !bank.data || !subject) return
+    if (![...params.keys()].some((k) => k !== 'subject' && k !== 'exam')) return
+    applied.current = true
+    const list = (key: string): string[] =>
+      (params.get(key) ?? '')
+        .split('|')
+        .map((t) => t.trim().toLowerCase())
+        .filter(Boolean)
+    const wanted = list('topics')
+    if (wanted.length)
+      setTopics(
+        topicOptions
+          .filter(({ topic }) =>
+            wanted.some(
+              (w) => topic.title.toLowerCase().includes(w) || w.includes(topic.title.toLowerCase()),
+            ),
+          )
+          .map(({ topic }) => topic.id),
+      )
+    const paper = params.get('paper')?.toLowerCase()
+    if (paper) {
+      const digit = /\d/.exec(paper)?.[0]
+      const match = formats.find((f) =>
+        digit
+          ? f.id.endsWith(`-${digit}`) || f.examLabel.trim().endsWith(digit)
+          : `${f.examLabel} ${f.id}`.toLowerCase().includes(paper),
+      )
+      if (match) setFormatId(match.id)
+    }
+    const conceptText = params.get('concepts')
+    if (conceptText) setConcepts(conceptText)
+    const level = params.get('difficulty')
+    if (level === 'easier' || level === 'exam' || level === 'harder') setDifficulty(level)
+    const len = params.get('length')
+    if (len === 'full' || len === 'half') setLength(len)
+    const minutes = Number(params.get('minutes'))
+    const marks = Number(params.get('marks'))
+    const mc = Number(params.get('mc'))
+    if (len === 'custom' || minutes || marks) {
+      setLength('custom')
+      setCustom((c) => ({
+        mc: Number.isFinite(mc) && params.has('mc') ? mc : c.mc,
+        marks: marks || c.marks,
+        minutes: minutes || c.minutes,
+      }))
+    }
+    const fig = params.get('figures')
+    if (fig === 'more' || fig === 'none' || fig === 'any') setFigures(fig)
+    const wantedStyles = list('styles').filter((id): id is QuestionStyle =>
+      QUESTION_STYLES.some((q) => q.id === id),
+    )
+    if (wantedStyles.length) setStyles(wantedStyles)
+    const from = params.get('sources')
+    if (from === 'past' || from === 'new' || from === 'mix') setSources(from)
+    if (params.get('go') === '1') setPendingBuild(true)
+    setParams({ subject: subject.id }, { replace: true })
+  }, [bank.data, subject, params, topicOptions, formats, setParams])
+  useEffect(() => {
+    // Runs in the render after the details above are applied, so the spec includes them.
+    if (!pendingBuild || build.pending) return
+    setPendingBuild(false)
+    toast({ title: 'Making your exam', description: 'From the details in your chat.' })
+    void build.run(false)
+  }, [pendingBuild, build, toast])
+  /* eslint-enable react-hooks/set-state-in-effect */
+
   const exportPdf = useAction(async (variant: 'paper' | 'solutions') => {
     if (!active) return
     const saved = await call('exam:exportPdf', { examId: active.id, variant })
@@ -391,6 +542,29 @@ export function ExamBuilder() {
       <div className="grid grid-cols-[340px_minmax(0,1fr)] gap-6">
         <div className="flex flex-col gap-4">
           <Card className="flex flex-col gap-4 p-4">
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  ['quick', 'Quick quiz', '20 min', Zap],
+                  ['half', 'Half paper', 'Exam level', Timer],
+                  ['full', 'Full exam', 'Real length', BookOpen],
+                  ['tough', 'Tough revision', 'Harder, multi-step', Flame],
+                ] as const
+              ).map(([id, label, sub, Icon]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => applyPreset(id)}
+                  className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-left ring-1 ring-line ring-inset transition-colors hover:bg-hover active:scale-[0.98]"
+                >
+                  <Icon className="size-4 shrink-0 text-blue" aria-hidden />
+                  <span className="min-w-0">
+                    <span className="block truncate text-2xs font-semibold text-ink">{label}</span>
+                    <span className="block truncate text-2xs text-ink-3">{sub}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
             <Field label="Subject">
               <Select value={subject?.id ?? ''} onChange={(e) => chooseSubject(e.target.value)}>
                 {subjects.map((s) => (
@@ -489,38 +663,126 @@ export function ExamBuilder() {
 
             <Field
               label="Topics"
-              hint={topicOptions.length ? 'None chosen means the whole course.' : undefined}
+              hint={
+                topicOptions.length
+                  ? topics.length
+                    ? `${topics.length} chosen. Tap an area to pick all of it.`
+                    : 'None chosen means the whole course. Tap an area to pick all of it.'
+                  : undefined
+              }
             >
               {topicOptions.length ? (
-                <div className="flex max-h-44 flex-wrap gap-1.5 overflow-y-auto">
-                  {topicOptions.map(({ topic, depth }) => {
-                    const on = topics.includes(topic.id)
-                    return (
-                      <button
-                        key={topic.id}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() =>
-                          setTopics(
-                            on ? topics.filter((t) => t !== topic.id) : [...topics, topic.id],
-                          )
-                        }
-                        title={weakTopics.has(topic.id) ? 'One of your weaker topics' : undefined}
-                        className={cn(
-                          'inline-flex h-7 max-w-full items-center gap-1 truncate rounded-md px-2 text-2xs transition-colors',
-                          depth === 0 ? 'font-medium' : '',
-                          on
-                            ? 'bg-blue-soft text-blue ring-1 ring-blue ring-inset'
-                            : 'text-ink-2 ring-1 ring-line ring-inset hover:bg-hover',
-                        )}
-                      >
-                        {weakTopics.has(topic.id) ? (
-                          <span className="size-1.5 shrink-0 rounded-full bg-warn" aria-hidden />
-                        ) : null}
-                        <span className="truncate">{topic.title}</span>
-                      </button>
-                    )
-                  })}
+                <div className="flex flex-col gap-2">
+                  {topicOptions.length > 10 ? (
+                    <div className="relative">
+                      <Search
+                        className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-ink-3"
+                        aria-hidden
+                      />
+                      <Input
+                        className="pl-7"
+                        value={topicQuery}
+                        onChange={(e) => setTopicQuery(e.target.value)}
+                        placeholder="Find a topic"
+                        aria-label="Find a topic"
+                      />
+                    </div>
+                  ) : null}
+                  <div className="flex max-h-64 flex-col gap-2 overflow-y-auto pr-1">
+                    {topicGroups.map((group) => {
+                      const ids = [group.root, ...group.children].map((t) => t.id)
+                      const allOn = ids.every((id) => topics.includes(id))
+                      const someOn = ids.some((id) => topics.includes(id))
+                      return (
+                        <div key={group.root.id} className="flex flex-col gap-1">
+                          <button
+                            type="button"
+                            aria-pressed={allOn}
+                            onClick={() =>
+                              setTopics(
+                                allOn
+                                  ? topics.filter((t) => !ids.includes(t))
+                                  : [...new Set([...topics, ...ids])],
+                              )
+                            }
+                            className={cn(
+                              'flex items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-2xs font-semibold transition-colors hover:bg-hover',
+                              allOn ? 'text-blue' : someOn ? 'text-ink' : 'text-ink-2',
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                'grid size-3.5 shrink-0 place-items-center rounded-[4px] ring-1 ring-inset',
+                                allOn
+                                  ? 'bg-blue text-white ring-blue'
+                                  : someOn
+                                    ? 'bg-blue-soft ring-blue'
+                                    : 'ring-line',
+                              )}
+                              aria-hidden
+                            >
+                              {allOn ? '✓' : someOn ? '–' : ''}
+                            </span>
+                            <span className="truncate">{group.root.title}</span>
+                          </button>
+                          {group.children.length ? (
+                            <div className="flex flex-wrap gap-1.5 pl-5">
+                              {group.children.map((topic) => {
+                                const on = topics.includes(topic.id)
+                                return (
+                                  <button
+                                    key={topic.id}
+                                    type="button"
+                                    aria-pressed={on}
+                                    onClick={() =>
+                                      setTopics(
+                                        on
+                                          ? topics.filter(
+                                              (t) => t !== topic.id && t !== group.root.id,
+                                            )
+                                          : [...topics, topic.id],
+                                      )
+                                    }
+                                    title={
+                                      weakTopics.has(topic.id)
+                                        ? 'One of your weaker topics'
+                                        : undefined
+                                    }
+                                    className={cn(
+                                      'inline-flex h-7 max-w-full items-center gap-1 truncate rounded-md px-2 text-2xs transition-colors',
+                                      on
+                                        ? 'bg-blue-soft text-blue ring-1 ring-blue ring-inset'
+                                        : 'text-ink-2 ring-1 ring-line ring-inset hover:bg-hover',
+                                    )}
+                                  >
+                                    {weakTopics.has(topic.id) ? (
+                                      <span
+                                        className="size-1.5 shrink-0 rounded-full bg-warn"
+                                        aria-hidden
+                                      />
+                                    ) : null}
+                                    <span className="truncate">{topic.title}</span>
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          ) : null}
+                        </div>
+                      )
+                    })}
+                    {topicGroups.length === 0 ? (
+                      <p className="text-2xs text-ink-3">No topic matches “{topicQuery}”.</p>
+                    ) : null}
+                  </div>
+                  {topics.length ? (
+                    <button
+                      type="button"
+                      className="self-start text-2xs text-blue hover:underline"
+                      onClick={() => setTopics([])}
+                    >
+                      Clear topics (whole course)
+                    </button>
+                  ) : null}
                 </div>
               ) : (
                 <p className="text-2xs text-ink-3">
@@ -550,6 +812,43 @@ export function ExamBuilder() {
                   { value: 'harder', label: 'Harder' },
                 ]}
               />
+            </Field>
+            <Field label="Diagrams and graphs">
+              <Segmented
+                label="Diagrams and graphs"
+                value={figures}
+                onChange={setFigures}
+                options={[
+                  { value: 'any', label: 'Like the exam' },
+                  { value: 'more', label: 'More' },
+                  { value: 'none', label: 'None' },
+                ]}
+              />
+            </Field>
+            <Field label="Question styles" hint="Optional: more of these.">
+              <div className="flex flex-wrap gap-1.5">
+                {QUESTION_STYLES.map((style) => {
+                  const on = styles.includes(style.id)
+                  return (
+                    <button
+                      key={style.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() =>
+                        setStyles(on ? styles.filter((x) => x !== style.id) : [...styles, style.id])
+                      }
+                      className={cn(
+                        'inline-flex h-7 items-center rounded-full px-2.5 text-2xs transition-colors',
+                        on
+                          ? 'bg-blue-soft text-blue ring-1 ring-blue ring-inset'
+                          : 'text-ink-2 ring-1 ring-line ring-inset hover:bg-hover',
+                      )}
+                    >
+                      {style.label}
+                    </button>
+                  )
+                })}
+              </div>
             </Field>
             {format ? (
               <Field
@@ -603,9 +902,17 @@ export function ExamBuilder() {
               variant="primary"
               disabled={build.pending || !subject}
               onClick={() => void build.run(false)}
-              icon={<FilePlus2 className="size-3.5" aria-hidden />}
+              icon={
+                build.pending ? (
+                  <Sparkles className="size-3.5 animate-pulse" aria-hidden />
+                ) : (
+                  <FilePlus2 className="size-3.5" aria-hidden />
+                )
+              }
             >
-              {build.pending ? 'Making the paper…' : 'Build exam'}
+              {build.pending
+                ? 'Making the paper…'
+                : `Build exam${spec ? ` · ${totalMarks} marks` : ''}`}
             </Button>
             {build.pending ? (
               <p className="text-ink-3">
@@ -756,6 +1063,8 @@ export function ExamBuilder() {
                 minutes={Number(configOf(active).minutes ?? 60)}
                 solutions={tab === 'solutions'}
                 format={activeFormat}
+                studentName={studentName}
+                paperMd={tab === 'solutions' ? active.bodyMd : null}
               />
             </div>
             <p className="mt-6 border-t border-line pt-3 text-2xs text-ink-3">

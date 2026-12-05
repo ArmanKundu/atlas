@@ -79,3 +79,26 @@ ii. Fourth prompt.`)
     expect(chunks[3]?.markdown).not.toContain('Rear Window')
   })
 })
+
+describe('splitSolutions and mcAnswer', () => {
+  it('splits a booklet into per-question working and reads answer letters', async () => {
+    const { splitSolutions, mcAnswer } = await import('../../src/shared/exam-format')
+    const md = [
+      '# Practice',
+      '## Section A - Multiple-choice questions',
+      '### Question 1',
+      '**C**',
+      'Because.',
+      '### Question 2',
+      'Answer: B, as the slope is 2.',
+      '## Section B',
+      '### Question 1',
+      '**a.** Working (1M)',
+    ].join('\n')
+    const { sections } = splitSolutions(md)
+    expect(sections.map((s) => s.questions.length)).toEqual([2, 1])
+    expect(mcAnswer(sections[0]?.questions[0] ?? '')).toBe('C')
+    expect(mcAnswer(sections[0]?.questions[1] ?? '')).toBe('B')
+    expect(mcAnswer(sections[1]?.questions[0] ?? '')).toBeNull()
+  })
+})

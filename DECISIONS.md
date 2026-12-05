@@ -1029,3 +1029,27 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
   whole lines.
 - I disagreed with moving the card around during narration (hard to read while it moves); it
   stays put and reveals points with the voice.
+
+## D-080 Exams: solutions under each question, name on the cover, more builder choices, exams from chat (2026-12-06)
+
+- **Solutions booklet in the tutors' layout.** The marking guide now prints the paper's questions
+  (heading, flames, stem, parts, no answer space) with the worked solution boxed in red under each
+  part when the solution is split by part ("**a.**"), otherwise under the question. Labels get small
+  icons (Trigger, Solve, Allowable variations, Common errors, CAS, Examiner's comment) and the
+  cover carries a key to them and the flames. Multiple-choice sections open with an answer key and
+  each answer box shows the letter. Empty answer axes are left out of the guide.
+- **Name on the cover.** The profile name prints on the cover ("Student name", or "Prepared for"
+  on the guide) and on the multiple-choice answer sheet.
+- **Calmer QR panel.** White card with a thin grey border, the same height as the label box, an
+  eyebrow, a title, one line of instructions and the site address for anyone who can't scan.
+- **Section timing.** Each section of a multi-section paper shows its marks and a suggested time.
+- **Builder.** Preset tiles (quick quiz, half, full, tough revision), topics grouped by area of study
+  with one-tap select-all and search, diagrams and graphs (like the exam, more, none) and question
+  styles; the last two are in the spec and the fingerprint only when set, so older shared exams
+  still match.
+- **Exams from chat.** A new `exam.create` action: the assistant proposes an exam, the student taps
+  "Make it", and the builder opens filled in from the link (`?topics=…&go=1`) and builds it with
+  the usual past-question and AI pipeline, solutions included.
+- **Phone page on iPad and computers.** Pages redraw sharply when the width changes (rotation,
+  split view, window size); wider screens get roomier pages, zoom buttons, keyboard shortcuts
+  (1, 2, 3, +, −) and a side-by-side view of the paper and its solutions (from 1000 px wide).

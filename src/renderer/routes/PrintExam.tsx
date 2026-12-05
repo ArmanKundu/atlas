@@ -4,6 +4,7 @@ import { ExamPaper } from '@/features/exam/ExamPaper'
 import { formatForSpec, type ExamSpec } from '@shared/vcaa-format'
 import { examPageUrl, EXAM_PAGE_SLUG } from '@shared/constants'
 import { db, useLive } from '@/lib/api'
+import { call } from '@/lib/ipc'
 
 /**
  * Print layout for an exam, opened in a hidden window by the main process and saved as a PDF.
@@ -28,7 +29,9 @@ export function PrintExam() {
     document.body.style.background = '#fff'
   }, [])
 
-  const ready = !exam.loading && !subject.loading
+  const meta = useLive([], () => call('profile:meta').catch(() => null), [])
+
+  const ready = !exam.loading && !subject.loading && !meta.loading
   useEffect(() => {
     if (!ready) return
     // Past questions are crops drawn from their PDFs; wait for them (at most 30 s).
@@ -58,6 +61,8 @@ export function PrintExam() {
       solutions={solutions}
       format={formatForSpec((exam.data.config as { spec?: ExamSpec }).spec)}
       qrUrl={qrUrl}
+      studentName={meta.data?.name ?? null}
+      paperMd={solutions ? exam.data.bodyMd : null}
     />
   )
 }

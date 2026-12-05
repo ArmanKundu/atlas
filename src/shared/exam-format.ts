@@ -157,3 +157,53 @@ export function answerSpace(
     return { type: 'lines', count: Math.min(60, Math.max(6, marks * 3)) }
   return { type: 'lines', count: Math.min(28, marks + 2) }
 }
+
+/** A solutions booklet split into sections of per-question Markdown, in paper order. */
+export interface SolutionSections {
+  sections: { title: string; questions: string[] }[]
+}
+
+/**
+ * Splits a solutions booklet ("## Section …", then "### Question n" and its working) into the
+ * working for each question, so the booklet can print every question with its solution under it.
+ */
+export function splitSolutions(markdown: string): SolutionSections {
+  const sections: SolutionSections['sections'] = []
+  let section: SolutionSections['sections'][number] | null = null
+  let current: string[] | null = null
+  const close = (): void => {
+    if (current && section) section.questions.push(current.join('\n').trim())
+    current = null
+  }
+  for (const line of markdown.replace(/\r/g, '').split('\n')) {
+    if (/^#\s+/.test(line)) continue
+    if (/^##\s+/.test(line)) {
+      close()
+      section = { title: line.replace(/^##\s+/, '').trim(), questions: [] }
+      sections.push(section)
+    } else if (/^###\s+/.test(line)) {
+      close()
+      if (!section) {
+        section = { title: '', questions: [] }
+        sections.push(section)
+      }
+      current = []
+    } else if (/^####\s+/.test(line) && !current) {
+      continue
+    } else if (current) current.push(line)
+  }
+  close()
+  return { sections }
+}
+
+/** The answer letter of a multiple-choice solution ("**C**", "Answer: C", "**C.** …"), if any. */
+export function mcAnswer(solution: string): string | null {
+  const text = solution.trim()
+  const bold = /^\*\*\s*(?:[Aa]nswer:?\s*)?\(?([A-E])\)?[.):]?\s*\*\*/.exec(text)
+  if (bold?.[1]) return bold[1]
+  const said =
+    /\b(?:[Aa]nswer|[Cc]orrect (?:answer|option|response))\s*(?:is|:)\s*\**\(?([A-E])\b/.exec(text)
+  if (said?.[1]) return said[1]
+  const lone = /^\(?([A-E])\)?[.)]?\s*$/m.exec(text)
+  return lone?.[1] ?? null
+}

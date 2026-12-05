@@ -120,8 +120,8 @@
       .seg {
         position: relative;
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        max-width: 26rem;
+        grid-template-columns: repeat(var(--n, 2), 1fr);
+        max-width: calc(13rem * var(--n, 2));
         margin: 0 auto;
         padding: 0.2rem;
         border-radius: 0.8rem;
@@ -133,7 +133,7 @@
         top: 0.2rem;
         bottom: 0.2rem;
         left: 0.2rem;
-        width: calc(50% - 0.2rem);
+        width: calc(100% / var(--n, 2) - 0.4rem / var(--n, 2));
         border-radius: 0.62rem;
         background: var(--thumb);
         box-shadow:
@@ -144,6 +144,18 @@
       }
       .seg[data-on='paper.pdf'] {
         --x: 100%;
+      }
+      .seg[data-on='both'] {
+        --x: 200%;
+      }
+      .seg.wide {
+        --n: 3;
+      }
+      .seg button[data-file='both'] {
+        display: none;
+      }
+      .seg.wide button[data-file='both'] {
+        display: block;
       }
       .seg button {
         position: relative;
@@ -168,9 +180,80 @@
 
       /* Pages */
       main {
-        max-width: 52rem;
+        max-width: calc(52rem * var(--zoom, 1));
         margin: 0 auto;
         padding: 0.4rem 0.9rem 0;
+        transition: max-width 0.3s var(--spring);
+      }
+      main.both {
+        max-width: calc(110rem * var(--zoom, 1));
+      }
+      #pages.both {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.2rem;
+        align-items: start;
+      }
+      .col-title {
+        position: sticky;
+        top: 3.6rem;
+        z-index: 2;
+        margin: 0 auto 0.6rem;
+        width: fit-content;
+        padding: 0.25rem 0.75rem;
+        border-radius: 99px;
+        background: var(--material);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        box-shadow: inset 0 0 0 0.5px var(--hair);
+        color: var(--ink-2);
+        font-size: 0.8125rem;
+        font-weight: 600;
+      }
+      /* Tablets and computers: bigger header, roomier pages, zoom in the toolbar. */
+      .zoom {
+        display: none !important;
+      }
+      @media (min-width: 700px) {
+        header {
+          padding-top: calc(2rem + env(safe-area-inset-top));
+        }
+        h1 {
+          font-size: 2.5rem;
+        }
+        main {
+          padding: 0.6rem 1.5rem 0;
+        }
+        .page {
+          margin-bottom: 1.4rem;
+          border-radius: 0.6rem;
+        }
+        .bar {
+          width: auto;
+        }
+        .bar a,
+        .bar button {
+          flex: none;
+          padding: 0.7rem 1.1rem;
+        }
+        .zoom {
+          display: flex !important;
+          width: 2.9rem;
+          padding: 0 !important;
+        }
+        .zoom-level {
+          min-width: 3.6rem;
+          font-variant-numeric: tabular-nums;
+        }
+      }
+      @media (hover: hover) {
+        .bar button:hover,
+        .seg button:hover {
+          filter: brightness(0.97);
+        }
+        .bar .primary:hover {
+          filter: brightness(1.06);
+        }
       }
       .page {
         position: relative;
@@ -339,6 +422,7 @@
       <div class="seg" id="seg" role="tablist" data-on="solutions.pdf">
         <button role="tab" data-file="solutions.pdf" aria-selected="true">Solutions</button>
         <button role="tab" data-file="paper.pdf" aria-selected="false">Exam paper</button>
+        <button role="tab" data-file="both" aria-selected="false">Side by side</button>
       </div>
     </div>
 
@@ -348,6 +432,11 @@
     </main>
 
     <div class="bar hide" id="bar">
+      <button id="zoomout" class="zoom" type="button" aria-label="Zoom out">−</button>
+      <button id="zoomfit" class="zoom zoom-level" type="button" aria-label="Fit to width">
+        100%
+      </button>
+      <button id="zoomin" class="zoom" type="button" aria-label="Zoom in">+</button>
       <button id="share" type="button">
         <svg
           viewBox="0 0 24 24"
@@ -420,38 +509,25 @@
         return `${meta?.title ?? 'Atlas exam'}${file === 'solutions.pdf' ? ' - solutions' : ''}.pdf`
       }
 
-      async function render(file) {
-        if (current === file) return
-        if (current) scroll.set(current, window.scrollY)
-        current = file
-        $('seg').dataset.on = file
-        for (const tab of $('seg').querySelectorAll('button')) {
-          tab.setAttribute('aria-selected', String(tab.dataset.file === file))
-        }
-        const url = `${base}/${file}`
-        $('download').href = url
-        $('download').setAttribute('download', fileName(file))
-        const pages = $('pages')
-        pages.replaceChildren()
+      const ZOOMS = [0.75, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2]
+      let zoom = 1
+      let drawnWidth = 0
+
+      async function load(file) {
         let doc = docs.get(file)
         if (!doc) {
-          try {
-            doc = await pdfjs.getDocument({ url }).promise
-            docs.set(file, doc)
-          } catch {
-            if (current === file)
-              state('That file is not here', 'The exam may have been removed from Atlas.')
-            return
-          }
+          doc = await pdfjs.getDocument({ url: `${base}/${file}` }).promise
+          docs.set(file, doc)
         }
-        if (current !== file) return
-        $('state').classList.add('hide')
-        const width = Math.min(pages.clientWidth || window.innerWidth, 832)
+        return doc
+      }
+
+      /** Draws every page of a file into a column, each page as it scrolls near. */
+      async function fill(column, doc, width) {
         const dpr = Math.min(window.devicePixelRatio || 1, 2.5)
         const first = await doc.getPage(1)
         const unit = first.getViewport({ scale: 1 })
         const ratio = unit.height / unit.width
-        // Placeholders at the right height, then each page drawn as it scrolls near.
         const observer = new IntersectionObserver(
           (entries) => {
             for (const entry of entries) {
@@ -484,11 +560,83 @@
           num.className = 'num'
           num.textContent = `${n} of ${doc.numPages}`
           box.append(num)
-          pages.append(box)
+          column.append(box)
           observer.observe(box)
         }
-        window.scrollTo({ top: scroll.get(file) ?? 0 })
       }
+
+      async function render(file, force = false) {
+        if (current === file && !force) return
+        if (current && !force) scroll.set(current, window.scrollY)
+        const keep = force ? window.scrollY / Math.max(1, document.body.scrollHeight) : null
+        current = file
+        const both = file === 'both'
+        $('seg').dataset.on = file
+        for (const tab of $('seg').querySelectorAll('button')) {
+          tab.setAttribute('aria-selected', String(tab.dataset.file === file))
+        }
+        const one = both ? 'solutions.pdf' : file
+        $('download').href = `${base}/${one}`
+        $('download').setAttribute('download', fileName(one))
+        $('main').classList.toggle('both', both)
+        const pages = $('pages')
+        pages.classList.toggle('both', both)
+        pages.replaceChildren()
+        const files = both ? ['paper.pdf', 'solutions.pdf'] : [file]
+        let loaded
+        try {
+          loaded = await Promise.all(files.map(load))
+        } catch {
+          if (current === file)
+            state('That file is not here', 'The exam may have been removed from Atlas.')
+          return
+        }
+        if (current !== file) return
+        $('state').classList.add('hide')
+        const columns = files.map((f) => {
+          const column = document.createElement('div')
+          if (both) {
+            const title = document.createElement('p')
+            title.className = 'col-title'
+            title.textContent = f === 'paper.pdf' ? 'Exam paper' : 'Solutions'
+            column.append(title)
+          }
+          pages.append(column)
+          return column
+        })
+        const width = Math.max(240, columns[0].clientWidth || window.innerWidth)
+        drawnWidth = width
+        await Promise.all(loaded.map((doc, i) => fill(columns[i], doc, width)))
+        window.scrollTo({
+          top: keep !== null ? keep * document.body.scrollHeight : (scroll.get(file) ?? 0),
+        })
+      }
+
+      /** Side by side only fits on a wide screen (iPad landscape, computers). */
+      function fitLayout() {
+        const wide = window.innerWidth >= 1000
+        $('seg').classList.toggle('wide', wide)
+        if (!wide && current === 'both') void render('solutions.pdf')
+      }
+
+      function setZoom(next) {
+        zoom = next
+        document.documentElement.style.setProperty('--zoom', String(zoom))
+        $('zoomfit').textContent = `${Math.round(zoom * 100)}%`
+        setTimeout(() => current && void render(current, true), 320)
+      }
+
+      let resizeTimer = 0
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer)
+        resizeTimer = setTimeout(() => {
+          fitLayout()
+          const column = $('pages').firstElementChild
+          // Redraw sharp when the page width really changed (rotation, split view, window size).
+          if (current && column && Math.abs(column.clientWidth - drawnWidth) > 24)
+            void render(current, true)
+        }, 250)
+      })
 
       async function start() {
         if (!/^[A-Za-z0-9_-]{16}$/.test(slug)) {
@@ -539,6 +687,22 @@
           $('share').lastChild.textContent = ' Link copied'
           setTimeout(() => ($('share').lastChild.textContent = ' Share'), 1600)
         })
+        const step = (d) => {
+          const at = ZOOMS.indexOf(zoom)
+          setZoom(ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, at + d))])
+        }
+        $('zoomin').addEventListener('click', () => step(1))
+        $('zoomout').addEventListener('click', () => step(-1))
+        $('zoomfit').addEventListener('click', () => setZoom(1))
+        window.addEventListener('keydown', (e) => {
+          if (e.metaKey || e.ctrlKey || e.altKey) return
+          if (e.key === '1') void render('solutions.pdf')
+          else if (e.key === '2') void render('paper.pdf')
+          else if (e.key === '3' && $('seg').classList.contains('wide')) void render('both')
+          else if (e.key === '+' || e.key === '=') step(1)
+          else if (e.key === '-') step(-1)
+        })
+        fitLayout()
         void render('solutions.pdf')
       }
 

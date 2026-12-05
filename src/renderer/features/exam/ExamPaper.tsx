@@ -1,8 +1,15 @@
-import { Flame } from 'lucide-react'
-import { useMemo } from 'react'
+import { Clock, Flame } from 'lucide-react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import type { Difficulty } from '@shared/house-style'
 import type { Region } from '@shared/models'
-import { answerSpace, parseExam, type ExamChunk, type ParsedExam } from '@shared/exam-format'
+import {
+  answerSpace,
+  mcAnswer,
+  parseExam,
+  splitSolutions,
+  type ExamChunk,
+  type ParsedExam,
+} from '@shared/exam-format'
 import { sectionLabel, type ExamFormat } from '@shared/vcaa-format'
 import { Markdown } from '@/design/Markdown'
 import { RegionImage } from '@/features/questions/RegionImage'
@@ -23,6 +30,10 @@ export interface ExamPaperProps {
   format?: ExamFormat | null
   /** The exam's phone page: a QR code to it goes on the cover. */
   qrUrl?: string | null
+  /** The student's name, printed on the cover. */
+  studentName?: string | null
+  /** With solutions: the question paper, so each question prints with its solution under it. */
+  paperMd?: string | null
 }
 
 /** Answer space kind for a format: maths working lines, essay pages or ruled lines. */
@@ -326,6 +337,252 @@ function printCss(header: string): string {
 }`
 }
 
+/** Labels in a worked solution that get an icon, keyed by how the line starts. */
+const SOLUTION_KEYS: [RegExp, string][] = [
+  [/^trigger\b/i, 'trigger'],
+  [/^solve\b|^working\b/i, 'solve'],
+  [/^allowable variations?\b/i, 'allow'],
+  [/^common (errors?|mistakes?)\b/i, 'errors'],
+  [/^cas\b|^tech\b|^calculator\b/i, 'cas'],
+  [/^answer\b|^final answer\b/i, 'answer'],
+  [/^examiner/i, 'examiner'],
+]
+
+/**
+ * A worked solution in its outlined box, as tutors' homework solutions print it: the labels
+ * (Trigger, Solve, Common errors, CAS …) each get a small icon so the parts are easy to find.
+ */
+function SolutionBox({
+  markdown,
+  answer,
+  label,
+}: {
+  markdown: string
+  answer?: string | null
+  label?: string
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const root = ref.current
+    if (!root) return
+    for (const strong of root.querySelectorAll('strong')) {
+      const text = (strong.textContent ?? '').trim()
+      const key = SOLUTION_KEYS.find(([re]) => re.test(text))?.[1]
+      if (key && /:\s*$|^Trigger|^Solve/i.test(text)) strong.dataset.key = key
+    }
+  }, [markdown])
+  return (
+    <div className="exam-sol" ref={ref}>
+      <div className="exam-sol-head">
+        <span>{answer ? 'Answer' : label ? `Solution ${label}` : 'Solution'}</span>
+        {answer ? <b className="exam-sol-letter">{answer}</b> : null}
+      </div>
+      {markdown.trim() ? (
+        <Markdown blocks={EXAM_BLOCKS}>{markdown}</Markdown>
+      ) : (
+        <p className="exam-sol-missing">No solution was written for this question.</p>
+      )}
+    </div>
+  )
+}
+
+/**
+ * One question of the solutions booklet. A written question whose solution is split by part
+ * ("**a.**", "**b.**") gets each part's working boxed straight under that part, as tutors'
+ * homework solutions do; otherwise the whole solution is boxed under the question.
+ */
+function SolvedQuestion({
+  chunks,
+  solution,
+  answer,
+}: {
+  chunks: ExamChunk[]
+  solution: string
+  answer: string | null
+}) {
+  const split = useMemo(() => (answer ? null : solutionParts(solution)), [solution, answer])
+  // Empty axes are answer space on the paper; the guide draws the answer instead.
+  chunks = chunks.map((c) => ({
+    ...c,
+    markdown: c.markdown.replace(/```graph\s*\{[^`]*"curves"\s*:\s*\[\s*\][^`]*```/g, '').trim(),
+  }))
+  const labels = chunks.map((c) => c.label).filter(Boolean)
+  const perPart =
+    split && labels.length > 0 && labels.every((l) => l && split.parts.has(l.toLowerCase()))
+  if (!perPart || !split)
+    return (
+      <>
+        {chunks.map((chunk, c) => (
+          <Part key={c} chunk={chunk} kind="other" space={false} />
+        ))}
+        <SolutionBox markdown={answer ? withoutAnswerLine(solution) : solution} answer={answer} />
+      </>
+    )
+  return (
+    <>
+      {chunks.map((chunk, c) => (
+        <div key={c}>
+          <Part chunk={chunk} kind="other" space={false} />
+          {chunk.label ? (
+            <SolutionBox
+              markdown={split.parts.get(chunk.label.toLowerCase()) ?? ''}
+              label={chunk.label.replace(/\.$/, '')}
+            />
+          ) : null}
+        </div>
+      ))}
+      {split.lead ? <SolutionBox markdown={split.lead} /> : null}
+    </>
+  )
+}
+
+/**
+ * The solutions booklet laid out like the paper: each section, each question with its flames,
+ * stem and parts as printed (no answer space), and the worked solution boxed under it. A
+ * multiple-choice section opens with an answer key.
+ */
+function SolutionsBook({
+  paper,
+  solutionsMd,
+  sectionName,
+  sectionRest,
+  isMc,
+}: {
+  paper: ParsedExam
+  solutionsMd: string
+  sectionName: (full: string, index: number) => string
+  sectionRest: (full: string, index: number) => string
+  isMc: (index: number, fallback: boolean) => boolean
+}) {
+  const solved = useMemo(() => splitSolutions(solutionsMd), [solutionsMd])
+  const flat = solved.sections.flatMap((s) => s.questions)
+  const aligned = solved.sections.length === paper.sections.length
+  const starts = paper.sections.reduce<number[]>(
+    (acc, _sec, i) => [...acc, (acc[i - 1] ?? 0) + (paper.sections[i - 1]?.questions.length ?? 0)],
+    [],
+  )
+  const solutionFor = (i: number, q: number, n: number): string =>
+    (aligned ? solved.sections[i]?.questions[q] : flat[n]) ?? ''
+  return (
+    <>
+      {paper.sections.map((section, i) => {
+        const mc = isMc(i, section.multipleChoice)
+        const named = sectionName(section.title, i)
+        const rest = sectionRest(section.title, i)
+        const start = starts[i] ?? 0
+        const key = mc
+          ? section.questions.map((_q, q) => mcAnswer(solutionFor(i, q, start + q)))
+          : []
+        return (
+          <section key={i} className="exam-section exam-solutions-book">
+            {named || rest ? (
+              <h2 className="exam-section-title">
+                {named ? <b>{named}</b> : null}
+                {named && rest ? ' – ' : ''}
+                {rest}
+              </h2>
+            ) : null}
+            <hr className="exam-rule" />
+            {mc && key.some(Boolean) ? (
+              <div className="exam-key">
+                <p className="exam-key-title">Answer key</p>
+                <div className="exam-key-grid">
+                  {key.map((letter, q) => (
+                    <span key={q}>
+                      <i>{q + 1}</i>
+                      <b>{letter ?? '–'}</b>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {section.questions.map((question, q) => (
+              <div key={q} className="exam-question exam-question-solved">
+                <p className="exam-question-heading">
+                  <b>{question.heading}</b>
+                  {mc ? null : ` (${question.marks} mark${question.marks === 1 ? '' : 's'})`}
+                  {question.difficulty ? <Heat difficulty={question.difficulty} /> : null}
+                </p>
+                <SolvedQuestion
+                  chunks={attachFigures(question.chunks)}
+                  solution={solutionFor(i, q, start + q)}
+                  answer={key[q] ?? null}
+                />
+              </div>
+            ))}
+          </section>
+        )
+      })}
+    </>
+  )
+}
+
+const PART_START = /^\s*\*\*\(?([a-h]|[ivx]{1,4})[.)]\*\*\s*/
+
+/** A written question's solution split by its part labels ("**a.**"), keyed "a.", "b." … */
+function solutionParts(markdown: string): { lead: string; parts: Map<string, string> } {
+  const parts = new Map<string, string>()
+  let lead: string[] = []
+  let key: string | null = null
+  let buffer: string[] = []
+  const flush = (): void => {
+    if (key) parts.set(key, buffer.join('\n').trim())
+    else lead = buffer
+    buffer = []
+  }
+  for (const line of markdown.split('\n')) {
+    const match = PART_START.exec(line)
+    if (match?.[1]) {
+      flush()
+      key = `${match[1]}.`
+      buffer = [line.slice(match[0].length)]
+    } else buffer.push(line)
+  }
+  flush()
+  return { lead: lead.join('\n').trim(), parts }
+}
+
+/** A multiple-choice solution without its leading answer line (the box shows the letter). */
+function withoutAnswerLine(markdown: string): string {
+  return markdown.replace(/^\s*\*\*\s*(?:[Aa]nswer:?\s*)?\(?[A-E]\)?[.):]?\s*\*\*\s*\n?/, '').trim()
+}
+
+/** The key to the solution icons and flames, on the solutions cover. */
+function SolutionLegend() {
+  const rows: [string, string, string][] = [
+    ['trigger', 'Trigger:', 'the idea the question tests'],
+    ['solve', 'Solve:', 'the working, with marks where earned'],
+    ['allow', 'Allowable variations:', 'other answers that get full marks'],
+    ['errors', 'Common errors:', 'mistakes and the marks they lose'],
+    ['cas', 'CAS:', 'calculator steps that check the answer'],
+    ['examiner', "Examiner's comment:", 'what a full-mark answer needed'],
+  ]
+  return (
+    <div className="exam-sol exam-legend">
+      <div className="exam-sol-head">
+        <span>How to read this guide</span>
+      </div>
+      <ul>
+        {rows.map(([key, label, text]) => (
+          <li key={key}>
+            <strong data-key={key}>{label}</strong> {text}
+          </li>
+        ))}
+        <li>
+          <Heat difficulty="easy" /> easy · <Heat difficulty="medium" /> medium ·{' '}
+          <Heat difficulty="hard" /> hard
+        </li>
+      </ul>
+    </div>
+  )
+}
+
+/** About how long a section deserves, in proportion to its marks, rounded to 5 minutes. */
+function sectionMinutes(minutes: number, marks: number, total: number): number {
+  if (!total || !marks) return 0
+  return Math.max(5, Math.round((minutes * marks) / total / 5) * 5)
+}
+
 /**
  * A Multiple-Choice Answer Sheet for papers that come with one: a grid of lettered ovals, one row
  * per question, to shade in pencil. Atlas's own design; it only follows the idea of the real sheet.
@@ -335,11 +592,13 @@ function AnswerSheet({
   exam,
   subject,
   examLabel,
+  name = '',
 }: {
   format: ExamFormat
   exam: ParsedExam
   subject: string
   examLabel: string
+  name?: string
 }) {
   if (!format.supplied.includes('Multiple-Choice Answer Sheet')) return null
   const index = exam.sections.findIndex((s, i) =>
@@ -360,7 +619,7 @@ function AnswerSheet({
       </p>
       <div className="exam-sheet-name">
         <span>Student name</span>
-        <i />
+        <i>{name}</i>
         <span>Student number</span>
         <i />
       </div>
@@ -420,8 +679,12 @@ export function ExamPaper({
   solutions = false,
   format = null,
   qrUrl = null,
+  studentName = null,
+  paperMd = null,
 }: ExamPaperProps) {
   const exam = useMemo(() => parseExam(bodyMd), [bodyMd])
+  const paper = useMemo(() => (paperMd ? parseExam(paperMd) : null), [paperMd])
+  const name = studentName?.trim() || ''
   const kind = answerKind(format, subjectKind)
   const now = new Date()
   const subject = format?.subject ?? (subjectName || title)
@@ -532,11 +795,15 @@ export function ExamPaper({
                 : 'exam-qr-card exam-qr-card-left'
             }
           >
-            <ExamQr url={qrUrl} size="30mm" />
+            <ExamQr url={qrUrl} size="28mm" />
             <div className="exam-qr-text">
-              <b>Solutions on your phone</b>
-              <span>Scan when you finish: worked solutions, the marking guide and this paper.</span>
-              <em>Scan me →</em>
+              <em>Worked solutions</em>
+              <b>{solutions ? 'This guide, online' : 'Check your answers'}</b>
+              <span>
+                Scan with your phone or iPad camera after the exam. The worked solutions, marking
+                guide and this paper open in your browser.
+              </span>
+              <small>{qrUrl.replace(/^https?:\/\//, '').replace(/#.*$/, '')}</small>
             </div>
           </div>
         ) : null}
@@ -554,12 +821,19 @@ export function ExamPaper({
           <p className="exam-date">
             {format ? 'VCE Practice Examination' : 'Practice Examination'} – {date}
           </p>
+          <div className="exam-student">
+            <span>{solutions ? 'Prepared for' : 'Student name'}</span>
+            <b>{name}</b>
+          </div>
           <hr />
           {solutions ? (
-            <p>
-              Answers, marking points and examiners&rsquo; comments for the practice paper of the
-              same name. Marks are shown as (1M) for method and (1A) for answer.
-            </p>
+            <>
+              <p>
+                Answers, marking points and examiners&rsquo; comments for the practice paper of the
+                same name. Marks are shown as (1M) for method and (1A) for answer.
+              </p>
+              <SolutionLegend />
+            </>
           ) : (
             <>
               <ul>
@@ -652,6 +926,13 @@ export function ExamPaper({
                   {rest ? ` – ${rest}` : ''}
                 </h2>
               ) : null}
+              {exam.sections.length > 1 && formatted?.kind !== 'essay' ? (
+                <p className="exam-section-time">
+                  <Clock className="size-[3.4mm]" aria-hidden />
+                  {marksOf(i)} marks · about{' '}
+                  {sectionMinutes(minutes, marksOf(i), exam.totalMarks || 1)} minutes
+                </p>
+              ) : null}
               <h3 className="exam-instructions-title">Instructions</h3>
               <div className="exam-instructions">
                 {formatted ? (
@@ -727,6 +1008,14 @@ export function ExamPaper({
             </section>
           )
         })
+      ) : solutions && paper?.structured ? (
+        <SolutionsBook
+          paper={paper}
+          solutionsMd={bodyMd}
+          sectionName={sectionName}
+          sectionRest={sectionRest}
+          isMc={isMc}
+        />
       ) : (
         <section className="exam-section exam-solutions">
           <Markdown>{bodyMd.replace(/^#\s+.*$/m, '')}</Markdown>
@@ -736,7 +1025,13 @@ export function ExamPaper({
         <AnswerBook format={format} exam={exam} subject={subject} date={date} colour={band} />
       ) : null}
       {format && !solutions && exam.structured ? (
-        <AnswerSheet format={format} exam={exam} subject={subject} examLabel={examLabel} />
+        <AnswerSheet
+          format={format}
+          exam={exam}
+          subject={subject}
+          examLabel={examLabel}
+          name={name}
+        />
       ) : null}
     </article>
   )

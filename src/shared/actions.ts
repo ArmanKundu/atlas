@@ -46,6 +46,41 @@ const CardsCreate = z.object({
     .max(60),
 })
 
+const ExamCreate = z.object({
+  type: z.literal('exam.create'),
+  /** Subject name, as the student calls it ("Methods", "Chemistry"). */
+  subject: z.string().min(1).max(80),
+  /** Which paper when the subject has more than one ("Exam 1", "Exam 2"). */
+  paper: z.string().max(40).optional(),
+  topics: z.array(z.string().min(1).max(120)).max(20).optional(),
+  concepts: z.string().max(500).optional(),
+  difficulty: z.enum(['easier', 'exam', 'harder']).optional(),
+  length: z.enum(['full', 'half', 'custom']).optional(),
+  minutes: z.number().int().min(5).max(300).optional(),
+  marks: z.number().int().min(1).max(200).optional(),
+  mc: z.number().int().min(0).max(60).optional(),
+  figures: z.enum(['any', 'more', 'none']).optional(),
+  styles: z.array(z.string().max(20)).max(8).optional(),
+  sources: z.enum(['past', 'new', 'mix']).optional(),
+})
+
+/** Builder link for an exam.create action, once its subject is resolved to an id. */
+export function examBuilderLink(a: z.infer<typeof ExamCreate>, subjectId: string): string {
+  const q = new URLSearchParams({ subject: subjectId, go: '1' })
+  if (a.paper) q.set('paper', a.paper)
+  if (a.topics?.length) q.set('topics', a.topics.join('|'))
+  if (a.concepts) q.set('concepts', a.concepts)
+  if (a.difficulty) q.set('difficulty', a.difficulty)
+  if (a.length) q.set('length', a.length)
+  if (a.minutes) q.set('minutes', String(a.minutes))
+  if (a.marks) q.set('marks', String(a.marks))
+  if (a.mc !== undefined) q.set('mc', String(a.mc))
+  if (a.figures) q.set('figures', a.figures)
+  if (a.styles?.length) q.set('styles', a.styles.join('|'))
+  if (a.sources) q.set('sources', a.sources)
+  return `/exam-builder?${q.toString()}`
+}
+
 const Handoff = z.object({
   type: z.literal('handoff'),
   to: z.enum(CHARACTERS.map((c) => c.id) as [string, ...string[]]),
@@ -58,6 +93,7 @@ export const AtlasActionSchema = z.discriminatedUnion('type', [
   TodoAdd,
   NoteCreate,
   CardsCreate,
+  ExamCreate,
   Handoff,
 ])
 export type AtlasAction = z.infer<typeof AtlasActionSchema>
@@ -112,6 +148,18 @@ export function describeAction(a: AtlasAction): string {
       return `Save a note: “${a.title}”`
     case 'cards.create':
       return `Make ${a.cards.length} flashcard${a.cards.length === 1 ? '' : 's'}`
+    case 'exam.create': {
+      const bits = [
+        a.paper,
+        a.length === 'half' ? 'half paper' : a.length === 'full' ? 'full paper' : null,
+        a.minutes ? `${a.minutes} min` : null,
+        a.difficulty === 'harder' ? 'harder' : a.difficulty === 'easier' ? 'easier' : null,
+        a.topics?.length
+          ? a.topics.slice(0, 3).join(', ') + (a.topics.length > 3 ? '…' : '')
+          : null,
+      ].filter(Boolean)
+      return `Make a ${a.subject} practice exam with solutions${bits.length ? ` (${bits.join(' · ')})` : ''}`
+    }
     case 'handoff': {
       const who = CHARACTERS.find((c) => c.id === a.to)
       return `Hand over to ${who?.name ?? a.to}${a.why ? `: ${a.why}` : ''}`
@@ -129,7 +177,7 @@ Actions: you can change the student's Atlas, not just advise. When the student a
 [{"type": "event.add", "title": "Methods revision: integration", "start": "${today}T16:00", "end": "${today}T17:00", "kind": "study_block"},
  {"type": "todo.add", "title": "Finish Chem worksheet 6", "due": "${today}T20:00"}]
 \`\`\`
-Types: event.add {title,start,end?,kind: lesson|sac|exam|due|event|study_block,notes?}; event.move {title (of an existing event), start, end?}; todo.add {title,due?}; cards.create {cards:[{front,back}]}; handoff {to, why} (pass the student to a better-suited specialist).
+Types: event.add {title,start,end?,kind: lesson|sac|exam|due|event|study_block,notes?}; event.move {title (of an existing event), start, end?}; todo.add {title,due?}; cards.create {cards:[{front,back}]}; exam.create {subject, paper?: "Exam 1"|"Exam 2", topics?: [topic names], concepts?, difficulty?: easier|exam|harder, length?: full|half|custom, minutes?, marks?, mc? (multiple-choice count), figures?: any|more|none, styles?: [context|multistep|data|calc|explain|proof|sketch|unfamiliar], sources?: past|new|mix} (builds a practice exam laid out like the VCAA paper, with a full solutions and marking guide; use it whenever the student asks for an exam, test, practice paper or set of exam questions, instead of writing the exam in the chat); handoff {to, why} (pass the student to a better-suited specialist).
 Times are local, written YYYY-MM-DDTHH:MM. Today is ${today} (${now.toLocaleDateString('en-AU', { weekday: 'long' })}). Planner events get a reminder 10 minutes before (SACs and exams the day before and an hour before), so a "remind me" is an event.add.
 Say in one line what the card will do; never claim it is done. When planning around school, keep lessons, tutoring and other commitments from the schedule clear.
 The team (refer the student on with a handoff when another specialist fits better):
