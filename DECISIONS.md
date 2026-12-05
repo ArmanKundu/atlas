@@ -935,3 +935,21 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
   download page that picks the right installer (Apple chip, Intel Mac, Windows) from the latest
   GitHub release.
 - **Name.** Kept "Atlas"; a rename was offered but not needed.
+
+## D-073 Email + password sign-in, no emails sent (2026-12-05)
+
+- **Problem:** sign-in sent a one-time code by email, but Supabase's default template sent a link to
+  `localhost:3000`, which fails, and Supabase's built-in mailer only reaches project team members at a
+  few emails an hour. Real users could not get in, so the exam library and 3D (both behind sign-in)
+  never appeared for them.
+- **Decision:** email + password with "Confirm email" off in Supabase. Atlas sends no email at all. The
+  admin's waitlist approval is the real gate, so an unverified address gets nothing until approved.
+  Forgotten passwords are reset by the admin (`admin_set_password`, security definer, admin only, in
+  `supabase/admin-passwords.sql`); people change their own in Settings.
+- **Rejected:** Resend or another SMTP provider (needs a sending domain the owner wants to keep
+  personal); keeping codes on Supabase's mailer (team members only).
+- **Admin portal:** overview numbers, search, reset password (generates a readable one and copies it),
+  delete account (`admin_delete_account`; every table cascades from `auth.users`), an outdated-version
+  badge, and "all on / all off" per feature.
+- **3D:** on by default for approved accounts, and the lesson prompt now counts motion through space
+  (a swinging ball, projectiles, orbits) as a reason to build a 3D model.

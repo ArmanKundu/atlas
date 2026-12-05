@@ -182,17 +182,26 @@ export function friendly(
   fallback: string,
 ): AtlasError {
   const message = error?.message ?? ''
-  if (/token has expired|otp.*expired|invalid.*otp|token.*invalid/i.test(message))
-    return new AtlasError('forbidden', 'That code is not right or has expired. Send a new one.')
-  if (/rate limit|security purposes|too many/i.test(message))
+  if (/invalid login credentials/i.test(message))
     return new AtlasError(
-      'unavailable',
-      'Too many codes asked for. Wait a minute, then send a new one.',
+      'forbidden',
+      'Wrong email or password. Forgot it? Ask the Atlas admin to reset it.',
     )
-  if (/error sending|smtp|email.*(provider|disabled)/i.test(message))
+  if (/email not confirmed/i.test(message))
+    return new AtlasError(
+      'forbidden',
+      'This account is not confirmed yet. Ask the Atlas admin to reset its password, which confirms it.',
+    )
+  if (/password should be|weak password|at least \d+ characters/i.test(message))
+    return new AtlasError('bad_request', 'Pick a longer password: at least 8 characters.')
+  if (/same.*password|different from the old/i.test(message))
+    return new AtlasError('bad_request', 'That is already your password. Pick a new one.')
+  if (/rate limit|security purposes|too many/i.test(message))
+    return new AtlasError('unavailable', 'Too many tries. Wait a minute, then try again.')
+  if (/error sending|smtp|email.*(provider|disabled)|confirmation email/i.test(message))
     return new AtlasError(
       'unavailable',
-      'The sign-in email could not be sent. The library owner needs to finish the email setup.',
+      'The library is still set to send confirmation emails. The Atlas admin needs to turn "Confirm email" off in Supabase.',
     )
   if (/signups not allowed/i.test(message))
     return new AtlasError('forbidden', 'New accounts are switched off for this library.')
@@ -471,6 +480,18 @@ export class CommunityLibrary {
     this.accessCache = undefined
   }
 
+  async adminSetPassword(input: { userId: string; password: string }): Promise<void> {
+    await this.rpc(
+      'admin_set_password',
+      { target: input.userId, new_password: input.password },
+      'Could not set their password.',
+    )
+  }
+
+  async adminDeleteAccount(userId: string): Promise<void> {
+    await this.rpc('admin_delete_account', { target: userId }, 'Could not delete that account.')
+  }
+
   async adminSetCapacity(capacity: number): Promise<void> {
     await this.rpc('admin_set_capacity', { cap: capacity }, 'Could not change the limit.')
     this.accessCache = undefined
@@ -569,25 +590,43 @@ export class CommunityLibrary {
     if (error) throw friendly(error, 'Could not send the report.')
   }
 
-  /** Emails a one-time code. Makes the account on first use. */
-  async sendCode(email: string): Promise<void> {
-    const { error } = await this.supabase().auth.signInWithOtp({
-      email: email.trim().toLowerCase(),
-      options: { shouldCreateUser: true },
-    })
-    if (error) throw friendly(error, 'Could not send the code.')
-  }
-
-  async verifyCode(input: { email: string; code: string }): Promise<CommunityStatus> {
-    const { error } = await this.supabase().auth.verifyOtp({
-      email: input.email.trim().toLowerCase(),
-      token: input.code.replace(/\D/g, ''),
-      type: 'email',
-    })
-    if (error) throw friendly(error, 'Could not check the code.')
+  /**
+   * Signs in with email and password, or makes the account first. Atlas sends no emails:
+   * "Confirm email" is off in Supabase, and the admin's waitlist approval is the real check.
+   */
+  async signIn(input: {
+    email: string
+    password: string
+    create: boolean
+  }): Promise<CommunityStatus> {
+    const email = input.email.trim().toLowerCase()
+    const auth = this.supabase().auth
+    if (input.create) {
+      const { data, error } = await auth.signUp({ email, password: input.password })
+      if (error) throw friendly(error, 'Could not make your account.')
+      // An address that already has an account comes back without a session.
+      if (!data.session) {
+        const { error: again } = await auth.signInWithPassword({ email, password: input.password })
+        if (again)
+          throw new AtlasError(
+            'conflict',
+            'That email already has an account. Sign in instead, or ask the Atlas admin to reset the password.',
+          )
+      }
+    } else {
+      const { error } = await auth.signInWithPassword({ email, password: input.password })
+      if (error) throw friendly(error, 'Could not sign you in.')
+    }
     this.profileCache = undefined
     this.accessCache = undefined
     return this.status()
+  }
+
+  /** Sets or changes the signed-in person's password. */
+  async setPassword(password: string): Promise<void> {
+    await this.userId()
+    const { error } = await this.supabase().auth.updateUser({ password })
+    if (error) throw friendly(error, 'Could not change your password.')
   }
 
   async signOut(): Promise<CommunityStatus> {

@@ -187,10 +187,17 @@ export const ipcContract = {
   'update:install': { request: none, response: UpdateStatusSchema },
   // Shared library (Supabase)
   'shared:status': { request: none, response: CommunityStatusSchema },
-  'shared:sendCode': { request: z.object({ email: z.email().max(200) }), response: none },
-  'shared:verifyCode': {
-    request: z.object({ email: z.email().max(200), code: z.string().min(4).max(12) }),
+  'shared:signIn': {
+    request: z.object({
+      email: z.email().max(200),
+      password: z.string().min(8).max(200),
+      create: z.boolean(),
+    }),
     response: CommunityStatusSchema,
+  },
+  'shared:setPassword': {
+    request: z.object({ password: z.string().min(8).max(200) }),
+    response: none,
   },
   'shared:signOut': { request: none, response: CommunityStatusSchema },
   'shared:usernameFree': {
@@ -262,6 +269,11 @@ export const ipcContract = {
     request: z.object({ userId: id, status: z.enum(['approved', 'waitlisted', 'removed']) }),
     response: none,
   },
+  'admin:setPassword': {
+    request: z.object({ userId: id, password: z.string().min(8).max(200) }),
+    response: none,
+  },
+  'admin:deleteAccount': { request: z.object({ userId: id }), response: none },
   'admin:setCapacity': {
     request: z.object({ capacity: z.number().int().min(1).max(1000) }),
     response: none,

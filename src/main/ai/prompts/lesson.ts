@@ -94,7 +94,7 @@ Items ("t" is the type; every item may have an "id" so later scenes can refer to
 ${
   options.models3d === false
     ? ''
-    : `3D models: when a picture is really three-dimensional (solids, vectors in space, planes and lines, surfaces z = f(x, y), solids of revolution, molecules and their shapes, crystal lattices, orbitals, the Earth and Moon, a cell, forces on a block), give the scene a "model" instead of 2D diagram items. The student can turn it, zoom and drag the parts around. Coordinates are [x, y, z] with z pointing up, roughly -4 to 4.
+    : `3D models: when a picture is really three-dimensional (solids, vectors in space, planes and lines, surfaces z = f(x, y), solids of revolution, molecules and their shapes, crystal lattices, orbitals, the Earth and Moon, a cell, forces on a block, motion through space: a ball swinging or spinning in flight, projectiles, orbits, a pendulum, airflow around an object) or the student asks for 3D, give the scene a "model" instead of 2D diagram items. The student can turn it, zoom and drag the parts around. Coordinates are [x, y, z] with z pointing up, roughly -4 to 4.
 "model": {"spin": false, "camera": [6, -8, 5], "objects": [...]} where objects are:
 - {"k":"axes","size":4}
 - {"k":"sphere","at":[x,y,z],"r":1,"c":"blue","label":"Nucleus","opacity":1}, {"k":"box","at":[x,y,z],"size":[w,d,h],"c":"green","label":""}, {"k":"cone","at":[x,y,z],"r":1,"h":2}, {"k":"cylinder","from":[x,y,z],"to":[x,y,z],"r":0.3}, {"k":"torus","at":[x,y,z],"r":1.5,"tube":0.3}

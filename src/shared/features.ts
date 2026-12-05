@@ -22,7 +22,7 @@ export const FEATURES = [
     id: 'models3d',
     label: '3D models',
     detail: 'Interactive 3D models you can turn and rearrange.',
-    default: false,
+    default: true,
     open: false,
   },
   {
