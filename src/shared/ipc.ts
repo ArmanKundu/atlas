@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import { BuddyInvokeSchema } from './buddy'
-import { CourseTopicsSchema, OfficialLibrarySchema, OfficialOverviewSchema } from './vcaa'
+import {
+  CourseTopicsSchema,
+  OfficialLibrarySchema,
+  OfficialOverviewSchema,
+  QuestionBankSchema,
+} from './vcaa'
 import { LESSON_LOOK_IDS } from './lesson-looks'
 import { UpdateStatusSchema } from './update'
 import { ScanSessionSchema } from './scanner'
@@ -267,6 +272,10 @@ export const ipcContract = {
   'vcaa:topics': {
     request: z.object({ subjectKey: z.string().max(40) }),
     response: CourseTopicsSchema,
+  },
+  'vcaa:questions': {
+    request: z.object({ subjectKey: z.string().max(40) }),
+    response: QuestionBankSchema,
   },
   'vcaa:addTopics': {
     request: z.object({ subjectId: id }),

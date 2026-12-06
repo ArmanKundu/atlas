@@ -387,8 +387,10 @@ function prompts(parsed: Parsed[]): FoundQuestion[] {
 
 const R_HEAD = /^question\s+(\d{1,2})\s*((?:[a-h]|\.|i|v|x|\s)*)$/i
 const MC_ROW =
-  /^(\d{1,2})\s+(?:([A-E])\s+)?(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})(?:\s+(\d{1,3}))?(?=\s|$)(.*)$/
-const MC_ALL = /^(\d{1,2})\s+(?:all|as a result|this question|due to)/i
+  /^(\d{1,2})\.?\s+(?:([A-E])\s+)?(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})(?:\s+(\d{1,3}))?(?=\s|$)(.*)$/
+// "3   AC   Both options…" in tables with no percentages (NHT reports).
+const MC_ANSWER_ROW = /^(\d{1,2})\.?\s+([A-E](?:\s*(?:,|and|or|\/)?\s*[A-E])?)(?:\s+(.*))?$/
+const MC_ALL = /^(\d{1,2})\.?\s+(?:all|as a result|this question|due to)/i
 const MISTAKE =
   /(did not|didn['’]t|failed|incorrect|common error|commonly|confus|omitt?ed|errors?|mistak|misread|misinterpret|unable|not (?:able|well|correctly|always)|forgot|neglected|many students|some students)/i
 
@@ -440,11 +442,17 @@ export function readReport(
     number: string
     line: Line
     m: RegExpExecArray | null
+    /** Answer-only tables (NHT reports): the answer and the comment beside it. */
+    answer?: string
+    first?: string
     rest: Line[]
   }[] = []
   let section = ''
   let block: Block | null = null
   let row: (typeof mcRows)[number] | null = null
+  let noAnswerColumn = false
+  // Answer-only rows ("3  B  comment") are read only once the table's heading has been seen.
+  let answerTable = false
   const bodyFs = median(all.map((l) => l.fs))
   for (const line of all) {
     const sec = SECTION.exec(line.text)
@@ -454,8 +462,14 @@ export function readReport(
       row = null
       continue
     }
+    // Older reports set the "%No answer" column beside %A–%D; it is not an option.
+    if (/%\s*no\s*answer|%\s*n\/a\b|^n\/a$|^no\s*answer$/i.test(line.text) && !block) {
+      noAnswerColumn = true
+      continue
+    }
     const head = R_HEAD.exec(line.text)
-    if (head?.[1] && line.fs >= bodyFs + 1.5) {
+    // Headings are larger than body text, or (older reports) body-sized bold at the margin.
+    if (head?.[1] && (line.fs >= bodyFs + 1.5 || line.x0 <= line.left + 12)) {
       row = null
       block = {
         key: `${section}|${head[1]}`,
@@ -472,6 +486,21 @@ export function readReport(
     if ((m || MC_ALL.test(line.text)) && line.x0 <= line.left + 30 && !block) {
       const number = (m?.[1] ?? /^(\d{1,2})/.exec(line.text)?.[1]) as string
       row = { section, number, line, m, rest: [] }
+      mcRows.push(row)
+      continue
+    }
+    if (/^question\b.*\b(answer|comments?)$/i.test(line.text) && !block) answerTable = true
+    const a = answerTable ? MC_ANSWER_ROW.exec(line.text) : null
+    if (a?.[1] && a[2] && line.x0 <= line.left + 30 && !block) {
+      row = {
+        section,
+        number: a[1],
+        line,
+        m: null,
+        answer: a[2].replace(/[^A-E]/g, ''),
+        first: a[3] ?? '',
+        rest: [],
+      }
       mcRows.push(row)
       continue
     }
@@ -525,16 +554,19 @@ export function readReport(
     const pct: Record<string, number> = {}
     const letters = ['A', 'B', 'C', 'D', 'E']
     const nums = r.m
-      ? [r.m[3], r.m[4], r.m[5], r.m[6], r.m[7]].filter((n): n is string => n !== undefined)
+      ? [r.m[3], r.m[4], r.m[5], r.m[6], noAnswerColumn ? undefined : r.m[7]].filter(
+          (n): n is string => n !== undefined,
+        )
       : []
     nums.forEach((n, i) => {
       const letter = letters[i]
       if (letter) pct[letter] = Number(n)
     })
-    const first = r.m?.[8]?.trim() ?? r.line.text.replace(/^\d{1,2}\s+/, '')
+    const first = r.m?.[8]?.trim() ?? r.first?.trim() ?? r.line.text.replace(/^\d{1,2}\.?\s+/, '')
     const comment = [first, paragraphs(r.rest)].filter(Boolean).join(' ').trim()
+    const answer = r.m?.[2] ?? r.answer
     link.mc = {
-      ...(r.m?.[2] ? { answer: r.m[2] } : {}),
+      ...(answer ? { answer } : {}),
       ...(nums.length ? { options: Object.keys(pct), pct } : {}),
       ...(comment ? { comment: comment.slice(0, 5000) } : {}),
     }
@@ -556,9 +588,20 @@ export function readReport(
         const pctLine = at >= 0 ? ahead[at] : undefined
         if (pctLine) {
           const labels = [...marks[1].trim().split(/\s+/), 'Average']
-          const values = pctLine.text.replace(/^%\s+/, '').trim().split(/\s+/).map(Number)
+          let values = pctLine.text.replace(/^%\s+/, '').trim().split(/\s+/).map(Number)
+          // Some reports set the percentages a few points lower than the "%" and the average,
+          // so they read as a separate line just after: "% 0.6" then "38 62".
+          const next = ahead[at + 1]
+          let used = at + 1
+          if (values.length < labels.length && next && /^[\d.\s]+$/.test(next.text)) {
+            const extra = next.text.trim().split(/\s+/).map(Number)
+            if (extra.length + values.length === labels.length) {
+              values = [...extra, ...values]
+              used += 1
+            }
+          }
           if (values.length === labels.length) stats = { labels, pct: values }
-          i += at + 1
+          i += used
           continue
         }
       }

@@ -1,0 +1,464 @@
+import { useDeferredValue, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { Flame, Search, X } from 'lucide-react'
+import { fuzzyScore, indexWords, type WordIndex } from '@shared/fuzzy'
+import type { Paper, Subject } from '@shared/models'
+import { parseReference, subjectKeyFor } from '@shared/papers'
+import type { BankQuestion } from '@shared/vcaa'
+import { Button } from '@/design/Button'
+import { Dialog } from '@/design/Dialog'
+import { Markdown } from '@/design/Markdown'
+import { Segmented } from '@/design/Segmented'
+import { SkeletonList } from '@/design/States'
+import { useLive } from '@/lib/api'
+import { cn } from '@/lib/cn'
+import { call } from '@/lib/ipc'
+
+type Difficulty = 'easy' | 'medium' | 'hard'
+
+const HEAT: Record<Difficulty, { count: number; colour: string; label: string; hint: string }> = {
+  easy: { count: 1, colour: '#419b6d', label: 'Easy', hint: 'Must be able to do' },
+  medium: { count: 2, colour: '#f08300', label: 'Medium', hint: 'Most likely to expect' },
+  hard: { count: 3, colour: '#b93d3f', label: 'Hard', hint: 'Genuinely hard' },
+}
+
+function Flames({ difficulty, size = 'size-3.5' }: { difficulty: Difficulty; size?: string }) {
+  const { count, colour, label } = HEAT[difficulty]
+  return (
+    <span className="inline-flex shrink-0 items-center" title={label}>
+      {Array.from({ length: count }, (_, i) => (
+        <Flame key={i} className={size} style={{ color: colour, fill: colour }} aria-hidden />
+      ))}
+      <span className="sr-only">{label}</span>
+    </span>
+  )
+}
+
+/** "2023 NHT Exam 2 · B4" */
+function bankRef(q: BankQuestion): string {
+  const paper = [q.year ?? '', q.sitting === 'nht' ? 'NHT' : '', q.examNo ? `Exam ${q.examNo}` : '']
+    .filter(Boolean)
+    .join(' ')
+  return `${paper} · ${q.section}${q.number}`
+}
+
+/** Plain text of a question for a one-line preview. */
+function snippet(stem: string): string {
+  return stem
+    .replace(/\$\$?[^$]*\$\$?/g, '[maths]')
+    .replace(/\[Diagram:[^\]]*\]/g, '')
+    .replace(/[*_#|`>]/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/^Question \d+\s*(\(\d+ marks?\))?\s*/i, '')
+    .trim()
+}
+
+/** % of students on full marks (for multiple choice, % who chose the right answer). */
+function fullMarks(q: BankQuestion): number | null {
+  if (q.qtype === 'mc') return q.answer && q.mcPct ? (q.mcPct[q.answer] ?? null) : null
+  return q.fullPct
+}
+
+interface Indexed {
+  q: BankQuestion
+  index: WordIndex
+}
+
+/**
+ * Find a question across every past VCAA paper of the subject, from the shared question bank:
+ * forgiving search, topic and difficulty chips, and a slider for how many students got full
+ * marks. Difficulty comes from the examiner report's statistics (see scripts/vcaa/difficulty.mjs).
+ */
+export function QuestionBank({ subject, papers }: { subject: Subject; papers: Paper[] }) {
+  const navigate = useNavigate()
+  const key = subjectKeyFor(subject.name)
+  const bank = useLive(
+    ['vcaa-questions'],
+    async () => (key ? call('vcaa:questions', { subjectKey: key }) : null),
+    [key],
+  )
+  const [query, setQuery] = useState('')
+  const deferred = useDeferredValue(query)
+  const [topics, setTopics] = useState<string[]>([])
+  const [levels, setLevels] = useState<Difficulty[]>([])
+  const [kind, setKind] = useState<'all' | 'mc' | 'written'>('all')
+  const [sitting, setSitting] = useState<'all' | 'main' | 'nht'>('all')
+  const [range, setRange] = useState<[number, number]>([0, 100])
+  const [shown, setShown] = useState(30)
+  const [open, setOpen] = useState<BankQuestion | null>(null)
+
+  const indexed = useMemo<Indexed[]>(
+    () =>
+      (bank.data?.questions ?? []).map((q) => ({
+        q,
+        index: indexWords(`${q.stem} ${q.topics.join(' ')} ${q.keywords.join(' ')}`),
+      })),
+    [bank.data],
+  )
+  const topicCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const { q } of indexed) for (const t of q.topics) counts.set(t, (counts.get(t) ?? 0) + 1)
+    return [...counts.entries()].sort((a, b) => b[1] - a[1])
+  }, [indexed])
+
+  const results = useMemo(() => {
+    const text = deferred.trim()
+    const ref = text ? parseReference(text) : null
+    const narrowed = range[0] > 0 || range[1] < 100
+    const out: { q: BankQuestion; score: number }[] = []
+    for (const { q, index } of indexed) {
+      if (kind === 'mc' && q.qtype !== 'mc') continue
+      if (kind === 'written' && q.qtype === 'mc') continue
+      if (sitting !== 'all' && q.sitting !== sitting) continue
+      if (levels.length && (!q.difficulty || !levels.includes(q.difficulty))) continue
+      if (topics.length && !topics.some((t) => q.topics.includes(t))) continue
+      if (narrowed) {
+        const full = fullMarks(q)
+        if (full === null || full < range[0] || full > range[1]) continue
+      }
+      let score = 50
+      if (ref?.number) {
+        if (ref.year && q.year !== ref.year) continue
+        if (ref.sitting && q.sitting !== ref.sitting) continue
+        if (ref.exam && String(q.examNo ?? '') !== ref.exam) continue
+        if (ref.section && q.section.toUpperCase() !== ref.section) continue
+        if (q.number.toLowerCase() !== ref.number.toLowerCase()) continue
+        score = 100
+      } else if (text) {
+        score = fuzzyScore(text, index)
+        if (score < 50) continue
+      }
+      out.push({ q, score })
+    }
+    return out.sort((a, b) => b.score - a.score || (b.q.year ?? 0) - (a.q.year ?? 0))
+  }, [indexed, deferred, kind, sitting, levels, topics, range])
+
+  if (!key) return null
+  const state = bank.data?.state
+  const total = bank.data?.questions.length ?? 0
+  const filtering =
+    deferred.trim() ||
+    topics.length ||
+    levels.length ||
+    kind !== 'all' ||
+    sitting !== 'all' ||
+    range[0] > 0 ||
+    range[1] < 100
+
+  const openInPaper = (q: BankQuestion): Paper | undefined =>
+    papers.find(
+      (p) =>
+        p.year === q.year &&
+        (p.sitting ?? 'main') === q.sitting &&
+        ((q.examNo ?? null) === null || (p.exam ?? null) === null || p.exam === String(q.examNo)),
+    )
+
+  return (
+    <section className="mb-10">
+      <div className="mb-2 flex items-baseline justify-between">
+        <h2 className="text-[1.0625rem] font-semibold text-ink">Find a question</h2>
+        <span className="text-2xs text-ink-3 tabular-nums">
+          {state === 'ready'
+            ? `${total.toLocaleString()} questions from past VCAA papers`
+            : state === 'signedOut'
+              ? 'Sign in to the shared library to search every past paper'
+              : state === 'noAccess'
+                ? 'Waiting for library access'
+                : ''}
+        </span>
+      </div>
+      <div className="relative">
+        <Search
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3"
+          aria-hidden
+        />
+        <input
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            setShown(30)
+          }}
+          aria-label="Find a question"
+          placeholder={'Any words, even misspelt: "integration area", "titration", "2019 B4"…'}
+          className="h-10 w-full rounded-lg bg-surface pr-9 pl-9 text-[0.9375rem] text-ink ring-1 ring-line outline-none ring-inset placeholder:text-ink-3 focus:ring-2 focus:ring-blue"
+        />
+        {query ? (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => setQuery('')}
+            className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-ink-3 hover:bg-hover"
+          >
+            <X className="size-4" />
+          </button>
+        ) : null}
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {(Object.keys(HEAT) as Difficulty[]).map((d) => {
+          const on = levels.includes(d)
+          return (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={on}
+              title={HEAT[d].hint}
+              onClick={() => setLevels(on ? levels.filter((x) => x !== d) : [...levels, d])}
+              className={cn(
+                'inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-2xs transition-colors',
+                on
+                  ? 'bg-blue-soft text-blue ring-1 ring-blue ring-inset'
+                  : 'text-ink-2 ring-1 ring-line ring-inset hover:bg-hover',
+              )}
+            >
+              <Flames difficulty={d} size="size-3" />
+              {HEAT[d].label}
+            </button>
+          )
+        })}
+        <Segmented
+          label="Question type"
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: 'all', label: 'All' },
+            { value: 'mc', label: 'Multiple choice' },
+            { value: 'written', label: 'Written' },
+          ]}
+          className="h-7"
+        />
+        <Segmented
+          label="Sitting"
+          value={sitting}
+          onChange={setSitting}
+          options={[
+            { value: 'all', label: 'All sittings' },
+            { value: 'main', label: 'November' },
+            { value: 'nht', label: 'NHT' },
+          ]}
+          className="h-7"
+        />
+      </div>
+
+      {topicCounts.length ? (
+        <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Topics">
+          {topicCounts.map(([t, n]) => {
+            const on = topics.includes(t)
+            return (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setTopics(on ? topics.filter((x) => x !== t) : [...topics, t])}
+                className={cn(
+                  'inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-2xs transition-colors',
+                  on
+                    ? 'bg-blue-soft text-blue ring-1 ring-blue ring-inset'
+                    : 'text-ink-2 ring-1 ring-line ring-inset hover:bg-hover',
+                )}
+              >
+                {t}
+                <span className="text-ink-3 tabular-nums">{n}</span>
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
+
+      <div className="mt-3 flex items-center gap-3 text-2xs text-ink-2">
+        <span className="shrink-0">Students on full marks</span>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={range[0]}
+          aria-label="At least this % of students on full marks"
+          onChange={(e) => setRange([Math.min(Number(e.target.value), range[1]), range[1]])}
+          className="w-28 accent-ink"
+        />
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={range[1]}
+          aria-label="At most this % of students on full marks"
+          onChange={(e) => setRange([range[0], Math.max(Number(e.target.value), range[0])])}
+          className="w-28 accent-ink"
+        />
+        <span className="w-20 text-ink tabular-nums">
+          {range[0]}–{range[1]}%
+        </span>
+        {filtering ? (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('')
+              setTopics([])
+              setLevels([])
+              setKind('all')
+              setSitting('all')
+              setRange([0, 100])
+            }}
+            className="ml-auto text-blue hover:underline"
+          >
+            Clear filters
+          </button>
+        ) : null}
+      </div>
+
+      {bank.loading && !bank.data ? (
+        <div className="mt-3">
+          <SkeletonList rows={3} />
+        </div>
+      ) : null}
+      {state === 'ready' && filtering ? (
+        <>
+          <p className="mt-3 mb-1.5 text-2xs text-ink-3 tabular-nums">
+            {results.length.toLocaleString()} {results.length === 1 ? 'question' : 'questions'}
+          </p>
+          <ul className="divide-y divide-line rounded-lg ring-1 ring-line ring-inset">
+            {results.length ? (
+              results.slice(0, shown).map(({ q }) => {
+                const full = fullMarks(q)
+                return (
+                  <li key={q.id}>
+                    <button
+                      type="button"
+                      onClick={() => setOpen(q)}
+                      className="flex w-full items-start gap-3 px-3 py-2.5 text-left hover:bg-hover"
+                    >
+                      <span className="w-36 shrink-0">
+                        <span className="block font-medium text-ink">{bankRef(q)}</span>
+                        <span className="text-2xs text-ink-3">
+                          {q.qtype === 'mc' ? 'Multiple choice' : `${q.marks ?? '?'} marks`}
+                        </span>
+                      </span>
+                      <span className="line-clamp-2 min-w-0 flex-1 text-ink-2">
+                        {snippet(q.stem)}
+                      </span>
+                      <span className="flex w-20 shrink-0 flex-col items-end gap-0.5">
+                        {q.difficulty ? <Flames difficulty={q.difficulty} /> : null}
+                        {full !== null ? (
+                          <span className="text-2xs text-ink-3 tabular-nums">
+                            {Math.round(full)}% full
+                          </span>
+                        ) : null}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })
+            ) : (
+              <li className="px-3 py-4 text-ink-3">No question matches that.</li>
+            )}
+          </ul>
+          {results.length > shown ? (
+            <div className="mt-2 flex justify-center">
+              <Button variant="ghost" size="sm" onClick={() => setShown(shown + 30)}>
+                Show more
+              </Button>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      {open ? (
+        <BankQuestionDialog
+          q={open}
+          onClose={() => setOpen(null)}
+          paper={openInPaper(open)}
+          onOpenPaper={(p) => void navigate(`/paper/${p.id}`)}
+        />
+      ) : null}
+    </section>
+  )
+}
+
+function BankQuestionDialog({
+  q,
+  onClose,
+  paper,
+  onOpenPaper,
+}: {
+  q: BankQuestion
+  onClose: () => void
+  paper: Paper | undefined
+  onOpenPaper: (paper: Paper) => void
+}) {
+  const [reveal, setReveal] = useState(false)
+  const full = fullMarks(q)
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => (o ? null : onClose())}
+      title={`${bankRef(q)}${q.marks ? ` (${q.marks} ${q.marks === 1 ? 'mark' : 'marks'})` : ''}`}
+      width={720}
+      footer={
+        <>
+          {paper ? (
+            <Button variant="secondary" onClick={() => onOpenPaper(paper)}>
+              Open the paper
+            </Button>
+          ) : null}
+          <Button variant="primary" onClick={() => setReveal(!reveal)}>
+            {reveal ? 'Hide answer' : 'Show answer'}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-2 text-2xs text-ink-3">
+          {q.difficulty ? (
+            <span className="inline-flex items-center gap-1.5">
+              <Flames difficulty={q.difficulty} />
+              {HEAT[q.difficulty].hint}
+              {q.difficultySource === 'ai' ? ' (estimated; no report statistics)' : ''}
+            </span>
+          ) : null}
+          {full !== null ? <span>· {Math.round(full)}% of students on full marks</span> : null}
+          {q.qtype !== 'mc' && q.average !== null && q.marks ? (
+            <span>
+              · average {q.average} of {q.marks}
+            </span>
+          ) : null}
+          {q.topics.map((t) => (
+            <span key={t} className="rounded-full px-2 py-0.5 ring-1 ring-line ring-inset">
+              {t}
+            </span>
+          ))}
+        </div>
+        {q.transcribed ? (
+          <Markdown className="prose-sm">{q.stem}</Markdown>
+        ) : (
+          <p className="whitespace-pre-wrap text-ink-2">{q.stem}</p>
+        )}
+        {reveal ? (
+          <div className="flex flex-col gap-3 rounded-lg bg-active p-4">
+            {q.answer ? <p className="font-medium text-ink">Answer: {q.answer}</p> : null}
+            {q.mcPct ? (
+              <p className="text-2xs text-ink-3 tabular-nums">
+                {Object.entries(q.mcPct)
+                  .map(([k, v]) => `${k} ${v}%`)
+                  .join(' · ')}
+              </p>
+            ) : null}
+            {q.sampleMd ? (
+              <div>
+                <p className="mb-1 text-2xs font-medium text-ink-3">Sample response</p>
+                <Markdown className="prose-sm">{q.sampleMd}</Markdown>
+              </div>
+            ) : null}
+            {q.reportMd ? (
+              <div>
+                <p className="mb-1 text-2xs font-medium text-ink-3">Examiner report</p>
+                <Markdown className="prose-sm">{q.reportMd}</Markdown>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </Dialog>
+  )
+}

@@ -218,3 +218,45 @@ export function courseTopicRows(
   }
   return rows
 }
+
+/** One question of the shared VCAA question bank (public.vcaa_questions). */
+export const BankQuestionSchema = z.object({
+  id: z.string(),
+  year: z.number().nullable(),
+  sitting: z.enum(['main', 'nht']),
+  examNo: z.number().nullable(),
+  section: z.string(),
+  number: z.string(),
+  qtype: z.enum(['mc', 'written', 'essay']),
+  marks: z.number().nullable(),
+  /** Clean Markdown when transcribed, else the PDF's raw text. */
+  stem: z.string(),
+  transcribed: z.boolean(),
+  answer: z.string().nullable(),
+  mcPct: z.record(z.string(), z.number()).nullable(),
+  parts: z.array(
+    z.object({
+      part: z.string(),
+      marks: z.number().nullable(),
+      score: z.number().nullable().optional(),
+      difficulty: z.enum(['easy', 'medium', 'hard']).nullable().optional(),
+    }),
+  ),
+  reportMd: z.string().nullable(),
+  sampleMd: z.string().nullable(),
+  /** State average as % of the marks, and % of students on full marks. */
+  average: z.number().nullable(),
+  fullPct: z.number().nullable(),
+  score: z.number().nullable(),
+  difficulty: z.enum(['easy', 'medium', 'hard']).nullable(),
+  difficultySource: z.enum(['report', 'ai']).nullable(),
+  topics: z.array(z.string()),
+  keywords: z.array(z.string()),
+})
+export type BankQuestion = z.infer<typeof BankQuestionSchema>
+
+export const QuestionBankSchema = z.object({
+  state: z.enum(['ready', 'signedOut', 'noAccess', 'unavailable', 'unknownSubject']),
+  questions: z.array(BankQuestionSchema),
+})
+export type QuestionBank = z.infer<typeof QuestionBankSchema>

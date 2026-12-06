@@ -328,6 +328,7 @@ async function main(): Promise<void> {
   registry.handle('vcaa:overview', () => shared.officialOverview())
   registry.handle('vcaa:autoAdd', () => shared.autoAddOfficial())
   registry.handle('vcaa:topics', ({ subjectKey }) => shared.courseTopics(subjectKey))
+  registry.handle('vcaa:questions', ({ subjectKey }) => shared.questionBank(subjectKey))
   registry.handle('vcaa:addTopics', ({ subjectId }) => shared.addCourseTopics(subjectId))
   registry.handle('shared:capacity', () => shared.capacity())
   registry.handle('shared:recheckAccess', () => shared.recheckAccess())

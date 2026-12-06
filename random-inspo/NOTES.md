@@ -287,3 +287,11 @@ No new visual references; the builder reuses the Operon look (06): a settings ca
 with segmented switches (paper, length, difficulty, sources) and blue-tint tag chips for topics
 (an orange dot marks a weak topic), and the paper on the right as a white A4 sheet. The paper
 itself follows the 2025 VCAA layouts page by page (see D-070), not an app reference.
+
+## Find a question (2026-12-06)
+
+No new references. Same Operon card language as the builder: a search field on top, flame chips
+for difficulty in the HEAT colours, segmented switches for type and sitting, blue-tint topic chips
+with counts, and a two-thumb range for "students on full marks". Results are quiet rows (reference,
+one-line snippet, flames, % full); the question opens in a dialog with the answer hidden until
+asked.

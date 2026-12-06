@@ -6,28 +6,19 @@ import {
   FilePlus2,
   FolderSearch,
   Layers,
-  Search,
   Shuffle,
   Upload,
 } from 'lucide-react'
 import type { Attempt, Paper, Question, Source } from '@shared/models'
 import { PAPER_GROUPS } from '@shared/models'
-import { parseReference } from '@shared/papers'
 import { Button } from '@/design/Button'
 import { Dialog } from '@/design/Dialog'
-import { Field, Select, SubjectDot, Textarea } from '@/design/Form'
+import { Field, Select, SubjectDot } from '@/design/Form'
 import { EmptyState, SkeletonList } from '@/design/States'
 import { useToast } from '@/design/Toast'
-import {
-  GROUP_LABEL,
-  matchScore,
-  paperScore,
-  questionRef,
-  structureLine,
-  syncPapers,
-  tokens,
-} from '@/features/paper/data'
+import { GROUP_LABEL, paperScore, structureLine, syncPapers } from '@/features/paper/data'
 import { SitSetup } from '@/features/paper/SitSetup'
+import { QuestionBank } from '@/features/exam/QuestionBank'
 import { VcaaLibrary } from '@/features/exam/VcaaLibrary'
 import { db, useLive } from '@/lib/api'
 import { useSubjects } from '@/lib/app-state'
@@ -64,8 +55,6 @@ export function Exam() {
   const subjectId = params.get('subject') ?? remembered ?? subjects[0]?.id ?? null
   const subject = subjects.find((s) => s.id === subjectId) ?? subjects[0]
   const data = useExamData(subject?.id ?? null)
-  const [query, setQuery] = useState(() => params.get('find') ?? '')
-  const [browse, setBrowse] = useState('')
   const [collapsed, setCollapsed] = useSetting<string[]>('exam.collapsed', ['earlier'])
   const [sitPaper, setSitPaper] = useState<Paper | null>(null)
   const [adding, setAdding] = useState(false)
@@ -87,41 +76,8 @@ export function Exam() {
     () => new Map((data.data?.sources ?? []).map((s) => [s.id, s])),
     [data.data],
   )
-  const paperBySource = useMemo(() => new Map(papers.map((p) => [p.paperSourceId, p])), [papers])
   const questionsOf = (paper: Paper): Question[] =>
     questions.filter((q) => q.sourceId === paper.paperSourceId)
-
-  const results = useMemo(() => {
-    const text = query.trim()
-    const pool = browse
-      ? questions.filter((q) => q.sourceId === papers.find((p) => p.id === browse)?.paperSourceId)
-      : questions
-    if (!text) return browse ? pool.map((q) => ({ question: q, score: null as number | null })) : []
-    const ref = parseReference(text)
-    if (ref) {
-      const hits = pool.filter((q) => {
-        const paper = q.sourceId ? paperBySource.get(q.sourceId) : undefined
-        if (ref.year && paper?.year !== ref.year) return false
-        if (ref.sitting && paper && paper.sitting !== ref.sitting) return false
-        if (ref.exam && paper?.exam !== ref.exam) return false
-        if (ref.section && (q.section ?? '').toUpperCase() !== ref.section) return false
-        return (q.number ?? '').toLowerCase() === (ref.number ?? '').toLowerCase()
-      })
-      if (hits.length) return hits.map((q) => ({ question: q, score: 100 }))
-    }
-    const t = tokens(text)
-    return pool
-      .map((q) => ({ question: q, score: matchScore(t, q.stemMd) }))
-      .filter((r) => (r.score ?? 0) >= 35)
-      .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
-      .slice(0, 12)
-  }, [query, browse, questions, papers, paperBySource])
-
-  const openQuestion = (q: Question): void => {
-    const paper = q.sourceId ? paperBySource.get(q.sourceId) : undefined
-    if (paper) void navigate(`/paper/${paper.id}?q=${q.id}`)
-    else void navigate(`/questions`)
-  }
 
   if (!subject) {
     return (
@@ -336,81 +292,7 @@ export function Exam() {
           </div>
         </section>
 
-        <section className="mb-10">
-          <div className="mb-2 flex items-baseline justify-between">
-            <h2 className="text-[1.0625rem] font-semibold text-ink">Find a question</h2>
-            <span className="text-2xs text-ink-3 tabular-nums">
-              {questions.length.toLocaleString()} questions · {papers.length} papers
-            </span>
-          </div>
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute top-3 left-3 size-4 text-ink-3"
-              aria-hidden
-            />
-            <Textarea
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              aria-label="Find a question"
-              placeholder={
-                'Paste or type any question, even half-remembered: "how do …", "2019 B4", "question 9 NHT"…'
-              }
-              className="min-h-20 rounded-lg pl-9 text-[0.9375rem]"
-            />
-          </div>
-          <div className="mt-2 flex items-center gap-2 text-ink-3">
-            <span>Or browse:</span>
-            <Select
-              value={browse}
-              onChange={(e) => setBrowse(e.target.value)}
-              aria-label="Browse a paper"
-              className="h-8 w-56"
-            >
-              <option value="">All papers</option>
-              {papers.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title}
-                </option>
-              ))}
-            </Select>
-          </div>
-          {query.trim() || browse ? (
-            <ul className="mt-3 divide-y divide-line rounded-lg ring-1 ring-line ring-inset">
-              {results.length ? (
-                results.map(({ question, score }) => {
-                  const paper = question.sourceId ? paperBySource.get(question.sourceId) : undefined
-                  return (
-                    <li key={question.id}>
-                      <button
-                        type="button"
-                        onClick={() => openQuestion(question)}
-                        className="flex w-full items-start gap-3 px-3 py-2.5 text-left hover:bg-hover"
-                      >
-                        {score !== null ? (
-                          <span className="w-11 shrink-0 pt-px text-2xs font-semibold text-blue tabular-nums">
-                            {score}%
-                          </span>
-                        ) : null}
-                        <span className="w-24 shrink-0 font-medium text-ink">
-                          {questionRef(paper, question)}
-                        </span>
-                        <span className="line-clamp-2 min-w-0 flex-1 text-ink-2">
-                          {question.stemMd}
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })
-              ) : (
-                <li className="px-3 py-4 text-ink-3">
-                  {questions.length
-                    ? 'No question matches that yet.'
-                    : 'No questions marked yet. Open a paper and mark its questions to search them here.'}
-                </li>
-              )}
-            </ul>
-          ) : null}
-        </section>
+        <QuestionBank subject={subject} papers={papers} />
 
         <section className="mb-10">
           <h2 className="mb-3 text-[1.0625rem] font-semibold text-ink">More practice</h2>

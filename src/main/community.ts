@@ -8,6 +8,7 @@ import { AtlasError } from '@shared/errors'
 import { LIBRARY_KEY, LIBRARY_URL } from '@shared/constants'
 import { GROUP_SUBJECTS } from '@shared/group-subjects'
 import {
+  BankQuestionSchema,
   CourseAreaSchema,
   VCAA_SUBJECTS,
   courseTopicRows,
@@ -16,6 +17,7 @@ import {
   type OfficialDoc,
   type OfficialLibrary,
   type OfficialOverview,
+  type QuestionBank,
 } from '@shared/vcaa'
 import { subjectKeyFor } from '@shared/papers'
 import { readUnits } from '@shared/units'
@@ -1474,6 +1476,77 @@ export class CommunityLibrary {
       return { ...doc, added: doc.hasPdf && names.has(officialFileName(doc)) }
     })
     return { state: 'ready', docs }
+  }
+
+  private bank = new Map<string, { at: number; questions: QuestionBank['questions'] }>()
+
+  /**
+   * Every transcribed question of a subject's past VCAA papers, with its examiner-report
+   * statistics and difficulty, shared by every approved account (public.vcaa_questions). Kept in
+   * memory for ten minutes so moving between screens does not refetch.
+   */
+  async questionBank(subjectKey: string): Promise<QuestionBank> {
+    const subject = VCAA_SUBJECTS[subjectKey]
+    if (!subject) return { state: 'unknownSubject', questions: [] }
+    if (!this.config()) return { state: 'unavailable', questions: [] }
+    const cached = this.bank.get(subject)
+    if (cached && Date.now() - cached.at < 10 * 60_000) {
+      return { state: 'ready', questions: cached.questions }
+    }
+    const sb = this.supabase()
+    const { data: session } = await sb.auth.getSession()
+    if (!session.session) return { state: 'signedOut', questions: [] }
+    const rows: Row[] = []
+    const page = 1000
+    for (let from = 0; ; from += page) {
+      const { data, error } = await sb
+        .from('vcaa_questions')
+        .select(
+          'id, year, sitting, exam_no, section, number, qtype, marks, stem, stem_md, answer, mc_pct, parts, report_md, sample_md, average, full_pct, score, difficulty, difficulty_source, topics, keywords',
+        )
+        .eq('subject', subject)
+        .order('year', { ascending: false })
+        .order('id')
+        .range(from, from + page - 1)
+      if (error) throw friendly(error, 'Could not load the question bank.')
+      rows.push(...((data ?? []) as Row[]))
+      if (!data || data.length < page) break
+    }
+    if (rows.length === 0) {
+      const { data: ok } = await sb.rpc('has_access')
+      if (ok !== true) return { state: 'noAccess', questions: [] }
+    }
+    const questions = rows.flatMap((r) => {
+      const stemMd = typeof r['stem_md'] === 'string' ? r['stem_md'] : null
+      const marks = Number(r['marks'])
+      const parsed = BankQuestionSchema.safeParse({
+        id: r['id'],
+        year: r['year'] ?? null,
+        sitting: r['sitting'],
+        examNo: r['exam_no'] ?? null,
+        section: r['section'] ?? '',
+        number: String(r['number'] ?? ''),
+        qtype: r['qtype'],
+        marks: Number.isFinite(marks) && r['marks'] !== null ? marks : null,
+        stem: stemMd ?? String(r['stem'] ?? ''),
+        transcribed: stemMd !== null,
+        answer: r['answer'] ?? null,
+        mcPct: r['mc_pct'] ?? null,
+        parts: Array.isArray(r['parts']) ? r['parts'] : [],
+        reportMd: r['report_md'] ?? null,
+        sampleMd: r['sample_md'] ?? null,
+        average: (r['average'] ?? null) === null ? null : Number(r['average']),
+        fullPct: (r['full_pct'] ?? null) === null ? null : Number(r['full_pct']),
+        score: (r['score'] ?? null) === null ? null : Number(r['score']),
+        difficulty: r['difficulty'] ?? null,
+        difficultySource: r['difficulty_source'] ?? null,
+        topics: Array.isArray(r['topics']) ? r['topics'] : [],
+        keywords: Array.isArray(r['keywords']) ? r['keywords'] : [],
+      })
+      return parsed.success ? [parsed.data] : []
+    })
+    this.bank.set(subject, { at: Date.now(), questions })
+    return { state: 'ready', questions }
   }
 
   /** A subject's topics from its study design, shared by every approved account. */

@@ -1091,3 +1091,26 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
   before KaTeX sees it (`src/shared/bare-chem.ts`).
 - **Closer to the real paper.** Multiple-choice options have a hanging indent under their text;
   sub-parts (i., ii.) are indented under their letter; the suggested-time pill is screen-only.
+
+## D-083 One shared VCAA question bank; difficulty from the examiner reports (2026-12-06)
+
+- **Stored once, for everyone.** Every past-paper question lives in Supabase `vcaa_questions`
+  (one row per doc, section and number), with the stem and a full-mark sample response in
+  Markdown + LaTeX, Unit 3/4 topics, keywords and a full-text `search` column. Exams and reports
+  sit in the `vcaa` bucket. Nothing of it is committed to the repo.
+- **Two scripted stages, resumable.** `scripts/vcaa/stage-a.mjs` reads each paper and its
+  examiner report with the autopaper parser and upserts the numbers (marks, MC answer and %,
+  averages, part stats). Old reports that shade the right answer are read from the page image.
+  `scripts/vcaa/stage-b.mjs` sends rendered pages to Claude Code (`claude -p`, Read tool only)
+  to transcribe rows whose `stem_md` is still empty, a few questions at a time. Both skip what is
+  already done, so a stopped run picks up where it left off. Work goes newest first, subject by
+  subject: 2016+ (main and NHT), then back to 2002.
+- **Difficulty formula** (`scripts/vcaa/difficulty.mjs`). Multiple choice: score = % who chose
+  the right answer. Written: score = 50 × average/max + 0.5 × % on full marks (parts weighted by
+  marks). Score ≥ 70 is *easy* ("must be able to do"), below 40 is *hard* ("genuinely hard"),
+  in between *medium* ("most will be expected to get"). NHT reports publish no statistics, so
+  their difficulty is an AI estimate marked `difficulty_source = 'ai'` and shown as "estimated".
+- **Find a question** reads the bank (`vcaa:questions`) instead of local papers, which fixes
+  "0 questions" when papers were not imported. Forgiving search (prefixes, one typo,
+  `src/shared/fuzzy.ts`), "2019 B4"-style references, difficulty flames, type and sitting
+  switches, topic chips and a live "students on full marks" range.
