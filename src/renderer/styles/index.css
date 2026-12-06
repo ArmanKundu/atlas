@@ -1509,3 +1509,45 @@
     animation: none;
   }
 }
+
+/* The feedback sheet after a paper is marked: on screen and as an A4 PDF. */
+.feedback-sheet h1 {
+  margin-bottom: 0.25rem;
+}
+.feedback-sheet h2 {
+  margin-top: 2rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--atlas-line);
+}
+.feedback-sheet h3 {
+  margin-top: 1.6rem;
+}
+.feedback-sheet table {
+  width: 100%;
+  font-size: 0.9em;
+}
+.feedback-sheet blockquote:not([data-callout]) {
+  border-left: 3px solid var(--atlas-line-strong);
+  padding-left: 0.8rem;
+  color: var(--atlas-ink-2);
+  font-style: italic;
+}
+.feedback-print {
+  max-width: 180mm;
+  margin: 0 auto;
+  padding: 14mm 0;
+  color: #111;
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 15mm;
+  }
+  .feedback-print {
+    padding: 0;
+  }
+  .feedback-sheet h3,
+  .feedback-sheet .atlas-callout {
+    break-inside: avoid;
+  }
+}

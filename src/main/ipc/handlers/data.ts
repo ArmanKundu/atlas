@@ -1,3 +1,4 @@
+import { stashedFile } from '../../feedback'
 import { join } from 'node:path'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -363,8 +364,13 @@ export function registerDataHandlers(deps: DataHandlerDeps): void {
     })
   })
   registry.handle('explainer:cancel', ({ requestId }) => ai.cancel(requestId))
-  registry.handle('ai:complete', ({ task, prompt, subjectId }) =>
-    ai.complete(task, prompt, subjectId ?? null),
+  registry.handle('ai:complete', ({ task, prompt, subjectId, files }) =>
+    ai.complete(
+      task,
+      prompt,
+      subjectId ?? null,
+      (files ?? []).map((f) => stashedFile(f)),
+    ),
   )
 
   /* ---------- School calendar ---------- */
@@ -428,6 +434,22 @@ export function registerDataHandlers(deps: DataHandlerDeps): void {
     pdf ??= await deps.printRoute(`/print/exam/${examId}?variant=${variant}`)
     await writeFile(picked.filePath, pdf)
     return { path: picked.filePath, online }
+  })
+
+  registry.handle('feedback:pdf', async ({ id, name }) => {
+    const safe = name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Feedback'
+    const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+    const options = {
+      title: 'Save feedback sheet',
+      defaultPath: `${safe}.pdf`,
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+    }
+    const picked = window
+      ? await dialog.showSaveDialog(window, options)
+      : await dialog.showSaveDialog(options)
+    if (picked.canceled || !picked.filePath) return null
+    await writeFile(picked.filePath, await deps.printRoute(`/print/feedback/${id}`))
+    return picked.filePath
   })
 
   registry.handle('exam:previewPdf', async ({ examId, variant }) => {

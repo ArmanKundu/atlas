@@ -1136,3 +1136,25 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
   counts. Full-marks filtering is five plain choices instead of a two-thumb slider.
 - **Papers as a gallery** of front covers (drawn as they scroll into view), with a list view, and
   one search box for exams ("2023 NHT") and questions ("titration").
+
+## D-085 Mark a paper sat by hand, with a feedback sheet; builder fixes (2026-12-06)
+
+- **Mark my paper** (`/mark/:paperId`, from a paper card's "Mark", the builder's "Mark my answers",
+  or after "Submit" in a sitting): the paper on the left, every question on the right. Type in what
+  was written on paper, word for word, or upload a scan/photos and the AI reads them in
+  (`transcribe_answers`) for the student to check. Unopened papers get their questions found first.
+- **Marking**: multiple choice with a known key is marked locally; everything else goes to the AI
+  (`mark_paper`) in batches of at most 20 marks or 6 questions, 3 at once, against the local marking
+  guide or examiner report plus the shared bank's transcription and report. Every marked answer is
+  saved as an attempt with the answer word for word.
+- **Feedback sheet**: marks table and where the marks went (mistake types), an AI summary
+  (`feedback_summary`), then per question the answer, what earned and lost marks, an improved
+  response and what to memorise, ending in a memorise sheet. Kept in settings
+  (`feedback.list`, `feedback.sheet.<id>`), reopenable from the marking screen, saved as an A4 PDF
+  through `/print/feedback/:id`. Works for every subject; nothing is shared.
+- **Scans to the AI**: `ai:complete` takes `files`, limited to files Atlas stashed itself.
+- **Builder**: questions on papers Atlas made are no longer "past" questions; multiple-choice
+  solutions prefer the shared option explanations and skip over-long report text; report text is
+  laid out as per-mark bullets; source lines name the paper and section; the preview scrolls in its
+  own pane with Fit/Large; a `spectrum` figure (IR, ¹H/¹³C NMR, mass) and stronger diagram and
+  readable-solution rules in the prompts. The Exam page gets "Build a practice exam" at the top.

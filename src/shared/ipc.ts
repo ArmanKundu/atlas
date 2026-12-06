@@ -610,9 +610,14 @@ export const ipcContract = {
         'typeset',
         'library_answer',
         'digest',
+        'mark_paper',
+        'transcribe_answers',
+        'feedback_summary',
       ]),
       prompt: z.string().min(1).max(400_000),
       subjectId: id.nullable().optional(),
+      /** Scans or photos the model should look at (paths from files:stashBytes). */
+      files: z.array(z.string().max(2000)).max(12).optional(),
     }),
     response: z.object({ text: z.string(), provider: z.string(), model: z.string().nullable() }),
   },
@@ -716,6 +721,18 @@ export const ipcContract = {
    * Turns a generated exam into a paper in the library (the paper and its solutions as PDFs), so
    * it opens in the paper workspace with sit mode, marking and every AI helper.
    */
+  /** Saves a marked paper's feedback sheet (kept in settings under feedback.sheet.<id>) as a PDF. */
+  'feedback:pdf': {
+    request: z.object({
+      id: z
+        .string()
+        .min(1)
+        .max(40)
+        .regex(/^[\w-]+$/),
+      name: z.string().max(160),
+    }),
+    response: z.string().nullable(),
+  },
   'exam:toPaper': {
     request: z.object({ examId: id }),
     response: z.object({ paperId: z.string() }),

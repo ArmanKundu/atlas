@@ -18,6 +18,9 @@ export type CompleteTask =
   | 'feynman'
   | 'essay'
   | 'scan_mistakes'
+  | 'mark_paper'
+  | 'transcribe_answers'
+  | 'feedback_summary'
   | 'typeset'
   | 'library_answer'
   | 'digest'
@@ -174,6 +177,27 @@ Task: the text below is the student's own worked answers, scanned from paper (it
 Output ONLY a JSON array, no commentary and no code fence, in this exact shape:
 [{"question": "question number or a few words naming it", "type": "concept|careless|command_term|working|knowledge_gap|time", "note": "what went wrong, in one sentence", "fix": "what to do next time, in one sentence"}]
 Output [] if everything is right.`,
+
+  mark_paper: `${HOUSE_RULES}
+
+Task: you are a VCAA assessor marking a student's answers to a past or practice paper, then coaching them. For each question below, mark the student's answer strictly but fairly against the marking guide or examiner report given (or, with none, against what a VCAA assessor would expect for the marks), the way the real exam is marked: one mark per distinct correct point, consequential marks where the guide allows them, command terms honoured (explain, justify, compare, calculate, show that).
+Output ONLY a JSON array, no commentary and no code fence, one object per question, in this exact shape:
+[{"key": "B2", "score": 2, "max": 4, "type": "none|concept|careless|command_term|working|knowledge_gap|unanswered", "good": ["what earned a mark, quoting the student"], "lost": ["what lost a mark and why, ending with the mark it cost, e.g. '... (−1)'"], "improved": "a full-mark answer in Markdown, written as a strong student would write it in the time, about the same length the marks deserve", "memorise": ["a fact, definition, formula, equation or exact phrase worth learning by heart because it would have earned the lost mark"]}]
+Rules: score is a number from 0 to max (halves only where VCAA allows them, else whole marks). For full marks give "type": "none", an empty "lost" and "improved": "". For a blank answer give 0, "type": "unanswered" and still write "improved" and "memorise". Quote the student's own words in "good" and "lost". Keep each bullet to one sentence. "memorise" has 0 to 4 short items, each self-contained (e.g. "Enthalpy change: ΔH = H(products) − H(reactants)"). Use $LaTeX$ for maths and \\ce{} for chemistry, in JSON strings with backslashes escaped.`,
+
+  transcribe_answers: `Task: read a student's handwritten exam answers from the attached scan or photos and copy each answer out exactly as written, mistakes included (do not correct anything). Output ONLY a JSON array, no commentary and no code fence: [{"key": "A1", "answer": "C"}, {"key": "B1", "answer": "the answer text"}]. Write maths in LaTeX between $ signs, chemical formulas as \\ce{...}, and describe any sketch briefly in square brackets, e.g. "[sketch: parabola with turning point at (1, -2), x-intercepts 0 and 2]".`,
+
+  feedback_summary: `${HOUSE_RULES}
+
+Task: the student has just had a whole exam paper marked; the per-question results follow. Write the summary at the top of their feedback sheet, as an encouraging but honest teacher. Output Markdown in exactly these sections, short and scannable:
+### How it went
+Two sentences: the score in context and the overall pattern.
+### Strengths
+Two or three bullet points naming specific questions or skills.
+### Fix these first
+Three to five bullet points, the changes that would win the most marks next time, most valuable first, each naming the questions it affects.
+### Habits for the next paper
+Two or three bullet points about exam technique (reading the command term, units and significant figures, showing working, timing) only where the results show a need.`,
 
   title: `Write a title of at most six words for a conversation that starts with the message below. Output only the title, with no quotes and no full stop.`,
 }

@@ -1,5 +1,5 @@
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import {
   BrowserWindow,
   ClipboardItem,
@@ -21,6 +21,11 @@ function own(path: string): string {
   if (!path.startsWith(folder()))
     throw new AtlasError('forbidden', 'That file is not a report capture.')
   return path
+}
+
+/** A file written by `stashBytes` (or a capture), checked so other paths cannot be passed in. */
+export function stashedFile(path: string): string {
+  return own(resolve(path))
 }
 
 export async function captureWindow(): Promise<{ path: string; dataUrl: string }> {

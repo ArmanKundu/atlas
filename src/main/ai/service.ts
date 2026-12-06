@@ -715,6 +715,7 @@ export class AiService {
     task: CompleteTask,
     prompt: string,
     subjectId: string | null,
+    files: string[] = [],
   ): Promise<{ text: string; provider: string; model: string | null }> {
     const system =
       task === 'title'
@@ -726,10 +727,16 @@ export class AiService {
         system,
         messages: [{ role: 'user', content: prompt }],
         signal: AbortSignal.timeout(
-          task === 'exam' ? 360_000 : task === 'exam_outline' ? 120_000 : 180_000,
+          task === 'exam' || task === 'mark_paper' || task === 'transcribe_answers'
+            ? 360_000
+            : task === 'exam_outline'
+              ? 120_000
+              : 180_000,
         ),
         onText: () => undefined,
         maxTokens: task === 'title' ? 200 : undefined,
+        files: files.length ? files : undefined,
+        prefer: files.length ? (id) => files.every((f) => canSeeFiles(id, f)) : undefined,
       })
     } catch (error) {
       const failure = error instanceof AiError ? error : new AiError('unknown')

@@ -17,6 +17,8 @@ import { PaperWorkspace } from '@/routes/PaperWorkspace'
 import { Planner } from '@/routes/Planner'
 import { Questions } from '@/routes/Questions'
 import { PrintExam } from '@/routes/PrintExam'
+import { PrintFeedback } from '@/routes/PrintFeedback'
+import { MarkPaper } from '@/routes/MarkPaper'
 import { Settings } from '@/routes/Settings'
 import { Sit } from '@/routes/Sit'
 import { School } from '@/routes/School'
@@ -47,6 +49,9 @@ function ToHome() {
 const router = createHashRouter([
   // Print layouts render without the app frame; the main process turns them into PDFs.
   { path: '/print/exam/:examId', element: <PrintExam /> },
+  { path: '/print/feedback/:id', element: <PrintFeedback /> },
+  // Typing in (or scanning) the answers to a paper sat by hand, then the AI's feedback sheet.
+  { path: '/mark/:paperId', element: <MarkPaper /> },
   // Sitting an exam takes the whole window: no sidebar, nothing to wander off to.
   { path: '/sit/:paperId', element: <Sit /> },
   // A paper takes the whole window too: three panes need the width.

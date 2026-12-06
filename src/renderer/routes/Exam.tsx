@@ -328,6 +328,14 @@ export function Exam() {
                                 Sit it
                               </Button>
                               <Button
+                                variant="ghost"
+                                size="sm"
+                                title="Type in or scan the answers you wrote, then get them marked with a feedback sheet"
+                                onClick={() => void navigate(`/mark/${paper.id}`)}
+                              >
+                                Mark
+                              </Button>
+                              <Button
                                 variant="secondary"
                                 size="sm"
                                 className="ml-auto"
@@ -378,6 +386,14 @@ export function Exam() {
                               </Button>
                               <Button variant="ghost" size="sm" onClick={() => setSitPaper(paper)}>
                                 Sit it
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                title="Type in or scan the answers you wrote, then get them marked with a feedback sheet"
+                                onClick={() => void navigate(`/mark/${paper.id}`)}
+                              >
+                                Mark
                               </Button>
                               <Button
                                 variant="secondary"

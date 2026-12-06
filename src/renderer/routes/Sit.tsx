@@ -10,7 +10,7 @@ import { useAnnotations } from '@/features/paper/annotations'
 import { isMultipleChoice } from '@/features/paper/data'
 import { PdfPane, type PdfPaneHandle } from '@/features/paper/PdfPane'
 import { questionTitle } from '@/features/questions/data'
-import { changed, db, useLive } from '@/lib/api'
+import { db, useLive } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { call } from '@/lib/ipc'
 
@@ -150,38 +150,30 @@ export function Sit() {
     void call('settings:set', { key, value: next })
   }
 
+  /**
+   * Hands the answers to the marking screen, which marks multiple choice at once and the written
+   * answers with the AI, logs every score and writes the feedback sheet. On a paper-only sitting
+   * the student types (or scans) their handwritten answers in there.
+   */
   const submit = async (): Promise<void> => {
     if (!sitting || !data.data) return
-    const elapsed = Math.round(
-      Math.min(now - sitting.startedAt - sitting.readingMs, sitting.writingMs) / 1000,
-    )
-    let auto = 0
-    for (const q of questions) {
-      const given = sitting.answers[q.id]?.trim()
-      if (!given) continue
-      const mc = isMultipleChoice(q) && q.mc.answer
-      const right = mc ? given.toUpperCase() === q.mc.answer?.toUpperCase() : false
-      if (mc) auto++
-      await db.create('attempts', {
-        questionId: q.id,
-        givenAnswerMd: given,
-        score: mc ? (right ? (q.marks ?? 1) : 0) : null,
-        max: q.marks ?? 1,
-        selfMarked: false,
-        seconds: Math.round(elapsed / Math.max(1, questions.length)),
-      })
-    }
-    await call('settings:set', { key, value: null })
-    changed('stats', 'attempts')
-    toast({
-      title: 'Submitted',
-      description: auto
-        ? `${auto} multiple-choice answers marked. Mark the written ones against the report.`
-        : 'Now mark your answers against the report.',
+    const markKey = `mark.${data.data.paper.id}`
+    const before = ((await call('settings:get', { key: markKey })) as {
+      answers?: Record<string, string>
+      scans?: { path: string; name: string }[]
+    } | null) ?? { answers: {}, scans: [] }
+    await call('settings:set', {
+      key: markKey,
+      value: { answers: { ...before.answers, ...sitting.answers }, scans: before.scans ?? [] },
     })
-    const first =
-      questions.find((q) => sitting.answers[q.id] && !isMultipleChoice(q)) ?? questions[0]
-    void navigate(`/paper/${data.data.paper.id}${first ? `?q=${first.id}&tab=practice` : ''}`)
+    await call('settings:set', { key, value: null })
+    toast({
+      title: 'Pens down',
+      description: sitting.paperOnly
+        ? 'Type in or scan what you wrote, then mark it for your feedback sheet.'
+        : 'Check your answers, then mark it for your feedback sheet.',
+    })
+    void navigate(`/mark/${data.data.paper.id}`, { replace: true })
   }
 
   if (!data.data || !sitting)

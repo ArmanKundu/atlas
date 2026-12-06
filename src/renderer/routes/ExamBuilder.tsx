@@ -595,10 +595,10 @@ export function ExamBuilder() {
     })
   })
 
-  const toPaper = useAction(async () => {
+  const toPaper = useAction(async (where: 'paper' | 'mark' = 'paper') => {
     if (!active) return
     const { paperId } = await call('exam:toPaper', { examId: active.id })
-    void navigate(`/paper/${paperId}`)
+    void navigate(where === 'mark' ? `/mark/${paperId}` : `/paper/${paperId}`)
   })
 
   const activeSubject = subjects.find((s) => s.id === active?.subjectId)
@@ -1130,10 +1130,18 @@ export function ExamBuilder() {
                 </Button>
                 <Button
                   size="sm"
+                  disabled={toPaper.pending}
+                  title="Sat it on paper? Type in or scan your answers for marking and a feedback sheet"
+                  onClick={() => void toPaper.run('mark')}
+                >
+                  Mark my answers
+                </Button>
+                <Button
+                  size="sm"
                   variant="primary"
                   disabled={toPaper.pending}
                   icon={<BookOpen className="size-3.5" aria-hidden />}
-                  onClick={() => void toPaper.run()}
+                  onClick={() => void toPaper.run('paper')}
                 >
                   {toPaper.pending ? 'Preparing…' : 'Sit or mark it'}
                 </Button>
