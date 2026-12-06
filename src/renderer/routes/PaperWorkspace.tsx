@@ -8,6 +8,7 @@ import {
   Loader2,
   PanelRight,
   Sparkles,
+  Trash2,
 } from 'lucide-react'
 import type { Answer, Attempt, Paper, Question, Region, Source, Topic } from '@shared/models'
 import { Button, IconButton } from '@/design/Button'
@@ -111,7 +112,7 @@ export function PaperWorkspace() {
   const paper = data.data?.paper ?? null
   const subject = subjects.find((s) => s.id === paper?.subjectId)
 
-  const [mine] = useSetting<Record<string, string>>('paper.mine', {})
+  const [mine, setMine] = useSetting<Record<string, string>>('paper.mine', {})
   const narrow = useNarrow()
   const [navSetting, setNavSetting] = useSetting<boolean>(
     `paper.nav.${paper?.subjectId ?? 'none'}`,
@@ -456,6 +457,20 @@ export function PaperWorkspace() {
     else if (found) select(found, false)
   }
 
+  /** Detaches the written work from this paper and moves its PDF to the bin. */
+  const removeMine = async (): Promise<void> => {
+    const id = mine[paper.id]
+    if (!id) return
+    const name = sources.find((s) => s.id === id)?.title ?? 'this file'
+    if (!window.confirm(`Remove “${name}” from this paper? The original paper is not touched.`))
+      return
+    const rest = Object.fromEntries(Object.entries(mine).filter(([k]) => k !== paper.id))
+    setMine(rest)
+    if (!Object.values(rest).includes(id)) await db.remove('sources', id)
+    setParam({ view: null })
+    toast({ title: 'Removed your paper', tone: 'success' })
+  }
+
   const viewOptions = VIEWS.map((v, i) => ({ value: v, label: `${VIEW_LABEL[v]} ${i + 1}` }))
   const splitSource =
     paper.reportSourceId && view !== 'report' ? paper.reportSourceId : paper.paperSourceId
@@ -499,6 +514,13 @@ export function PaperWorkspace() {
         <div className={cn('mx-auto', narrow && 'min-w-0 overflow-x-auto')}>
           <Segmented label="Document" value={view} onChange={setView} options={viewOptions} />
         </div>
+        {view === 'mine' && mine[paper.id] ? (
+          <Tooltip label="Remove my paper">
+            <IconButton label="Remove my paper" onClick={() => void removeMine()}>
+              <Trash2 className="size-4" />
+            </IconButton>
+          </Tooltip>
+        ) : null}
         <Tooltip label="Previous question" shortcut="[">
           <IconButton label="Previous question" disabled={index <= 0} onClick={() => step(-1)}>
             <ChevronLeft className="size-4" />
