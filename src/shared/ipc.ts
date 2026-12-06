@@ -277,6 +277,14 @@ export const ipcContract = {
     request: z.object({ subjectKey: z.string().max(40) }),
     response: QuestionBankSchema,
   },
+  'vcaa:fillAi': {
+    request: z.object({
+      id: z.string().uuid(),
+      field: z.enum(['options_md', 'model_md']),
+      text: z.string().min(1).max(20_000),
+    }),
+    response: z.object({ saved: z.boolean() }),
+  },
   'vcaa:addTopics': {
     request: z.object({ subjectId: id }),
     response: z.object({ added: z.number(), state: CourseTopicsSchema.shape.state }),

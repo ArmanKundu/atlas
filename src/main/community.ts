@@ -1502,7 +1502,7 @@ export class CommunityLibrary {
       const { data, error } = await sb
         .from('vcaa_questions')
         .select(
-          'id, year, sitting, exam_no, section, number, qtype, marks, stem, stem_md, answer, options, regions, mc_pct, parts, report_md, sample_md, average, full_pct, score, difficulty, difficulty_source, topics, keywords',
+          'id, year, sitting, exam_no, section, number, qtype, marks, stem, stem_md, answer, options, regions, mc_pct, parts, report_md, sample_md, options_md, model_md, average, full_pct, score, difficulty, difficulty_source, topics, keywords',
         )
         .eq('subject', subject)
         .order('year', { ascending: false })
@@ -1537,6 +1537,8 @@ export class CommunityLibrary {
         parts: Array.isArray(r['parts']) ? r['parts'] : [],
         reportMd: r['report_md'] ?? null,
         sampleMd: r['sample_md'] ?? null,
+        optionsMd: r['options_md'] ?? null,
+        modelMd: r['model_md'] ?? null,
         average: (r['average'] ?? null) === null ? null : Number(r['average']),
         fullPct: (r['full_pct'] ?? null) === null ? null : Number(r['full_pct']),
         score: (r['score'] ?? null) === null ? null : Number(r['score']),
@@ -1549,6 +1551,26 @@ export class CommunityLibrary {
     })
     this.bank.set(subject, { at: Date.now(), questions })
     return { state: 'ready', questions }
+  }
+
+  /**
+   * Keeps AI writing for a past question for every approved account: fills the shared copy only
+   * when it is still empty, then forgets the cached bank so the next read has it.
+   */
+  async fillBankAi(input: {
+    id: string
+    field: 'options_md' | 'model_md'
+    text: string
+  }): Promise<{ saved: boolean }> {
+    await this.userId()
+    const { data, error } = await this.supabase().rpc('vcaa_fill_ai', {
+      qid: input.id,
+      field: input.field,
+      body: input.text,
+    })
+    if (error) throw friendly(error, 'Could not share that explanation.')
+    this.bank.clear()
+    return { saved: data === true }
   }
 
   /** A subject's topics from its study design, shared by every approved account. */

@@ -1114,3 +1114,25 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
   "0 questions" when papers were not imported. Forgiving search (prefixes, one typo,
   `src/shared/fuzzy.ts`), "2019 B4"-style references, difficulty flames, type and sitting
   switches, topic chips and a live "students on full marks" range.
+
+## D-084 Explanations written once, shared with everyone; papers fixed and shown as a gallery (2026-12-06)
+
+- **Shared, not per student.** "Every option explained" and the "AI model answer" live in the
+  shared bank (`vcaa_questions.options_md`, `model_md`; the full-mark `sample_md` from stage B
+  doubles as the model answer for written questions). The paper view shows the shared copy first,
+  marked "Shared · written once for everyone". When a student asks for one that is missing,
+  their copy is saved back through `vcaa_fill_ai`, which only fills an empty field. So the
+  library grows as people study, and nobody pays for the same explanation twice.
+- **Backfilled where it matters.** `scripts/vcaa/stage-c.mjs` pre-writes the option explanations
+  for every transcribed multiple-choice question (Chemistry first). "Explain in more depth" stays
+  a per-student button for when the short version is not enough.
+- **Copies of papers.** The paper sync read the page's cached list, which still held the previous
+  subject's papers, so each switch of subject copied every paper again (11 copies of each
+  Chemistry paper). It now reads fresh and removes extra copies of the same official file.
+- **New VCAA papers arrive by themselves.** The library list adds anything new without the
+  "Add all" tap; the button stays only when automatic adding is turned off.
+- **Find a question** opens the question as printed (a crop of the paper) or typed out, and can
+  be answered there with the same marking as the paper view; "Save my score" decides whether it
+  counts. Full-marks filtering is five plain choices instead of a two-thumb slider.
+- **Papers as a gallery** of front covers (drawn as they scroll into view), with a list view, and
+  one search box for exams ("2023 NHT") and questions ("titration").

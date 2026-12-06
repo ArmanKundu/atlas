@@ -5,6 +5,7 @@ import { Button } from '@/design/Button'
 import { Markdown } from '@/design/Markdown'
 import { Segmented } from '@/design/Segmented'
 import { useToast } from '@/design/Toast'
+import { shareBankAi, useBankQuestion } from '@/features/exam/bank'
 import { RegionImage } from '@/features/questions/RegionImage'
 import { call } from '@/lib/ipc'
 import { cn } from '@/lib/cn'
@@ -20,6 +21,8 @@ function AiCard({
   prompt,
   cta,
   empty,
+  shared,
+  onWritten,
 }: {
   title: string
   settingKey: string
@@ -27,8 +30,13 @@ function AiCard({
   prompt: string
   cta: string
   empty?: string
+  /** Written once for everyone and kept in the shared question bank; shown first. */
+  shared?: string | null
+  /** Called with new writing so it can be shared with everyone. */
+  onWritten?: (text: string) => void
 }) {
-  const [text, setText] = useSetting<string | null>(settingKey, null)
+  const [own, setText] = useSetting<string | null>(settingKey, null)
+  const text = own ?? shared ?? null
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const run = async (): Promise<void> => {
@@ -37,6 +45,7 @@ function AiCard({
     try {
       const res = await call('ai:complete', { task, prompt })
       setText(res.text)
+      onWritten?.(res.text)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The AI could not answer.')
     } finally {
@@ -48,6 +57,9 @@ function AiCard({
       <p className="mb-1.5 flex items-center gap-1.5 text-2xs font-semibold text-ink-2">
         <Sparkles className="size-3.5 text-blue" aria-hidden />
         {title}
+        {!own && shared ? (
+          <span className="ml-auto font-normal text-ink-3">Shared · written once for everyone</span>
+        ) : null}
       </p>
       {text ? (
         <Markdown>{text}</Markdown>
@@ -153,6 +165,7 @@ function Solution({
   answers: Answer[]
   onOpenReport?: () => void
 }) {
+  const bankQ = useBankQuestion(paper, question)
   const [reportView, setReportView] = useState<'image' | 'text'>('image')
   const ctx = questionContext(question, paper, answers)
   const solution = answers.find((a) => a.kind === 'official_solution')
@@ -236,7 +249,21 @@ function Solution({
               task="explain_options"
               prompt={ctx}
               cta="Explain every option"
+              shared={bankQ?.optionsMd}
+              onWritten={(text) => void shareBankAi(bankQ, 'options_md', text)}
             />
+            {bankQ?.optionsMd ? (
+              <div className="mt-2">
+                <AiCard
+                  title="In more depth"
+                  settingKey={`ai.optionsDeep.${question.id}`}
+                  task="explain_options"
+                  prompt={`${ctx}\n\nGo into more depth than a short explanation: for each option, the exact misconception that leads a student to choose it, the chemistry or maths that rules it in or out, and a quick check a student can use in the exam.`}
+                  cta="Explain in more depth"
+                  empty="Want more? Atlas can go through each option step by step."
+                />
+              </div>
+            ) : null}
           </div>
         </>
       ) : (
@@ -302,8 +329,8 @@ function Solution({
             <p className="mb-1.5 flex items-center justify-between text-2xs font-semibold text-ink-2">
               Full-mark sample response <span className="font-normal text-ink-3">AI-written</span>
             </p>
-            {question.sampleMd ? (
-              <Markdown>{question.sampleMd}</Markdown>
+            {question.sampleMd || bankQ?.sampleMd ? (
+              <Markdown>{question.sampleMd || bankQ?.sampleMd || ''}</Markdown>
             ) : (
               <AiCard
                 title="Sample response"
@@ -331,6 +358,8 @@ function Solution({
         task="model_answer"
         prompt={ctx}
         cta="Write a model answer"
+        shared={bankQ?.modelMd ?? (isMultipleChoice(question) ? null : bankQ?.sampleMd)}
+        onWritten={(text) => void shareBankAi(bankQ, 'model_md', text)}
       />
       {question.reportMistakes.length ? (
         <div>

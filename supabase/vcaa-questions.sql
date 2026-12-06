@@ -57,3 +57,33 @@ create index vcaa_questions_search on public.vcaa_questions using gin (search);
 alter table public.vcaa_questions enable row level security;
 create policy "approved accounts read vcaa questions" on public.vcaa_questions
   for select using (public.has_access());
+
+-- Explanations written once and shared with every approved account (D-084): each option of a
+-- multiple-choice question explained, and an AI model answer. The app fills an empty one after
+-- a student asks for it; it never overwrites one that is there.
+alter table public.vcaa_questions add column if not exists options_md text;
+alter table public.vcaa_questions add column if not exists model_md text;
+
+create or replace function public.vcaa_fill_ai(qid uuid, field text, body text)
+returns boolean
+language plpgsql security definer set search_path = ''
+as $$
+declare done int;
+begin
+  if not public.has_access() then return false; end if;
+  if body is null or length(body) < 20 or length(body) > 20000 then return false; end if;
+  if field = 'options_md' then
+    update public.vcaa_questions set options_md = body, updated_at = now()
+      where id = qid and options_md is null and qtype = 'mc';
+  elsif field = 'model_md' then
+    update public.vcaa_questions set model_md = body, updated_at = now()
+      where id = qid and model_md is null;
+  else
+    return false;
+  end if;
+  get diagnostics done = row_count;
+  return done > 0;
+end $$;
+
+revoke all on function public.vcaa_fill_ai(uuid, text, text) from public, anon;
+grant execute on function public.vcaa_fill_ai(uuid, text, text) to authenticated;

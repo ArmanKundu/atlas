@@ -252,6 +252,9 @@ export const BankQuestionSchema = z.object({
   ),
   reportMd: z.string().nullable(),
   sampleMd: z.string().nullable(),
+  /** Shared AI writing, done once for everyone: each option explained, and a model answer. */
+  optionsMd: z.string().nullable().default(null),
+  modelMd: z.string().nullable().default(null),
   /** State average as % of the marks, and % of students on full marks. */
   average: z.number().nullable(),
   fullPct: z.number().nullable(),
