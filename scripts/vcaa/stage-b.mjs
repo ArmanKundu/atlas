@@ -167,7 +167,7 @@ function runClaude(prompt) {
       ],
       { cwd: cache, stdio: ['pipe', 'pipe', 'pipe'] },
     )
-    let out
+    let out = ''
     let err = ''
     child.stdout.on('data', (d) => (out += d))
     child.stderr.on('data', (d) => (err += d))
