@@ -82,7 +82,18 @@ interface Indexed {
  * forgiving search, topic and difficulty chips, and a slider for how many students got full
  * marks. Difficulty comes from the examiner report's statistics (see scripts/vcaa/difficulty.mjs).
  */
-export function QuestionBank({ subject, papers }: { subject: Subject; papers: Paper[] }) {
+export function QuestionBank({
+  subject,
+  papers,
+  query: outerQuery,
+  onQuery,
+}: {
+  subject: Subject
+  papers: Paper[]
+  /** When the page has one search box for papers and questions, it owns the text. */
+  query?: string
+  onQuery?: (text: string) => void
+}) {
   const navigate = useNavigate()
   const key = subjectKeyFor(subject.name)
   const bank = useLive(
@@ -90,7 +101,9 @@ export function QuestionBank({ subject, papers }: { subject: Subject; papers: Pa
     async () => (key ? call('vcaa:questions', { subjectKey: key }) : null),
     [key],
   )
-  const [query, setQuery] = useState('')
+  const [ownQuery, setOwnQuery] = useState('')
+  const query = outerQuery ?? ownQuery
+  const setQuery = onQuery ?? setOwnQuery
   const deferred = useDeferredValue(query)
   const [topics, setTopics] = useState<string[]>([])
   const [levels, setLevels] = useState<Difficulty[]>([])
@@ -208,32 +221,34 @@ export function QuestionBank({ subject, papers }: { subject: Subject; papers: Pa
                 : ''}
         </span>
       </div>
-      <div className="relative">
-        <Search
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3"
-          aria-hidden
-        />
-        <input
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value)
-            setShown(30)
-          }}
-          aria-label="Find a question"
-          placeholder={'Any words, even misspelt: "integration area", "titration", "2019 B4"…'}
-          className="h-10 w-full rounded-lg bg-surface pr-9 pl-9 text-[0.9375rem] text-ink ring-1 ring-line outline-none ring-inset placeholder:text-ink-3 focus:ring-2 focus:ring-blue"
-        />
-        {query ? (
-          <button
-            type="button"
-            aria-label="Clear search"
-            onClick={() => setQuery('')}
-            className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-ink-3 hover:bg-hover"
-          >
-            <X className="size-4" />
-          </button>
-        ) : null}
-      </div>
+      {outerQuery === undefined ? (
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3"
+            aria-hidden
+          />
+          <input
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value)
+              setShown(30)
+            }}
+            aria-label="Find a question"
+            placeholder={'Any words, even misspelt: "integration area", "titration", "2019 B4"…'}
+            className="h-10 w-full rounded-lg bg-surface pr-9 pl-9 text-[0.9375rem] text-ink ring-1 ring-line outline-none ring-inset placeholder:text-ink-3 focus:ring-2 focus:ring-blue"
+          />
+          {query ? (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setQuery('')}
+              className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-ink-3 hover:bg-hover"
+            >
+              <X className="size-4" />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {(Object.keys(HEAT) as Difficulty[]).map((d) => {

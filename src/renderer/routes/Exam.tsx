@@ -6,19 +6,23 @@ import {
   FilePlus2,
   FolderSearch,
   Layers,
+  Search,
   Shuffle,
   Upload,
+  X,
 } from 'lucide-react'
-import type { Attempt, Paper, Question, Source } from '@shared/models'
+import type { Attempt, Paper, Question, Region, Source } from '@shared/models'
 import { PAPER_GROUPS } from '@shared/models'
 import { Button } from '@/design/Button'
 import { Dialog } from '@/design/Dialog'
 import { Field, Select, SubjectDot } from '@/design/Form'
+import { Segmented } from '@/design/Segmented'
 import { EmptyState, SkeletonList } from '@/design/States'
 import { useToast } from '@/design/Toast'
 import { GROUP_LABEL, paperScore, structureLine, syncPapers } from '@/features/paper/data'
 import { SitSetup } from '@/features/paper/SitSetup'
 import { QuestionBank } from '@/features/exam/QuestionBank'
+import { RegionImage } from '@/features/questions/RegionImage'
 import { VcaaLibrary } from '@/features/exam/VcaaLibrary'
 import { db, useLive } from '@/lib/api'
 import { useSubjects } from '@/lib/app-state'
@@ -58,6 +62,8 @@ export function Exam() {
   const [collapsed, setCollapsed] = useSetting<string[]>('exam.collapsed', ['earlier'])
   const [sitPaper, setSitPaper] = useState<Paper | null>(null)
   const [adding, setAdding] = useState(false)
+  const [layout, setLayout] = useSetting<'gallery' | 'list'>('exam.layout', 'gallery')
+  const [search, setSearch] = useState('')
   const synced = useRef<string | null>(null)
 
   // Turn exam files in the library into papers, paired with their reports.
@@ -93,9 +99,10 @@ export function Exam() {
     )
   }
 
+  const paperFilter = paperQuery(search)
   const groups = PAPER_GROUPS.map((group) => ({
     group,
-    items: papers.filter((p) => p.grp === group),
+    items: papers.filter((p) => p.grp === group && (!paperFilter || paperFilter(p))),
   })).filter((g) => g.items.length)
   const cards = [
     {
@@ -183,11 +190,44 @@ export function Exam() {
         </nav>
 
         <section className="mb-10">
-          <div className="mb-3 flex items-baseline justify-between">
+          <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="text-[1.0625rem] font-semibold text-ink">{subject.name} papers</h2>
-            <span className="text-2xs text-ink-3">
-              Official papers are kept apart from edited copies
-            </span>
+            <Segmented
+              label="Show papers as"
+              value={layout}
+              onChange={setLayout}
+              options={[
+                {
+                  value: 'gallery',
+                  label: 'Gallery',
+                },
+                { value: 'list', label: 'List' },
+              ]}
+              className="h-7"
+            />
+          </div>
+          <div className="relative mb-4">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3"
+              aria-hidden
+            />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              aria-label="Search exams and questions"
+              placeholder={'Search exams and questions: "2023", "NHT", "titration", "2019 B4"…'}
+              className="h-10 w-full rounded-lg bg-surface pr-9 pl-9 text-[0.9375rem] text-ink ring-1 ring-line outline-none ring-inset placeholder:text-ink-3 focus:ring-2 focus:ring-blue"
+            />
+            {search ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearch('')}
+                className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-ink-3 hover:bg-hover"
+              >
+                <X className="size-4" />
+              </button>
+            ) : null}
           </div>
           {data.loading && !data.data ? <SkeletonList rows={4} /> : null}
           {data.data && groups.length === 0 ? (
@@ -234,7 +274,64 @@ export function Exam() {
                     <span className="font-medium text-ink">{GROUP_LABEL[group]}</span>
                     <span className="text-ink-3 tabular-nums">{items.length}</span>
                   </button>
-                  {closed ? null : (
+                  {closed ? null : layout === 'gallery' ? (
+                    <ul className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                      {items.map((paper) => {
+                        const qs = questionsOf(paper)
+                        const best = paperScore(qs, data.data?.attempts ?? [])
+                        const source = sourceById.get(paper.paperSourceId)
+                        return (
+                          <li
+                            key={paper.id}
+                            className="flex flex-col overflow-hidden rounded-xl ring-1 ring-line ring-inset"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => void navigate(`/paper/${paper.id}`)}
+                              aria-label={`Open ${paper.title}`}
+                              className="block border-b border-line bg-sunken p-3 hover:bg-hover"
+                            >
+                              <Cover sourceId={paper.paperSourceId} />
+                            </button>
+                            <div className="flex flex-1 flex-col gap-0.5 px-3 pt-2.5">
+                              <span className="font-medium text-ink">{paper.title}</span>
+                              <span className="text-2xs text-ink-3">
+                                {structureLine(paper, qs, source?.pageCount ?? null)}
+                              </span>
+                              {best ? (
+                                <span className="text-2xs text-ink-3 tabular-nums">
+                                  best {best.score}/{best.max}
+                                </span>
+                              ) : null}
+                            </div>
+                            <div className="flex items-center gap-1 px-2 pt-1.5 pb-2.5">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={!paper.reportSourceId}
+                                onClick={() =>
+                                  void navigate(`/paper/${paper.id}?view=report&nav=1`)
+                                }
+                              >
+                                Report
+                              </Button>
+                              <Button variant="ghost" size="sm" onClick={() => setSitPaper(paper)}>
+                                Sit it
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                className="ml-auto"
+                                onClick={() => void navigate(`/paper/${paper.id}`)}
+                              >
+                                Open
+                              </Button>
+                            </div>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  ) : (
                     <ul className="mt-1 divide-y divide-line rounded-xl ring-1 ring-line ring-inset">
                       {items.map((paper) => {
                         const qs = questionsOf(paper)
@@ -292,7 +389,7 @@ export function Exam() {
           </div>
         </section>
 
-        <QuestionBank subject={subject} papers={papers} />
+        <QuestionBank subject={subject} papers={papers} query={search} onQuery={setSearch} />
 
         <section className="mb-10">
           <h2 className="mb-3 text-[1.0625rem] font-semibold text-ink">More practice</h2>
@@ -468,4 +565,55 @@ function AddPaperDialog({
       )}
     </Dialog>
   )
+}
+
+const COVER: Region[] = [{ page: 1, x: 0, y: 0, w: 1, h: 1 }]
+
+/** A paper's front page, drawn only once it scrolls into view. */
+function Cover({ sourceId }: { sourceId: string | null }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [seen, setSeen] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || seen) return
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setSeen(true)
+      },
+      { rootMargin: '300px' },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [seen])
+  return (
+    <div
+      ref={ref}
+      className="aspect-[1/1.414] w-full overflow-hidden rounded-sm bg-white shadow-sm"
+    >
+      {seen && sourceId ? <RegionImage sourceId={sourceId} regions={COVER} width={220} /> : null}
+    </div>
+  )
+}
+
+/**
+ * Narrows the papers when the search is about papers ("2023", "NHT", "exam 1"); null when it
+ * is about question content, which only Find a question answers.
+ */
+function paperQuery(text: string): ((p: Paper) => boolean) | null {
+  const t = text.trim().toLowerCase()
+  if (!t) return null
+  const words = t.split(/\s+/)
+  const paperish = words.every((w) =>
+    /^(20\d\d|19\d\d|nht|exam|e?[12]|vcaa|november|main)$/.test(w),
+  )
+  if (!paperish) return null
+  const year = /\b((?:19|20)\d\d)\b/.exec(t)?.[1]
+  const nht = words.includes('nht')
+  const main = words.includes('november') || words.includes('main')
+  const exam = /\b(?:exam\s*|e)([12])\b/.exec(t)?.[1]
+  return (p) =>
+    (!year || p.year === Number(year)) &&
+    (!nht || p.sitting === 'nht') &&
+    (!main || p.sitting !== 'nht') &&
+    (!exam || p.exam === exam)
 }
