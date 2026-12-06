@@ -430,6 +430,12 @@ export function registerDataHandlers(deps: DataHandlerDeps): void {
     return { path: picked.filePath, online }
   })
 
+  registry.handle('exam:previewPdf', async ({ examId, variant }) => {
+    if (!db().get('exams_generated', examId))
+      throw new AtlasError('not_found', 'That exam no longer exists.')
+    return new Uint8Array(await deps.printRoute(`/print/exam/${examId}?variant=${variant}`))
+  })
+
   registry.handle('exam:toPaper', async ({ examId }) => {
     const exam = db().get('exams_generated', examId)
     if (!exam) throw new AtlasError('not_found', 'That exam no longer exists.')

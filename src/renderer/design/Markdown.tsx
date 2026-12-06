@@ -7,6 +7,7 @@ import remarkMath from 'remark-math'
 import 'katex/dist/katex.min.css'
 // Chemistry notation: \\ce{H2SO4}, reaction arrows and state symbols.
 import 'katex/dist/contrib/mhchem.mjs'
+import { wrapBareChem } from '@shared/bare-chem'
 import { CALLOUTS, readCallout, type CalloutKind } from '@shared/house-style'
 import { cn } from '@/lib/cn'
 import { EnergyBlock } from './EnergyBlock'
@@ -110,7 +111,7 @@ const DEFAULT_BLOCKS: Record<string, (code: string) => ReactNode> = {
 /** Models often write \( \) and \[ \]; remark-math reads $ and $$. */
 function normaliseMath(source: string): string {
   return (
-    source
+    wrapBareChem(source)
       .replace(/\\\[([\s\S]*?)\\\]/g, (_, body: string) => `$$${body}$$`)
       .replace(/\\\(([\s\S]*?)\\\)/g, (_, body: string) => `$${body}$`)
       // A one-line $$...$$ (also inside a box) becomes its own display block, centred.

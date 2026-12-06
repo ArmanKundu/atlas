@@ -147,8 +147,10 @@ function Part({ chunk, kind, space = true }: { chunk: ExamChunk; kind: string; s
         <Markdown blocks={EXAM_BLOCKS}>{chunk.markdown}</Markdown>
       </div>
     ) : null
+  // Sub-parts (i., ii.) sit indented under their letter, as on the real paper.
+  const sub = chunk.label && /^[ivx]+\.$/.test(chunk.label) ? ' exam-part-sub' : ''
   return (
-    <div className={chunk.label ? 'exam-part' : 'exam-part exam-part-plain'}>
+    <div className={chunk.label ? `exam-part${sub}` : 'exam-part exam-part-plain'}>
       {chunk.label ? <div className="exam-part-label">{chunk.label}</div> : null}
       <div className="exam-part-main">
         <div className="exam-part-row">
@@ -684,6 +686,25 @@ export function ExamPaper({
 }: ExamPaperProps) {
   const exam = useMemo(() => parseExam(bodyMd), [bodyMd])
   const paper = useMemo(() => (paperMd ? parseExam(paperMd) : null), [paperMd])
+  const paperRef = useRef<HTMLElement>(null)
+  // Multiple-choice options ("**A.** text") get a hanging indent, as on the real paper: a line
+  // that wraps lines up under the option's text, not under its letter.
+  useLayoutEffect(() => {
+    const root = paperRef.current
+    if (!root) return
+    for (const p of root.querySelectorAll<HTMLParagraphElement>('.exam-question p')) {
+      const first = p.firstChild
+      const isOption =
+        first instanceof HTMLElement &&
+        first.tagName === 'STRONG' &&
+        /^\(?[A-E][.)]$/.test((first.textContent ?? '').trim())
+      p.classList.toggle('exam-option', isOption)
+      // The letter's column is the gap; spaces written after it would push the text further.
+      const next = first?.nextSibling
+      if (isOption && next?.nodeType === Node.TEXT_NODE && next.textContent)
+        next.textContent = next.textContent.replace(/^[\s\u00a0\u2002-\u200b]+/, '')
+    }
+  }, [bodyMd, paperMd])
   const name = studentName?.trim() || ''
   const kind = answerKind(format, subjectKind)
   const now = new Date()
@@ -778,7 +799,7 @@ export function ExamPaper({
       ]
 
   return (
-    <article className="exam-paper">
+    <article className="exam-paper" ref={paperRef}>
       <style>{printCss(header)}</style>
       <div className="exam-band" aria-hidden>
         <span>Do not write in this area.</span>

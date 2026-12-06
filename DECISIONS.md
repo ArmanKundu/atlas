@@ -1076,3 +1076,18 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
   builder opens a subject with no topics, Atlas adds the areas for the subject's units as topics,
   dot points as notes. Chosen topics' dot points go into the exam prompt so questions stay on
   the course. The topic text lives only in Supabase, never in this repo.
+
+## D-082 Exam pages in the builder, clean PDFs (2026-12-06)
+
+- **Pages, not one long sheet.** The builder previews a paper as the PDF it prints: the print
+  route is laid out in a hidden window (`exam:previewPdf`) and each A4 page is drawn on its own
+  sheet with a gap and "Page n of N" under it, so page breaks, running headers and answer lines
+  look exactly as printed. The long HTML sheet shows while the pages are laid out, and if that
+  fails.
+- **White paper in every theme.** Print routes get `html.atlas-print` (light colour scheme,
+  white canvas). In dark mode Chromium had painted the page margins dark, which printed as black
+  borders around every page after the cover.
+- **Bare chemistry renders.** A `\ce{…}` or `\pu{…}` written outside dollar signs is wrapped
+  before KaTeX sees it (`src/shared/bare-chem.ts`).
+- **Closer to the real paper.** Multiple-choice options have a hanging indent under their text;
+  sub-parts (i., ii.) are indented under their letter; the suggested-time pill is screen-only.

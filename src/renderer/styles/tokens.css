@@ -101,6 +101,15 @@
   color-scheme: dark;
 }
 
+/* Print views are white paper in every theme (see main.tsx). */
+html.atlas-print {
+  color-scheme: light !important;
+  background: #fff !important;
+}
+html.atlas-print body {
+  background: #fff !important;
+}
+
 /* macOS: the window is see-through so the sidebar shows the system material. */
 .atlas-vibrant body {
   background: transparent;

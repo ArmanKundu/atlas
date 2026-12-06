@@ -11,9 +11,15 @@ import { App } from './shell/App'
 const buddy = window.location.hash.startsWith('#/buddy')
 if (buddy) document.documentElement.classList.add('atlas-buddy')
 
+// A print view (exam PDF) is always plain white paper, whatever the app's theme: in a dark
+// colour scheme Chromium paints the page margins dark, which printed as black borders.
+const print = window.location.hash.startsWith('#/print')
+if (print) document.documentElement.classList.add('atlas-print')
+
 // The Mac app draws its sidebar on the system's translucent material.
 if (
   !buddy &&
+  !print &&
   window.atlas?.platform === 'darwin' &&
   !document.documentElement.classList.contains('atlas-phone')
 )

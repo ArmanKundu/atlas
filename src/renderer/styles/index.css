@@ -760,6 +760,9 @@
 .exam-part + .exam-part {
   margin-top: 9.5mm;
 }
+.exam-part-sub {
+  margin-left: 7.7mm;
+}
 .exam-part-plain {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -898,6 +901,43 @@
 .exam-crop canvas {
   border-radius: 0 !important;
 }
+/* The builder's preview: each printed page on its own sheet, with a gap and its number. */
+.exam-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 0 8px;
+  margin: 0 -24px;
+  background: var(--atlas-sunken);
+  border-radius: 10px;
+}
+.exam-page {
+  width: calc(100% - 48px);
+}
+.exam-page-sheet {
+  overflow: hidden;
+  background: #fff;
+  border-radius: 2px;
+  box-shadow: var(--atlas-shadow-pop);
+}
+.exam-page-number {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--atlas-ink-3);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+/* Multiple-choice options: the letter in its own column, wrapped lines under the text. */
+.exam-paper p.exam-option {
+  padding-left: 7.7mm;
+  text-indent: -7.7mm;
+}
+.exam-paper p.exam-option > strong:first-child {
+  display: inline-block;
+  width: 7.7mm;
+  text-indent: 0;
+}
 /* On screen the paper sits on the page like a sheet. */
 .exam-sheet {
   margin: 0 auto;
@@ -939,7 +979,8 @@
   .exam-paper {
     padding: 0;
   }
-  .exam-band {
+  .exam-band,
+  .exam-paper .exam-section-time {
     display: none;
   }
   .exam-cover {

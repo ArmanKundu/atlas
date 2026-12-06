@@ -52,6 +52,7 @@ import { UNIT_FOCI, readUnits, type UnitFocus } from '@shared/units'
 import { EmptyState, ErrorState } from '@/design/States'
 import { useToast } from '@/design/Toast'
 import { ExamPaper } from '@/features/exam/ExamPaper'
+import { ExamPages } from '@/features/exam/ExamPages'
 import { useSharedStatus } from '@/features/shared/useSharedStatus'
 import { db, useAction, useLive } from '@/lib/api'
 import { useAppState, useSubjects } from '@/lib/app-state'
@@ -1102,20 +1103,27 @@ export function ExamBuilder() {
                 {error}
               </ErrorState>
             ))}
-            <div className="exam-sheet overflow-hidden rounded-sm">
-              <ExamPaper
-                title={active.title}
-                bodyMd={(tab === 'paper' ? active.bodyMd : active.solutionsMd) ?? ''}
-                subjectName={activeSubject?.name ?? ''}
-                kind={activeSubject?.kind ?? 'other'}
-                colour={activeSubject?.colour}
-                minutes={Number(configOf(active).minutes ?? 60)}
-                solutions={tab === 'solutions'}
-                format={activeFormat}
-                studentName={studentName}
-                paperMd={tab === 'solutions' ? active.bodyMd : null}
-              />
-            </div>
+            <ExamPages
+              examId={active.id}
+              variant={tab}
+              version={active.updatedAt}
+              fallback={
+                <div className="exam-sheet overflow-hidden rounded-sm">
+                  <ExamPaper
+                    title={active.title}
+                    bodyMd={(tab === 'paper' ? active.bodyMd : active.solutionsMd) ?? ''}
+                    subjectName={activeSubject?.name ?? ''}
+                    kind={activeSubject?.kind ?? 'other'}
+                    colour={activeSubject?.colour}
+                    minutes={Number(configOf(active).minutes ?? 60)}
+                    solutions={tab === 'solutions'}
+                    format={activeFormat}
+                    studentName={studentName}
+                    paperMd={tab === 'solutions' ? active.bodyMd : null}
+                  />
+                </div>
+              }
+            />
             <p className="mt-6 border-t border-line pt-3 text-2xs text-ink-3">
               {activeFormat ? `Laid out like the ${formatTitle(activeFormat)} paper. ` : ''}
               Past questions keep their source in the marking guide. New questions are written by

@@ -52,6 +52,7 @@ const DENIED = new Set<string>([
   'localai:download',
   'localai:remove',
   'exam:exportPdf',
+  'exam:previewPdf',
   'companion:start',
   'companion:stop',
   'companion:forget',

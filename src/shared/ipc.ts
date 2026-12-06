@@ -675,6 +675,11 @@ export const ipcContract = {
     /** `online`: the paper and solutions went up for the cover's QR code. */
     response: z.object({ path: z.string(), online: z.boolean().default(false) }).nullable(),
   },
+  /** The exam laid out as its PDF, for the page-by-page preview in the builder. */
+  'exam:previewPdf': {
+    request: z.object({ examId: id, variant: z.enum(['paper', 'solutions']) }),
+    response: z.instanceof(Uint8Array),
+  },
   /** A generated exam with this spec fingerprint already in the Shared library, if any. */
   'exam:findShared': {
     request: z.object({ fingerprint: z.string().regex(/^[0-9a-f]{16}$/) }),
