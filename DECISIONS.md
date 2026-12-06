@@ -1107,8 +1107,8 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
   subject: 2016+ (main and NHT), then back to 2002.
 - **Difficulty formula** (`scripts/vcaa/difficulty.mjs`). Multiple choice: score = % who chose
   the right answer. Written: score = 50 × average/max + 0.5 × % on full marks (parts weighted by
-  marks). Score ≥ 70 is *easy* ("must be able to do"), below 40 is *hard* ("genuinely hard"),
-  in between *medium* ("most will be expected to get"). NHT reports publish no statistics, so
+  marks). Score ≥ 70 is _easy_ ("must be able to do"), below 40 is _hard_ ("genuinely hard"),
+  in between _medium_ ("most will be expected to get"). NHT reports publish no statistics, so
   their difficulty is an AI estimate marked `difficulty_source = 'ai'` and shown as "estimated".
 - **Find a question** reads the bank (`vcaa:questions`) instead of local papers, which fixes
   "0 questions" when papers were not imported. Forgiving search (prefixes, one typo,
