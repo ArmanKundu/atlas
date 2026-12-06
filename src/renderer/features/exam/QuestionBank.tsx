@@ -2,7 +2,7 @@ import { useDeferredValue, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Flame, Search, X } from 'lucide-react'
 import { fuzzyScore, indexWords, type WordIndex } from '@shared/fuzzy'
-import type { Paper, Subject } from '@shared/models'
+import type { Paper, Question, Subject } from '@shared/models'
 import { parseReference, subjectKeyFor } from '@shared/papers'
 import type { BankQuestion } from '@shared/vcaa'
 import { Button } from '@/design/Button'
@@ -10,9 +10,13 @@ import { Dialog } from '@/design/Dialog'
 import { Markdown } from '@/design/Markdown'
 import { Segmented } from '@/design/Segmented'
 import { SkeletonList } from '@/design/States'
-import { useLive } from '@/lib/api'
+import { PracticeTab } from '@/features/paper/PracticeTab'
+import { RegionImage } from '@/features/questions/RegionImage'
+import { useQuestionDetail } from '@/features/questions/data'
+import { db, useLive } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { call } from '@/lib/ipc'
+import { useSetting } from '@/lib/settings'
 
 type Difficulty = 'easy' | 'medium' | 'hard'
 
@@ -33,6 +37,15 @@ function Flames({ difficulty, size = 'size-3.5' }: { difficulty: Difficulty; siz
     </span>
   )
 }
+
+/** Choices for how many students got full marks (for multiple choice, chose the right answer). */
+const FULL_BANDS: { label: string; range: [number, number] }[] = [
+  { label: 'Any %', range: [0, 100] },
+  { label: 'Under 20%', range: [0, 19] },
+  { label: '20–50%', range: [20, 50] },
+  { label: '50–80%', range: [51, 80] },
+  { label: 'Over 80%', range: [81, 100] },
+]
 
 /** "2023 NHT Exam 2 · B4" */
 function bankRef(q: BankQuestion): string {
@@ -324,30 +337,20 @@ export function QuestionBank({ subject, papers }: { subject: Subject; papers: Pa
       ) : null}
 
       <div className="mt-3 flex items-center gap-3 text-2xs text-ink-2">
-        <span className="shrink-0">Students on full marks</span>
-        <input
-          type="range"
-          min={0}
-          max={100}
-          step={5}
-          value={range[0]}
-          aria-label="At least this % of students on full marks"
-          onChange={(e) => setRange([Math.min(Number(e.target.value), range[1]), range[1]])}
-          className="w-28 accent-ink"
+        <Segmented
+          label="Students on full marks"
+          value={`${range[0]}-${range[1]}`}
+          onChange={(v) => {
+            const [lo, hi] = v.split('-').map(Number)
+            setRange([lo ?? 0, hi ?? 100])
+          }}
+          options={FULL_BANDS.map((b) => ({
+            value: `${b.range[0]}-${b.range[1]}`,
+            label: b.label,
+          }))}
+          className="h-7"
         />
-        <input
-          type="range"
-          min={0}
-          max={100}
-          step={5}
-          value={range[1]}
-          aria-label="At most this % of students on full marks"
-          onChange={(e) => setRange([range[0], Math.max(Number(e.target.value), range[0])])}
-          className="w-28 accent-ink"
-        />
-        <span className="w-20 text-ink tabular-nums">
-          {range[0]}–{range[1]}%
-        </span>
+        <span className="text-ink-3">of students on full marks</span>
         {filtering ? (
           <button
             type="button"
@@ -443,6 +446,7 @@ export function QuestionBank({ subject, papers }: { subject: Subject; papers: Pa
       {open ? (
         <BankQuestionDialog
           q={open}
+          subject={subject}
           onClose={() => setOpen(null)}
           paper={openInPaper(open)}
           onOpenPaper={(p) => void navigate(`/paper/${p.id}`)}
@@ -485,25 +489,94 @@ function YearSelect({
   )
 }
 
+/**
+ * The student's own copy of a bank question, so answers and scores save like any other question:
+ * reuses the one already marked on that paper, or makes it from the bank (with the report and the
+ * sample response as answers for self-marking).
+ */
+async function localQuestionFor(
+  q: BankQuestion,
+  paper: Paper,
+  subjectId: string,
+): Promise<Question> {
+  const existing = (await db.list('questions', {
+    where: { sourceId: paper.paperSourceId },
+  })) as Question[]
+  const hit = existing.find(
+    (x) => (x.section ?? '').toUpperCase() === q.section.toUpperCase() && x.number === q.number,
+  )
+  if (hit) return hit
+  const created = (await db.create('questions', {
+    subjectId,
+    sourceId: paper.paperSourceId,
+    year: q.year,
+    section: q.section || null,
+    number: q.number,
+    marks: q.marks,
+    stemMd: q.stem.trim() || `Question ${q.number}`,
+    parts: q.parts.map((p) => ({ part: p.part, marks: p.marks })),
+    regions: q.regions,
+    qtype: q.qtype === 'mc' ? 'mc' : 'written',
+    mc:
+      q.qtype === 'mc'
+        ? {
+            ...(q.answer ? { answer: q.answer } : {}),
+            options: q.options.length ? q.options : ['A', 'B', 'C', 'D'],
+            ...(q.mcPct ? { pct: q.mcPct } : {}),
+          }
+        : {},
+    sampleMd: q.sampleMd,
+  })) as Question
+  if (q.reportMd)
+    await db.create('answers', {
+      questionId: created.id,
+      kind: 'examiner_report',
+      contentMd: q.reportMd,
+      sourceId: paper.reportSourceId,
+    })
+  if (q.sampleMd)
+    await db.create('answers', { questionId: created.id, kind: 'sample', contentMd: q.sampleMd })
+  return created
+}
+
 function BankQuestionDialog({
   q,
+  subject,
   onClose,
   paper,
   onOpenPaper,
 }: {
   q: BankQuestion
+  subject: Subject
   onClose: () => void
   paper: Paper | undefined
   onOpenPaper: (paper: Paper) => void
 }) {
   const [reveal, setReveal] = useState(false)
+  const canCrop = Boolean(paper?.paperSourceId && q.regions.length)
+  const [view, setView] = useState<'paper' | 'typed'>(canCrop ? 'paper' : 'typed')
+  const [local, setLocal] = useState<Question | null>(null)
+  const [starting, setStarting] = useState(false)
+  const [save, setSave] = useSetting<boolean>('bank.saveScores', true)
+  const detail = useQuestionDetail(local?.id ?? null)
   const full = fullMarks(q)
+
+  const answer = async (): Promise<void> => {
+    if (!paper) return
+    setStarting(true)
+    try {
+      setLocal(await localQuestionFor(q, paper, subject.id))
+    } finally {
+      setStarting(false)
+    }
+  }
+
   return (
     <Dialog
       open
       onOpenChange={(o) => (o ? null : onClose())}
       title={`${bankRef(q)}${q.marks ? ` (${q.marks} ${q.marks === 1 ? 'mark' : 'marks'})` : ''}`}
-      width={720}
+      width={760}
       footer={
         <>
           {paper ? (
@@ -511,9 +584,14 @@ function BankQuestionDialog({
               Open the paper
             </Button>
           ) : null}
-          <Button variant="primary" onClick={() => setReveal(!reveal)}>
+          <Button variant="secondary" onClick={() => setReveal(!reveal)}>
             {reveal ? 'Hide answer' : 'Show answer'}
           </Button>
+          {paper && !local ? (
+            <Button variant="primary" disabled={starting} onClick={() => void answer()}>
+              {starting ? 'Getting it ready…' : 'Answer it'}
+            </Button>
+          ) : null}
         </>
       }
     >
@@ -538,11 +616,52 @@ function BankQuestionDialog({
             </span>
           ))}
         </div>
-        {q.transcribed ? (
+
+        {canCrop ? (
+          <Segmented
+            label="Show the question as"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: 'paper', label: 'From the paper' },
+              { value: 'typed', label: 'Typed out' },
+            ]}
+            className="h-7 self-start"
+          />
+        ) : null}
+        {view === 'paper' && canCrop && paper?.paperSourceId ? (
+          <div className="rounded-lg bg-white p-2 ring-1 ring-line ring-inset">
+            <RegionImage sourceId={paper.paperSourceId} regions={q.regions} width={700} />
+          </div>
+        ) : q.transcribed ? (
           <Markdown className="prose-sm">{q.stem}</Markdown>
         ) : (
           <p className="whitespace-pre-wrap text-ink-2">{q.stem}</p>
         )}
+
+        {local && paper ? (
+          <div className="flex flex-col gap-3 rounded-lg p-4 ring-1 ring-line ring-inset">
+            <label className="flex items-center gap-2 self-end text-2xs text-ink-2">
+              <input
+                type="checkbox"
+                checked={save}
+                onChange={(e) => setSave(e.target.checked)}
+                className="size-4 accent-[var(--atlas-blue)]"
+              />
+              Save my score
+            </label>
+            <PracticeTab
+              key={local.id}
+              paper={paper}
+              question={detail.data?.question ?? local}
+              answers={detail.data?.answers ?? []}
+              attempts={detail.data?.attempts ?? []}
+              kind={subject.kind ?? 'other'}
+              save={save}
+            />
+          </div>
+        ) : null}
+
         {reveal ? (
           <div className="flex flex-col gap-3 rounded-lg bg-active p-4">
             {q.answer ? <p className="font-medium text-ink">Answer: {q.answer}</p> : null}

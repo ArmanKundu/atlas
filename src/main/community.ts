@@ -1502,7 +1502,7 @@ export class CommunityLibrary {
       const { data, error } = await sb
         .from('vcaa_questions')
         .select(
-          'id, year, sitting, exam_no, section, number, qtype, marks, stem, stem_md, answer, mc_pct, parts, report_md, sample_md, average, full_pct, score, difficulty, difficulty_source, topics, keywords',
+          'id, year, sitting, exam_no, section, number, qtype, marks, stem, stem_md, answer, options, regions, mc_pct, parts, report_md, sample_md, average, full_pct, score, difficulty, difficulty_source, topics, keywords',
         )
         .eq('subject', subject)
         .order('year', { ascending: false })
@@ -1531,7 +1531,9 @@ export class CommunityLibrary {
         stem: stemMd ?? String(r['stem'] ?? ''),
         transcribed: stemMd !== null,
         answer: r['answer'] ?? null,
+        options: Array.isArray(r['options']) ? r['options'] : [],
         mcPct: r['mc_pct'] ?? null,
+        regions: Array.isArray(r['regions']) ? r['regions'] : [],
         parts: Array.isArray(r['parts']) ? r['parts'] : [],
         reportMd: r['report_md'] ?? null,
         sampleMd: r['sample_md'] ?? null,

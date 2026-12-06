@@ -205,12 +205,15 @@ export function PracticeTab({
   answers,
   attempts,
   kind,
+  save = true,
 }: {
   paper: Paper
   question: Question
   answers: Answer[]
   attempts: Attempt[]
   kind: SubjectKind
+  /** False when the student chose not to keep this score: marking still shows, nothing is saved. */
+  save?: boolean
 }) {
   const toast = useToast()
   const [saved, setSaved] = useSetting<Record<string, string>>(`answer.${question.id}`, {})
@@ -237,6 +240,10 @@ export function PracticeTab({
   const points = markingPoints(question, answers)
 
   const record = async (score: number, how: 'self' | 'ai' | 'auto'): Promise<void> => {
+    if (!save) {
+      toast({ title: `${score} out of ${marks}`, description: 'Not saved to your scores.' })
+      return
+    }
     const attempt = await db.create('attempts', {
       questionId: question.id,
       givenAnswerMd: given || null,

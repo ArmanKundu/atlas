@@ -233,7 +233,15 @@ export const BankQuestionSchema = z.object({
   stem: z.string(),
   transcribed: z.boolean(),
   answer: z.string().nullable(),
+  /** Multiple choice letters, "A"–"D" (or "E"). */
+  options: z.array(z.string()).default([]),
   mcPct: z.record(z.string(), z.number()).nullable(),
+  /** Where the question sits on the paper, as page fractions (for a crop of the original). */
+  regions: z
+    .array(
+      z.object({ page: z.number(), x: z.number(), y: z.number(), w: z.number(), h: z.number() }),
+    )
+    .default([]),
   parts: z.array(
     z.object({
       part: z.string(),
