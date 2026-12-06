@@ -84,6 +84,9 @@ export function QuestionBank({ subject, papers }: { subject: Subject; papers: Pa
   const [kind, setKind] = useState<'all' | 'mc' | 'written'>('all')
   const [sitting, setSitting] = useState<'all' | 'main' | 'nht'>('all')
   const [range, setRange] = useState<[number, number]>([0, 100])
+  const [exam, setExam] = useState<'all' | '1' | '2'>('all')
+  const [years, setYears] = useState<[number, number] | null>(null)
+  const [sort, setSort] = useState<'match' | 'newest' | 'hardest' | 'easiest'>('match')
   const [shown, setShown] = useState(30)
   const [open, setOpen] = useState<BankQuestion | null>(null)
 
@@ -101,6 +104,11 @@ export function QuestionBank({ subject, papers }: { subject: Subject; papers: Pa
     return [...counts.entries()].sort((a, b) => b[1] - a[1])
   }, [indexed])
 
+  const yearSpan = useMemo<[number, number] | null>(() => {
+    const ys = indexed.map(({ q }) => q.year).filter((y): y is number => typeof y === 'number')
+    return ys.length ? [Math.min(...ys), Math.max(...ys)] : null
+  }, [indexed])
+
   const results = useMemo(() => {
     const text = deferred.trim()
     const ref = text ? parseReference(text) : null
@@ -110,6 +118,8 @@ export function QuestionBank({ subject, papers }: { subject: Subject; papers: Pa
       if (kind === 'mc' && q.qtype !== 'mc') continue
       if (kind === 'written' && q.qtype === 'mc') continue
       if (sitting !== 'all' && q.sitting !== sitting) continue
+      if (exam !== 'all' && String(q.examNo ?? '') !== exam) continue
+      if (years && (q.year === null || q.year < years[0] || q.year > years[1])) continue
       if (levels.length && (!q.difficulty || !levels.includes(q.difficulty))) continue
       if (topics.length && !topics.some((t) => q.topics.includes(t))) continue
       if (narrowed) {
@@ -130,8 +140,24 @@ export function QuestionBank({ subject, papers }: { subject: Subject; papers: Pa
       }
       out.push({ q, score })
     }
-    return out.sort((a, b) => b.score - a.score || (b.q.year ?? 0) - (a.q.year ?? 0))
-  }, [indexed, deferred, kind, sitting, levels, topics, range])
+    const newest = (a: BankQuestion, b: BankQuestion) =>
+      (b.year ?? 0) - (a.year ?? 0) ||
+      a.sitting.localeCompare(b.sitting) ||
+      (a.examNo ?? 0) - (b.examNo ?? 0) ||
+      a.section.localeCompare(b.section) ||
+      Number.parseInt(a.number) - Number.parseInt(b.number)
+    // Lower score = fewer students got it = harder; unrated questions go last.
+    const hardness = (q: BankQuestion) => q.score ?? Number.POSITIVE_INFINITY
+    return out.sort((a, b) =>
+      sort === 'newest'
+        ? newest(a.q, b.q)
+        : sort === 'hardest'
+          ? hardness(a.q) - hardness(b.q) || newest(a.q, b.q)
+          : sort === 'easiest'
+            ? (b.q.score ?? -1) - (a.q.score ?? -1) || newest(a.q, b.q)
+            : b.score - a.score || newest(a.q, b.q),
+    )
+  }, [indexed, deferred, kind, sitting, exam, years, sort, levels, topics, range])
 
   if (!key) return null
   const state = bank.data?.state
@@ -142,6 +168,8 @@ export function QuestionBank({ subject, papers }: { subject: Subject; papers: Pa
     levels.length ||
     kind !== 'all' ||
     sitting !== 'all' ||
+    exam !== 'all' ||
+    years !== null ||
     range[0] > 0 ||
     range[1] < 100
 
@@ -238,6 +266,36 @@ export function QuestionBank({ subject, papers }: { subject: Subject; papers: Pa
           ]}
           className="h-7"
         />
+        {subjectHasTwoExams(indexed) ? (
+          <Segmented
+            label="Exam"
+            value={exam}
+            onChange={setExam}
+            options={[
+              { value: 'all', label: 'Both exams' },
+              { value: '1', label: 'Exam 1' },
+              { value: '2', label: 'Exam 2' },
+            ]}
+            className="h-7"
+          />
+        ) : null}
+        {yearSpan ? (
+          <span className="inline-flex items-center gap-1.5 text-2xs text-ink-2">
+            <YearSelect
+              label="From year"
+              value={years?.[0] ?? yearSpan[0]}
+              span={yearSpan}
+              onChange={(y) => setYears([y, Math.max(y, years?.[1] ?? yearSpan[1])])}
+            />
+            to
+            <YearSelect
+              label="To year"
+              value={years?.[1] ?? yearSpan[1]}
+              span={yearSpan}
+              onChange={(y) => setYears([Math.min(y, years?.[0] ?? yearSpan[0]), y])}
+            />
+          </span>
+        ) : null}
       </div>
 
       {topicCounts.length ? (
@@ -300,6 +358,8 @@ export function QuestionBank({ subject, papers }: { subject: Subject; papers: Pa
               setKind('all')
               setSitting('all')
               setRange([0, 100])
+              setExam('all')
+              setYears(null)
             }}
             className="ml-auto text-blue hover:underline"
           >
@@ -313,11 +373,27 @@ export function QuestionBank({ subject, papers }: { subject: Subject; papers: Pa
           <SkeletonList rows={3} />
         </div>
       ) : null}
-      {state === 'ready' && filtering ? (
+      {state === 'ready' ? (
         <>
-          <p className="mt-3 mb-1.5 text-2xs text-ink-3 tabular-nums">
-            {results.length.toLocaleString()} {results.length === 1 ? 'question' : 'questions'}
-          </p>
+          <div className="mt-3 mb-1.5 flex items-center justify-between gap-3">
+            <p className="text-2xs text-ink-3 tabular-nums">
+              {filtering
+                ? `${results.length.toLocaleString()} ${results.length === 1 ? 'question' : 'questions'}`
+                : 'Every question, newest first'}
+            </p>
+            <Segmented
+              label="Sort"
+              value={sort}
+              onChange={setSort}
+              options={[
+                { value: 'match', label: 'Best match' },
+                { value: 'newest', label: 'Newest' },
+                { value: 'hardest', label: 'Hardest' },
+                { value: 'easiest', label: 'Easiest' },
+              ]}
+              className="h-7"
+            />
+          </div>
           <ul className="divide-y divide-line rounded-lg ring-1 ring-line ring-inset">
             {results.length ? (
               results.slice(0, shown).map(({ q }) => {
@@ -336,7 +412,7 @@ export function QuestionBank({ subject, papers }: { subject: Subject; papers: Pa
                         </span>
                       </span>
                       <span className="line-clamp-2 min-w-0 flex-1 text-ink-2">
-                        {snippet(q.stem)}
+                        {snippet(q.stem) || 'Being transcribed…'}
                       </span>
                       <span className="flex w-20 shrink-0 flex-col items-end gap-0.5">
                         {q.difficulty ? <Flames difficulty={q.difficulty} /> : null}
@@ -373,6 +449,39 @@ export function QuestionBank({ subject, papers }: { subject: Subject; papers: Pa
         />
       ) : null}
     </section>
+  )
+}
+
+function subjectHasTwoExams(indexed: Indexed[]): boolean {
+  return indexed.some(({ q }) => q.examNo === 2)
+}
+
+function YearSelect({
+  label,
+  value,
+  span,
+  onChange,
+}: {
+  label: string
+  value: number
+  span: [number, number]
+  onChange: (year: number) => void
+}) {
+  const options: number[] = []
+  for (let y = span[1]; y >= span[0]; y--) options.push(y)
+  return (
+    <select
+      aria-label={label}
+      value={value}
+      onChange={(e) => onChange(Number(e.target.value))}
+      className="h-7 rounded-md bg-surface px-1.5 text-2xs text-ink ring-1 ring-line outline-none ring-inset focus:ring-2 focus:ring-blue"
+    >
+      {options.map((y) => (
+        <option key={y} value={y}>
+          {y}
+        </option>
+      ))}
+    </select>
   )
 }
 
