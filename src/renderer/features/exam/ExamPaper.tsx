@@ -14,6 +14,7 @@ import { sectionLabel, type ExamFormat } from '@shared/vcaa-format'
 import { Markdown } from '@/design/Markdown'
 import { RegionImage } from '@/features/questions/RegionImage'
 import { ExamQr } from './ExamQr'
+import atlasMark from './atlas-mark.png?inline'
 
 export interface ExamPaperProps {
   title: string
@@ -43,8 +44,19 @@ function answerKind(format: ExamFormat | null | undefined, kind: string): string
 }
 
 const STRIP = '#3b3838'
-/** The outer-margin rule and its words: light grey, so a printed paper uses almost no ink there. */
-const MARGIN_INK = '#a6a6a6'
+
+/** The cover band of each subject's current written examination, sampled from the 2025 papers. */
+const SUBJECT_BAND: Record<string, string> = {
+  Accounting: '#62c5c7',
+  Biology: '#6db33f',
+  Chemistry: '#ef3351',
+  English: '#583788',
+  'General Mathematics': '#5d64ab',
+  'Mathematical Methods': '#d97786',
+  'Specialist Mathematics': '#737d8b',
+}
+/** The small "Made with Atlas" mark at the foot of each page. */
+const MARGIN_INK = '#8a8a8a'
 
 const HEAT: Record<Difficulty, { count: number; colour: string }> = {
   easy: { count: 1, colour: '#419b6d' },
@@ -300,11 +312,19 @@ function printCss(header: string): string {
   const text = JSON.stringify(header)
   const head =
     'font: 9pt Arial, Helvetica, sans-serif; color: #000; vertical-align: bottom; padding-bottom: 1.5mm; border-bottom: 0.3mm solid #000; margin-bottom: 4.2mm;'
-  // A hairline and small grey words instead of VCAA's solid strip, so printing costs almost no ink.
+  // The solid strip down the outer edge, full height, with its words in white, as on the paper.
   const strip = (side: 'left' | 'right'): string =>
-    `border-${side === 'right' ? 'left' : 'right'}: 0.25mm solid ${MARGIN_INK}; color: ${MARGIN_INK}; font: 7pt Arial, Helvetica, sans-serif; letter-spacing: 0.3mm; text-align: center; margin-${side === 'right' ? 'left' : 'right'}: 12.4mm;`
+    `background: ${STRIP}; color: #fff; font: bold 11pt Arial, Helvetica, sans-serif; text-align: center; margin-${side === 'right' ? 'left' : 'right'}: 11.6mm;`
   const fill = (side: 'left' | 'right'): string =>
-    `content: ""; border-${side === 'right' ? 'left' : 'right'}: 0.25mm solid ${MARGIN_INK}; margin-${side === 'right' ? 'left' : 'right'}: 12.4mm;`
+    `content: ""; background: ${STRIP}; margin-${side === 'right' ? 'left' : 'right'}: 11.6mm;`
+  const corner = (side: 'left' | 'right'): string =>
+    `content: ""; background: ${STRIP}; margin-${side === 'right' ? 'left' : 'right'}: 11.6mm;`
+  // Atlas's own touch: its mark and name, small and grey, in the bottom inner corner.
+  // Page-margin images print at their own size, so the mark is wrapped in a 3.6 mm SVG.
+  const icon = `data:image/svg+xml;utf8,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3.6mm" height="3.6mm" viewBox="0 0 64 64"><image width="64" height="64" xlink:href="${atlasMark}"/></svg>`,
+  )}`
+  const made = `content: url("${icon}") "  Made with Atlas"; font: 7pt Arial, Helvetica, sans-serif; color: ${MARGIN_INK}; vertical-align: middle;`
   return `@media print {
   @page { size: A4; margin: 19.5mm 12.4mm 15mm 29.6mm; }
   @page :left {
@@ -315,6 +335,9 @@ function printCss(header: string): string {
     @right-middle { content: "Do not write in this area."; writing-mode: vertical-rl; ${strip('right')} }
     @right-top { ${fill('right')} }
     @right-bottom { ${fill('right')} }
+    @top-right-corner { ${corner('right')} }
+    @bottom-right-corner { ${corner('right')} }
+    @bottom-left { ${made} text-align: left; }
   }
   @page :right {
     margin: 19.5mm 12.4mm 15mm 29.6mm;
@@ -324,6 +347,9 @@ function printCss(header: string): string {
     @left-middle { content: "Do not write in this area."; writing-mode: sideways-lr; ${strip('left')} }
     @left-top { ${fill('left')} }
     @left-bottom { ${fill('left')} }
+    @top-left-corner { ${corner('left')} }
+    @bottom-left-corner { ${corner('left')} }
+    @bottom-right { ${made} text-align: right; }
   }
   @page :first {
     margin: 0;
@@ -335,6 +361,7 @@ function printCss(header: string): string {
     @left-bottom { content: none; background: none; }
     @top-left-corner { content: none; background: none; }
     @bottom-left-corner { content: none; background: none; }
+    @bottom-right { content: none; }
   }
 }`
 }
@@ -720,7 +747,9 @@ export function ExamPaper({
     month: 'long',
     year: 'numeric',
   })
-  const band = colour ? `var(--atlas-subject-${colour})` : STRIP
+  const band =
+    SUBJECT_BAND[format?.subject ?? subjectName] ??
+    (colour ? `var(--atlas-subject-${colour})` : STRIP)
   /** Questions sit in a separate book from the answers (Question Book, Task Book). */
   const separate = format?.book === 'question' && !solutions
   const mcBook = format?.book === 'mc'
@@ -843,8 +872,8 @@ export function ExamPaper({
             {format ? 'VCE Practice Examination' : 'Practice Examination'} – {date}
           </p>
           <div className="exam-student">
-            <span>{solutions ? 'Prepared for' : 'Student name'}</span>
-            <b>{name}</b>
+            <span>Student name</span>
+            <b />
           </div>
           <hr />
           {solutions ? (
@@ -931,6 +960,10 @@ export function ExamPaper({
             ? 'Atlas practice exam · not a VCAA examination'
             : `${title}. A practice paper made in Atlas. Not an official examination.`}
         </p>
+        <div className="exam-cover-mark" aria-hidden>
+          <img src={atlasMark} alt="" />
+          <span>Made with Atlas</span>
+        </div>
       </section>
 
       {exam.structured && !solutions ? (
