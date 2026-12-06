@@ -15,28 +15,38 @@ export function useBank(subjectKey: string | null) {
   )
 }
 
+/** The shared bank's copy of a question on an official paper, from a list of bank questions. */
+export function findBankQuestion(
+  bank: readonly BankQuestion[] | undefined,
+  paper: Pick<Paper, 'year' | 'sitting' | 'exam'>,
+  question: Pick<Question, 'number' | 'section'>,
+): BankQuestion | null {
+  if (!bank || !paper.year || !question.number) return null
+  const sitting = paper.sitting === 'nht' ? 'nht' : 'main'
+  const section = (question.section ?? '').toUpperCase()
+  return (
+    bank.find(
+      (q) =>
+        q.year === paper.year &&
+        q.sitting === sitting &&
+        ((paper.exam ?? null) === null ||
+          (q.examNo ?? null) === null ||
+          String(q.examNo) === paper.exam) &&
+        q.section.toUpperCase() === section &&
+        q.number === question.number,
+    ) ?? null
+  )
+}
+
 /** The shared bank's copy of a question on an official paper, if the bank has it. */
 export function useBankQuestion(paper: Paper, question: Question): BankQuestion | null {
   const subjects = useSubjects()
   const subject = subjects.find((s) => s.id === paper.subjectId)
   const bank = useBank(subject ? subjectKeyFor(subject.name) : null)
-  return useMemo(() => {
-    if (!paper.year || !question.number) return null
-    const sitting = paper.sitting === 'nht' ? 'nht' : 'main'
-    const section = (question.section ?? '').toUpperCase()
-    return (
-      bank.data?.questions.find(
-        (q) =>
-          q.year === paper.year &&
-          q.sitting === sitting &&
-          ((paper.exam ?? null) === null ||
-            (q.examNo ?? null) === null ||
-            String(q.examNo) === paper.exam) &&
-          q.section.toUpperCase() === section &&
-          q.number === question.number,
-      ) ?? null
-    )
-  }, [bank.data, paper, question.number, question.section])
+  return useMemo(
+    () => findBankQuestion(bank.data?.questions, paper, question),
+    [bank.data, paper, question],
+  )
 }
 
 /** Saves AI writing to the shared bank for everyone; failures stay quiet (the local copy is kept). */

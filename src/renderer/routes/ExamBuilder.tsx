@@ -13,7 +13,8 @@ import {
   Users,
   Zap,
 } from 'lucide-react'
-import type { Answer, Attempt, Exam, Question, Topic } from '@shared/models'
+import type { Answer, Attempt, Exam, Paper, Question, Topic } from '@shared/models'
+import { subjectKeyFor } from '@shared/papers'
 import type { SharedCard } from '@shared/community'
 import {
   composeExam,
@@ -62,6 +63,7 @@ import { useSetting } from '@/lib/settings'
 import { BuildProgress } from '@/features/exam/build-progress'
 import { writeInPieces, type Progress } from '@/features/exam/write-pieces'
 import { useCourseTopics } from '@/features/exam/useCourseTopics'
+import { findBankQuestion, useBank as useSharedBank } from '@/features/exam/bank'
 
 type Length = 'full' | 'half' | 'custom'
 
@@ -76,20 +78,41 @@ interface ExamConfig {
 
 const configOf = (exam: Exam): ExamConfig => exam.config as ExamConfig
 
-/** The question bank, topics and results for one subject, for picking past questions. */
+/**
+ * The question bank, topics and results for one subject, for picking past questions. Questions
+ * found on papers Atlas made itself ("Sit or mark it" saves a built exam to the library) are left
+ * out, so a practice paper never passes off old AI questions as past-paper ones.
+ */
 function useBank(subjectId: string) {
   return useLive(
-    ['questions', 'answers', 'attempts', 'topics'],
+    ['questions', 'answers', 'attempts', 'topics', 'papers', 'exams'],
     async () => {
       if (!subjectId) return null
-      const [questions, topics, attempts] = await Promise.all([
+      const [all, topics, attempts, papers, exams] = await Promise.all([
         db.list('questions', { where: { subjectId } }) as Promise<Question[]>,
         db.list('topics', { where: { subjectId } }) as Promise<Topic[]>,
         db.list('attempts') as Promise<Attempt[]>,
+        db.list('papers', { where: { subjectId } }) as Promise<Paper[]>,
+        db.list('exams') as Promise<Exam[]>,
       ])
+      const made = new Set(exams.map((e) => configOf(e).paperId).filter(Boolean))
+      const madeSources = new Set(
+        papers
+          .filter((p) => made.has(p.id))
+          .flatMap((p) => [p.paperSourceId, p.solutionsSourceId])
+          .filter(Boolean),
+      )
+      const questions = all.filter((q) => !q.sourceId || !madeSources.has(q.sourceId))
+      const paperBySource = new Map(papers.map((p) => [p.paperSourceId, p]))
       const ids = new Set(questions.map((q) => q.id))
       const answers = ((await db.list('answers')) as Answer[]).filter((a) => ids.has(a.questionId))
-      return { questions, topics, attempts: attempts.filter((a) => ids.has(a.questionId)), answers }
+      return {
+        questions,
+        topics,
+        attempts: attempts.filter((a) => ids.has(a.questionId)),
+        answers,
+        paperBySource,
+      }
     },
     [subjectId],
   )
@@ -134,10 +157,12 @@ export function ExamBuilder() {
   const [unitChoice, setUnitChoice] = useState<UnitFocus | null>(null)
   const [activeId, setActiveId] = useState<string | null>(params.get('exam'))
   const [tab, setTab] = useState<'paper' | 'solutions'>('paper')
+  const [zoom, setZoom] = useSetting<number>('examBuilder.zoom', 1)
   /** What the build is doing, piece by piece, while it runs. */
   const [progress, setProgress] = useState<Progress | null>(null)
   const [found, setFound] = useState<{ card: SharedCard; spec: ExamSpec } | null>(null)
   const exams = useLive(['exams'], () => db.list('exams'))
+  const sharedBank = useSharedBank(subject ? subjectKeyFor(subject.name) : null)
   const bank = useBank(subject?.id ?? '')
   const active = exams.data?.find((e) => e.id === activeId) ?? null
 
@@ -384,23 +409,30 @@ export function ExamBuilder() {
       pick = pickFromBank({
         format,
         spec,
-        questions: data.questions.map((q) => ({
-          id: q.id,
-          year: q.year,
-          paper: q.paper,
-          number: q.number,
-          marks: q.marks,
-          stemMd: q.stemMd,
-          parts: q.parts,
-          topicIds: q.topicIds,
-          qtype: q.qtype,
-          mc: q.mc,
-          sampleMd: q.sampleMd,
-          difficulty: q.difficulty,
-          sourceId: q.sourceId,
-          regions: q.regions,
-          stateAverage: q.stateAverage,
-        })),
+        questions: data.questions.map((q) => {
+          const paper = q.sourceId ? data.paperBySource.get(q.sourceId) : undefined
+          const shared = paper ? findBankQuestion(sharedBank.data?.questions, paper, q) : null
+          return {
+            id: q.id,
+            year: q.year,
+            paper: q.paper,
+            section: q.section,
+            label: paper?.title ?? null,
+            optionsMd: shared?.optionsMd ?? null,
+            number: q.number,
+            marks: q.marks,
+            stemMd: q.stemMd,
+            parts: q.parts,
+            topicIds: q.topicIds,
+            qtype: q.qtype,
+            mc: q.mc,
+            sampleMd: q.sampleMd,
+            difficulty: q.difficulty,
+            sourceId: q.sourceId,
+            regions: q.regions,
+            stateAverage: q.stateAverage,
+          }
+        }),
         answers: data.answers,
         attempts: data.attempts,
         topicIds: topics,
@@ -579,7 +611,7 @@ export function ExamBuilder() {
         title="Exam builder"
         description="Practice papers laid out like the real VCAA exam, from past and trial papers in your library and new AI questions, with a marking guide."
       />
-      <div className="grid grid-cols-[340px_minmax(0,1fr)] gap-6">
+      <div className="grid grid-cols-[340px_minmax(0,1fr)] items-start gap-6">
         <div className="flex flex-col gap-4">
           <Card className="flex flex-col gap-4 p-4">
             <div className="grid grid-cols-2 gap-2">
@@ -1049,7 +1081,7 @@ export function ExamBuilder() {
             <BuildProgress progress={progress} />
           </Card>
         ) : active ? (
-          <Card className="min-w-0 p-6">
+          <Card className="sticky top-0 flex max-h-[calc(100vh-5.5rem)] min-w-0 flex-col p-6">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <Segmented
                 label="Booklet"
@@ -1058,6 +1090,15 @@ export function ExamBuilder() {
                 options={[
                   { value: 'paper', label: 'Question paper' },
                   { value: 'solutions', label: 'Marking guide' },
+                ]}
+              />
+              <Segmented
+                label="Page size"
+                value={String(zoom)}
+                onChange={(v) => setZoom(Number(v))}
+                options={[
+                  { value: '1', label: 'Fit' },
+                  { value: '1.4', label: 'Large' },
                 ]}
               />
               <div className="flex flex-wrap items-center gap-2">
@@ -1098,38 +1139,41 @@ export function ExamBuilder() {
                 </Button>
               </div>
             </div>
-            {[exportPdf.error, toPaper.error, share.error].filter(Boolean).map((error) => (
-              <ErrorState key={error} title="That did not work" className="mb-4">
-                {error}
-              </ErrorState>
-            ))}
-            <ExamPages
-              examId={active.id}
-              variant={tab}
-              version={active.updatedAt}
-              fallback={
-                <div className="exam-sheet overflow-hidden rounded-sm">
-                  <ExamPaper
-                    title={active.title}
-                    bodyMd={(tab === 'paper' ? active.bodyMd : active.solutionsMd) ?? ''}
-                    subjectName={activeSubject?.name ?? ''}
-                    kind={activeSubject?.kind ?? 'other'}
-                    colour={activeSubject?.colour}
-                    minutes={Number(configOf(active).minutes ?? 60)}
-                    solutions={tab === 'solutions'}
-                    format={activeFormat}
-                    studentName={studentName}
-                    paperMd={tab === 'solutions' ? active.bodyMd : null}
-                  />
-                </div>
-              }
-            />
-            <p className="mt-6 border-t border-line pt-3 text-2xs text-ink-3">
-              {activeFormat ? `Laid out like the ${formatTitle(activeFormat)} paper. ` : ''}
-              Past questions keep their source in the marking guide. New questions are written by
-              AI: check them against your course before relying on them. &ldquo;Sit or mark
-              it&rdquo; opens the paper with exam conditions, marking and question help.
-            </p>
+            <div className="-mx-6 -mb-6 min-h-0 flex-1 overflow-auto px-6 pb-6">
+              {[exportPdf.error, toPaper.error, share.error].filter(Boolean).map((error) => (
+                <ErrorState key={error} title="That did not work" className="mb-4">
+                  {error}
+                </ErrorState>
+              ))}
+              <ExamPages
+                examId={active.id}
+                variant={tab}
+                version={active.updatedAt}
+                zoom={zoom}
+                fallback={
+                  <div className="exam-sheet overflow-hidden rounded-sm">
+                    <ExamPaper
+                      title={active.title}
+                      bodyMd={(tab === 'paper' ? active.bodyMd : active.solutionsMd) ?? ''}
+                      subjectName={activeSubject?.name ?? ''}
+                      kind={activeSubject?.kind ?? 'other'}
+                      colour={activeSubject?.colour}
+                      minutes={Number(configOf(active).minutes ?? 60)}
+                      solutions={tab === 'solutions'}
+                      format={activeFormat}
+                      studentName={studentName}
+                      paperMd={tab === 'solutions' ? active.bodyMd : null}
+                    />
+                  </div>
+                }
+              />
+              <p className="mt-6 border-t border-line pt-3 text-2xs text-ink-3">
+                {activeFormat ? `Laid out like the ${formatTitle(activeFormat)} paper. ` : ''}
+                Past questions keep their source in the marking guide. New questions are written by
+                AI: check them against your course before relying on them. &ldquo;Sit or mark
+                it&rdquo; opens the paper with exam conditions, marking and question help.
+              </p>
+            </div>
           </Card>
         ) : (
           <EmptyState eyebrow="Exam builder" title="Describe the paper you want">

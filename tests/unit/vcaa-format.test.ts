@@ -161,7 +161,7 @@ describe('composing a paper', () => {
     ])
     expect(parsed.sections[1]?.questions[1]?.difficulty).toBe('hard')
     expect(exam.marks).toBe(15)
-    expect(exam.solutionsMd).toContain('_From 2023 Exam Qm1._')
+    expect(exam.solutionsMd).toContain('_From 2023 Exam, Question m1._')
     expect(exam.solutionsMd).toContain('Because.')
   })
 

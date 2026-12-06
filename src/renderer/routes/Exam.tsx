@@ -153,11 +153,20 @@ export function Exam() {
               Submit written work
             </Button>
             <Button
-              variant="primary"
+              variant="secondary"
               disabled={!papers.length}
               onClick={() => setSitPaper(papers[0] ?? null)}
             >
-              Start exam
+              Sit the latest paper
+            </Button>
+            <Button
+              variant="primary"
+              icon={<FilePlus2 className="size-4" />}
+              onClick={() =>
+                void navigate(`/exam-builder${subject ? `?subject=${subject.id}` : ''}`)
+              }
+            >
+              Build a practice exam
             </Button>
           </div>
         </header>

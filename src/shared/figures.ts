@@ -5,6 +5,7 @@ import { z } from 'zod'
  * them (black ink, light grid, labelled axes):
  *   ```chart    bar, column, line, scatter and histogram charts of data
  *   ```network  vertices and weighted or directed edges (General Mathematics networks)
+ *   ```spectrum IR, ¹H NMR, ¹³C NMR and mass spectra (chemistry), from a list of peaks
  *   ```diagram  any other figure as SVG (apparatus, cells, structures, pathways), sanitised
  * Function graphs keep the existing ```graph block and energy profiles the ```energy block.
  */
@@ -87,6 +88,38 @@ function parseJson<T>(schema: z.ZodType<T>, source: string): T | null {
     return null
   }
 }
+
+/** A spectrum drawn from its peaks: IR dips, NMR lines (split into multiplets) or mass-spec bars. */
+export const SpectrumSpecSchema = z.object({
+  type: z.enum(['ir', 'hnmr', 'cnmr', 'mass']),
+  title: z.string().max(120).default(''),
+  peaks: z
+    .array(
+      z.object({
+        /** Wavenumber (cm⁻¹), chemical shift (ppm) or m/z. */
+        x: z.number(),
+        /** Height from 0 to 1: depth of an IR dip, height of an NMR line or mass-spec bar. */
+        y: z.number().min(0).max(1).default(0.6),
+        /** IR only: width of the band in cm⁻¹ (O–H of an acid is broad, about 600). */
+        width: z.number().positive().max(1500).optional(),
+        /** ¹H NMR only: number of lines in the multiplet (1 singlet, 2 doublet, 3 triplet …). */
+        split: z.number().int().min(1).max(9).default(1),
+        label: z.string().max(40).optional(),
+      }),
+    )
+    .max(40)
+    .default([]),
+  /** ¹H and ¹³C NMR: draw the TMS reference line at 0 ppm. */
+  tms: z.boolean().default(false),
+  /** Override the axis range; NMR and IR axes run right to left as printed spectra do. */
+  min: z.number().optional(),
+  max: z.number().optional(),
+})
+
+export type SpectrumSpec = z.infer<typeof SpectrumSpecSchema>
+
+export const parseSpectrumSpec = (source: string): SpectrumSpec | null =>
+  parseJson(SpectrumSpecSchema, source)
 
 export const parseChartSpec = (source: string): ChartSpec | null =>
   parseJson(ChartSpecSchema, source)

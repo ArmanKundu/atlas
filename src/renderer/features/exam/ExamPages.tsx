@@ -61,11 +61,14 @@ export function ExamPages({
   variant,
   version,
   fallback,
+  zoom = 1,
 }: {
   examId: string
   variant: 'paper' | 'solutions'
   version: number
   fallback: ReactNode
+  /** 1 fits the pages to the panel; above 1 enlarges them (the panel then scrolls sideways). */
+  zoom?: number
 }) {
   const [state, setState] = useState<{
     key: string
@@ -74,7 +77,8 @@ export function ExamPages({
   } | null>(null)
   const key = `${examId}:${variant}:${version}`
   const box = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(0)
+  const [boxWidth, setBoxWidth] = useState(0)
+  const width = Math.round(Math.min(820, boxWidth) * zoom)
 
   useEffect(() => {
     let live = true
@@ -97,7 +101,7 @@ export function ExamPages({
     const el = box.current
     if (!el) return
     const observer = new ResizeObserver(([entry]) => {
-      if (entry) setWidth(Math.min(820, Math.round(entry.contentRect.width)))
+      if (entry) setBoxWidth(Math.round(entry.contentRect.width))
     })
     observer.observe(el)
     return () => observer.disconnect()
@@ -108,9 +112,21 @@ export function ExamPages({
   return (
     <div ref={box} className="w-full">
       {doc ? (
-        <ol className="exam-pages" aria-label={`${doc.numPages} pages`}>
+        <ol
+          className="exam-pages"
+          aria-label={`${doc.numPages} pages`}
+          style={zoom > 1 ? { alignItems: 'flex-start', minWidth: 'fit-content' } : undefined}
+        >
           {Array.from({ length: doc.numPages }, (_, i) => (
-            <li key={i} className="exam-page" style={{ maxWidth: width || undefined }}>
+            <li
+              key={i}
+              className="exam-page"
+              style={{
+                maxWidth: width || undefined,
+                width: zoom > 1 && width ? width : undefined,
+                marginInline: zoom > 1 ? 24 : undefined,
+              }}
+            >
               <div className="exam-page-sheet" style={{ aspectRatio: '210 / 297' }}>
                 <PageCanvas doc={doc} number={i + 1} width={width} />
               </div>

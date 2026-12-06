@@ -741,7 +741,7 @@ export function specPrompt(f: ExamFormat, spec: ExamSpec, bankCount: number): st
     spec.concepts.trim() ? `Stress these concepts and skills: ${spec.concepts.trim()}.` : '',
     `Difficulty: ${spec.difficulty === 'easier' ? 'a little easier than the real exam, for building confidence' : spec.difficulty === 'harder' ? 'harder than the real exam, like the hardest questions of past papers' : 'the same as the real exam: a spread from routine to discriminating'}.`,
     spec.figures === 'more'
-      ? 'Figures: use more than the real paper does; most written questions and many multiple-choice questions should have a graph, diagram, chart or table to work from.'
+      ? 'Figures: use more than the real paper does; most written questions and many multiple-choice questions should have a graph, diagram, spectrum, chart or table to work from. Make them rich, like a well-designed revision booklet: multi-part apparatus, cells and structures drawn carefully in SVG, several labelled features to read, and data the question genuinely depends on.'
       : spec.figures === 'none'
         ? 'Figures: write every question in words, tables and maths only: no graph, chart, network, energy or diagram blocks, and no parts that ask for a sketch.'
         : '',

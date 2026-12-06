@@ -70,7 +70,8 @@ ${EXAM_STYLE}
 | A1 | what earns the answer mark |
 then "**Allowable variations:**" (equivalent forms that still get full marks) and "**Common errors:**" (each mistake with the mark it loses, like "Forgetting the chain rule factor: lose M1"). On papers where technology is allowed, add "**CAS:**" with the TI-Nspire and ClassPad command that checks the answer, like solve(f(x)=0, x). End each written question's solution with a short "> [!examiner] Examiner's comment" box: what a full-mark answer needed and the most common way students lose marks>
 ${SOLUTION_STYLE}
-For multiple-choice questions give the answer letter in bold on its own line, then one or two sentences: why it is right, and for the most tempting wrong options the specific mistake that leads to each ("B is the variance, not the standard deviation"; "D forgets to divide by the width of the interval").`,
+For multiple-choice questions give the answer letter in bold on its own line, then a short bullet list: the first bullet says why it is right; then one bullet for each tempting wrong option, starting with its letter in bold, naming the specific mistake that leads to it ("**B** is the variance, not the standard deviation"; "**D** forgets to divide by the width of the interval").
+Make the marking guide easy to scan: no paragraph longer than two sentences; one idea per bullet or per line of working; bold the key term or final answer in each part; put "**Answer:**" before the final answer of every written part.`,
 
   exam_outline: `${HOUSE_RULES}
 

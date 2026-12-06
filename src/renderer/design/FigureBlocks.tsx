@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import {
   SVG_ATTRIBUTES,
   SVG_ELEMENTS,
@@ -6,9 +6,11 @@ import {
   niceAxis,
   parseChartSpec,
   parseNetworkSpec,
+  parseSpectrumSpec,
   safeSvgValue,
   type ChartSpec,
   type NetworkSpec,
+  type SpectrumSpec,
 } from '@shared/figures'
 
 /**
@@ -362,6 +364,199 @@ export function NetworkBlock({ code }: { code: string }) {
   return (
     <figure className="atlas-figure">
       <Network spec={spec} />
+    </figure>
+  )
+}
+
+/* ---------- Spectra ---------- */
+
+const SPECTRUM_AXES: Record<
+  SpectrumSpec['type'],
+  { min: number; max: number; step: number; reversed: boolean; x: string; y: string }
+> = {
+  ir: {
+    min: 500,
+    max: 4000,
+    step: 500,
+    reversed: true,
+    x: 'Wavenumber (cm⁻¹)',
+    y: 'Transmittance (%)',
+  },
+  hnmr: { min: 0, max: 12, step: 1, reversed: true, x: 'Chemical shift (ppm)', y: '' },
+  cnmr: { min: 0, max: 220, step: 20, reversed: true, x: 'Chemical shift (ppm)', y: '' },
+  mass: { min: 0, max: 100, step: 10, reversed: false, x: 'm/z', y: 'Relative intensity' },
+}
+
+/** Pascal's triangle row: the relative heights of an n-line multiplet. */
+function pascal(n: number): number[] {
+  let row = [1]
+  for (let i = 1; i < n; i++) row = [1, ...row.slice(1).map((v, j) => v + (row[j] ?? 0)), 1]
+  const top = Math.max(...row)
+  return row.map((v) => v / top)
+}
+
+function Spectrum({ spec }: { spec: SpectrumSpec }) {
+  const base = SPECTRUM_AXES[spec.type]
+  const furthest = Math.max(0, ...spec.peaks.map((p) => p.x))
+  const autoMax =
+    spec.type === 'mass' ? Math.max(base.max, Math.ceil((furthest + 10) / 10) * 10) : base.max
+  const lo = spec.min ?? base.min
+  const hi = spec.max ?? autoMax
+  const step = spec.type === 'mass' && hi > 150 ? 20 : base.step
+  const W = 580
+  const H = 300
+  const P = { l: spec.type === 'hnmr' || spec.type === 'cnmr' ? 24 : 58, r: 18, t: 22, b: 48 }
+  const sx = (v: number): number => {
+    const t = (v - lo) / (hi - lo || 1)
+    return P.l + (base.reversed ? 1 - t : t) * (W - P.l - P.r)
+  }
+  const top = P.t
+  const bottom = H - P.b
+  const sy = (v: number): number => bottom - v * (bottom - top)
+  const ticks: number[] = []
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(v)
+  const labels: { x: number; y: number; text: string }[] = []
+  let body: ReactNode
+
+  if (spec.type === 'ir') {
+    // Transmittance near 95% with Lorentzian dips; drawn as one continuous trace.
+    const n = 700
+    const pts: string[] = []
+    for (let i = 0; i <= n; i++) {
+      const v = lo + ((hi - lo) * i) / n
+      let t = 0.95
+      for (const p of spec.peaks) {
+        const w = (p.width ?? 40) / 2
+        t -= (p.y * 0.9 * (w * w)) / ((v - p.x) ** 2 + w * w)
+      }
+      pts.push(`${sx(v).toFixed(1)},${sy(Math.max(0.02, t)).toFixed(1)}`)
+    }
+    body = <polyline points={pts.join(' ')} fill="none" stroke={INK} strokeWidth={1.3} />
+    for (const p of spec.peaks)
+      if (p.label)
+        labels.push({ x: sx(p.x), y: sy(Math.max(0.02, 0.95 - p.y * 0.9)) + 14, text: p.label })
+  } else if (spec.type === 'mass') {
+    body = spec.peaks.map((p, i) => (
+      <line
+        key={i}
+        x1={sx(p.x)}
+        x2={sx(p.x)}
+        y1={bottom}
+        y2={sy(p.y)}
+        stroke={INK}
+        strokeWidth={2.4}
+      />
+    ))
+    for (const p of spec.peaks)
+      if (p.label) labels.push({ x: sx(p.x), y: sy(p.y) - 6, text: p.label })
+  } else {
+    const gap = spec.type === 'hnmr' ? 0.06 : 0
+    const lines: ReactNode[] = []
+    spec.peaks.forEach((p, i) => {
+      const heights = spec.type === 'hnmr' ? pascal(p.split) : [1]
+      heights.forEach((h, j) => {
+        const x = p.x + (j - (heights.length - 1) / 2) * gap
+        lines.push(
+          <line
+            key={`${i}-${j}`}
+            x1={sx(x)}
+            x2={sx(x)}
+            y1={bottom}
+            y2={sy(p.y * h)}
+            stroke={INK}
+            strokeWidth={1.4}
+          />,
+        )
+      })
+      if (p.label) labels.push({ x: sx(p.x), y: sy(p.y) - 6, text: p.label })
+    })
+    if (spec.tms) {
+      lines.push(
+        <line
+          key="tms"
+          x1={sx(0)}
+          x2={sx(0)}
+          y1={bottom}
+          y2={sy(0.35)}
+          stroke={INK}
+          strokeWidth={1.4}
+        />,
+      )
+      labels.push({ x: sx(0), y: sy(0.35) - 6, text: 'TMS' })
+    }
+    body = lines
+  }
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={spec.title || `${spec.type} spectrum`}>
+      {spec.title ? (
+        <text x={W / 2} y={14} textAnchor="middle" fontSize={13} fontWeight={600} fill={INK}>
+          {spec.title}
+        </text>
+      ) : null}
+      {spec.type === 'ir' || spec.type === 'mass'
+        ? [0, 0.25, 0.5, 0.75, 1].map((v) => (
+            <g key={v}>
+              <line x1={P.l} x2={W - P.r} y1={sy(v)} y2={sy(v)} stroke={GRID} strokeWidth={0.6} />
+              <text x={P.l - 6} y={sy(v) + 4} textAnchor="end" fontSize={11} fill={INK}>
+                {v * 100}
+              </text>
+            </g>
+          ))
+        : null}
+      <line x1={P.l} x2={W - P.r} y1={bottom} y2={bottom} stroke={INK} strokeWidth={1.2} />
+      {spec.type === 'ir' || spec.type === 'mass' ? (
+        <line x1={P.l} x2={P.l} y1={top} y2={bottom} stroke={INK} strokeWidth={1.2} />
+      ) : null}
+      {ticks.map((v) => (
+        <g key={v}>
+          <line x1={sx(v)} x2={sx(v)} y1={bottom} y2={bottom + 5} stroke={INK} />
+          <text x={sx(v)} y={bottom + 18} textAnchor="middle" fontSize={11} fill={INK}>
+            {fmt(v)}
+          </text>
+        </g>
+      ))}
+      <text x={(P.l + W - P.r) / 2} y={H - 8} textAnchor="middle" fontSize={12} fill={INK}>
+        {base.x}
+      </text>
+      {base.y ? (
+        <text
+          x={14}
+          y={(top + bottom) / 2}
+          textAnchor="middle"
+          fontSize={12}
+          fill={INK}
+          transform={`rotate(-90 14 ${(top + bottom) / 2})`}
+        >
+          {base.y}
+        </text>
+      ) : null}
+      {body}
+      {labels.map((l, i) => (
+        <text
+          key={i}
+          x={l.x}
+          y={l.y}
+          textAnchor="middle"
+          fontSize={11}
+          fill={INK}
+          stroke="#fff"
+          strokeWidth={3}
+          paintOrder="stroke"
+        >
+          {l.text}
+        </text>
+      ))}
+    </svg>
+  )
+}
+
+export function SpectrumBlock({ code }: { code: string }) {
+  const spec = useMemo(() => parseSpectrumSpec(code), [code])
+  if (!spec) return <Unreadable what="spectrum" />
+  return (
+    <figure className="atlas-figure">
+      <Spectrum spec={spec} />
     </figure>
   )
 }
