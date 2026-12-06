@@ -12,13 +12,12 @@ let ran = false
 
 /** Turns exam files in the library into papers for every subject at once. */
 export async function syncAllPapers(): Promise<number> {
-  const [subjects, sources, papers] = await Promise.all([
+  const [subjects, sources] = await Promise.all([
     db.list('subjects'),
     db.list('sources') as Promise<Source[]>,
-    db.list('papers'),
   ])
   let made = 0
-  for (const subject of subjects) made += await syncPapers(subject, sources, papers)
+  for (const subject of subjects) made += await syncPapers(subject, sources)
   return made
 }
 

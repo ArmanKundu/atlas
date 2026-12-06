@@ -90,12 +90,25 @@ export function questionRef(paper: Paper | undefined, question: Question): strin
  * Makes paper rows for exam files in the library that do not have one yet, pairing each with its
  * report. Matches files to the subject by the subject they were imported under or by file name.
  */
-export async function syncPapers(
-  subject: Subject,
-  sources: Source[],
-  papers: Paper[],
-): Promise<number> {
+export async function syncPapers(subject: Subject, sources: Source[]): Promise<number> {
   const key = subjectKeyFor(subject.name)
+  // Read this subject's papers fresh: the page's cached list can still belong to the subject
+  // shown before, which once made a new copy of every paper on each switch of subject.
+  const all = (await db.list('papers', {
+    where: { subjectId: subject.id },
+    orderBy: 'createdAt',
+  })) as Paper[]
+  // Tidy those copies away: one official paper per exam file, keeping the oldest.
+  const seen = new Set<string>()
+  const papers: Paper[] = []
+  for (const p of all) {
+    if (p.grp !== 'mine' && p.paperSourceId && seen.has(p.paperSourceId)) {
+      await db.remove('papers', p.id)
+      continue
+    }
+    if (p.paperSourceId) seen.add(p.paperSourceId)
+    papers.push(p)
+  }
   const known = new Set(
     papers.flatMap((p) => [p.paperSourceId, p.reportSourceId, p.solutionsSourceId]),
   )

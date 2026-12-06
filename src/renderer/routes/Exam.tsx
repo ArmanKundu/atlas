@@ -64,7 +64,7 @@ export function Exam() {
   useEffect(() => {
     if (!subject || !data.data || synced.current === subject.id) return
     synced.current = subject.id
-    void syncPapers(subject, data.data.sources, data.data.papers).then((made) => {
+    void syncPapers(subject, data.data.sources).then((made) => {
       if (made > 0)
         toast({ title: `Found ${made} past ${made === 1 ? 'paper' : 'papers'} in your library` })
     })

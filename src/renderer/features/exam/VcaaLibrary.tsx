@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Check, Download, ExternalLink, Loader2 } from 'lucide-react'
 import type { Subject } from '@shared/models'
@@ -10,6 +10,7 @@ import { useToast } from '@/design/Toast'
 import { changed, useLive } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { call } from '@/lib/ipc'
+import { useSetting } from '@/lib/settings'
 import { syncAllPapers } from './useVcaaAutoAdd'
 
 const KIND_LABEL: Partial<Record<OfficialDoc['kind'], string>> = {
@@ -50,9 +51,33 @@ export function VcaaLibrary({
   )
   const [busy, setBusy] = useState<Set<string>>(new Set())
   const [showAll, setShowAll] = useState(false)
+  const [autoAdd, , autoLoaded] = useSetting<boolean>('vcaa.autoAdd', true)
+  const autoTried = useRef<string | null>(null)
+
+  const state = lib.data?.state
+  const docs = lib.data?.docs ?? []
+  const years = officialYears(docs)
+  const pending = years
+    .flatMap((y) => [...y.exams, ...y.reports])
+    .filter((d) => d.hasPdf && !d.added && subject)
+
+  // Papers uploaded to the shared library after launch are added here without a tap (D-062).
+  const adding = state === 'ready' && autoAdd && autoLoaded && pending.length > 0
+  useEffect(() => {
+    if (!adding || !subject || autoTried.current === subject.id) return
+    autoTried.current = subject.id
+    void call('vcaa:autoAdd')
+      .then(async () => {
+        await syncAllPapers()
+        changed('papers')
+        lib.reload()
+      })
+      .catch(() => {
+        autoTried.current = null
+      })
+  }, [adding, subject, lib])
 
   if (!key) return null
-  const state = lib.data?.state
   if (state === 'unknownSubject' || state === 'unavailable') return null
 
   const run = async (docs: OfficialDoc[]): Promise<void> => {
@@ -82,12 +107,7 @@ export function VcaaLibrary({
     }
   }
 
-  const docs = lib.data?.docs ?? []
-  const years = officialYears(docs)
   const shown = showAll ? years : years.slice(0, 6)
-  const pending = years
-    .flatMap((y) => [...y.exams, ...y.reports])
-    .filter((d) => d.hasPdf && !d.added && subject)
   const resources = docs.filter((d) => KIND_LABEL[d.kind])
 
   return (
@@ -97,7 +117,8 @@ export function VcaaLibrary({
           <div>
             <h2 className="text-[1.0625rem] font-semibold text-ink">{title}</h2>
             <p className="text-2xs text-ink-3">
-              Every official {subject?.name ?? ''} paper, ready to add to your library and sit.
+              Every official {subject?.name ?? ''} paper. New ones are added to your library by
+              themselves.
             </p>
           </div>
         ) : (
@@ -107,7 +128,12 @@ export function VcaaLibrary({
               : 'Not one of your subjects: tap a paper to open it.'}
           </p>
         )}
-        {state === 'ready' && pending.length ? (
+        {adding ? (
+          <span className="inline-flex items-center gap-1.5 text-2xs text-ink-3">
+            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+            Adding {pending.length} new {pending.length === 1 ? 'file' : 'files'}…
+          </span>
+        ) : state === 'ready' && pending.length ? (
           <Button
             size="sm"
             variant="secondary"
