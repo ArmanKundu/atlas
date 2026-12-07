@@ -18,6 +18,8 @@ import { Planner } from '@/routes/Planner'
 import { Questions } from '@/routes/Questions'
 import { PrintExam } from '@/routes/PrintExam'
 import { PrintFeedback } from '@/routes/PrintFeedback'
+import { PrintLogbook } from '@/routes/PrintLogbook'
+import { Logbook } from '@/routes/Logbook'
 import { MarkPaper } from '@/routes/MarkPaper'
 import { Settings } from '@/routes/Settings'
 import { Sit } from '@/routes/Sit'
@@ -50,6 +52,7 @@ const router = createHashRouter([
   // Print layouts render without the app frame; the main process turns them into PDFs.
   { path: '/print/exam/:examId', element: <PrintExam /> },
   { path: '/print/feedback/:id', element: <PrintFeedback /> },
+  { path: '/print/logbook/:subject', element: <PrintLogbook /> },
   // Typing in (or scanning) the answers to a paper sat by hand, then the AI's feedback sheet.
   { path: '/mark/:paperId', element: <MarkPaper /> },
   // Sitting an exam takes the whole window: no sidebar, nothing to wander off to.
@@ -75,6 +78,8 @@ const router = createHashRouter([
       { path: 'viewer/:sourceId', element: <Viewer />, handle: { crumb: 'Library' } },
       { path: 'exam', element: <Exam />, handle: { crumb: 'Exam' } },
       { path: 'questions', element: <Questions />, handle: { crumb: 'Questions' } },
+      { path: 'logbook', element: <Logbook />, handle: { crumb: 'Error logbook' } },
+      { path: 'logbook/:subject', element: <Logbook />, handle: { crumb: 'Error logbook' } },
       { path: 'flashcards', element: <FlashcardsRoute />, handle: { crumb: 'Flashcards' } },
       { path: 'planner', element: <Planner />, handle: { crumb: 'Calendar' } },
       {

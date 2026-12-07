@@ -1158,3 +1158,38 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
   laid out as per-mark bullets; source lines name the paper and section; the preview scrolls in its
   own pane with Fit/Large; a `spectrum` figure (IR, ¹H/¹³C NMR, mass) and stronger diagram and
   readable-solution rules in the prompts. The Exam page gets "Build a practice exam" at the top.
+
+## D-086 Error logbook in the app, printed like a Contour booklet; Contour booklets in the notes (2026-12-07)
+
+- **What**: an Error logbook per subject (Methods, Specialist, General, Chemistry, Biology; others
+  show "Not added yet"). The pages follow the print template from
+  `~/Downloads/Atlas Error Logbooks/template`: cover, contents, then per Area of Study a divider and
+  an entry log, then each entry as a front (question, what I wrote, Your Turn) and a back
+  (solutions, misconception, key takeaways), so a double-sided print puts the solution behind the
+  question.
+- **Adding**: drop, pick or paste photos (several at once). Each is queued and built in the
+  background, so you keep adding until you print. You can also search a past VCAA question in the
+  shared bank, or type one, and give the working as a photo, a drawing (live AI marking after
+  each pause) or typed text.
+- **Token-light format**: one `logbook_entry` call returns compact JSON (`aos`, `kk`, `topic`,
+  `parts`, `wrote`, `sol`, `mis`, `kt`). The prompt carries only the subject's area and key
+  knowledge codes. `readEntry` clamps anything off-list rather than asking again. Live marking
+  (`logbook_live`) is capped at 600 tokens. Page layout is pure code (`planBook`, `renderPages`),
+  never AI.
+- **Printing**: choose pages by range ("1-2, 5-9"), New only, All or None, with or without the
+  cover. Each page has a content hash, so the dialog tags pages New, Updated or Printed and
+  reminds you what you already printed and when, without blocking a reprint. PDFs come from the
+  `/print/logbook/:subject` route.
+- **Rendering**: pages render inside a shadow root (the CSP blocks iframes), so the template's CSS
+  and the app's CSS stay apart. The Contour artwork is read at run time from a local folder
+  (Settings key, defaulting to the template's `assets`). Nothing from Contour is in the repo; when
+  the folder is missing the pages fall back to drawn icons.
+- **Privacy**: entries and question photos live in the profile's settings on this computer. The
+  Private/Public toggle publishes the whole logbook as a PDF to the group's shared space, or takes
+  it down.
+- **Second brain**: a radial map of subject → area → key knowledge, weekly counts, mistake types
+  and repeat offenders, all computed locally. "Coach's read" sends only a short digest
+  (`logbook_brain`).
+- **Contour booklets**: files named like `CH34 [1.2] - Title - Homework - Solutions.pdf` are paired
+  blank ↔ solved per week and kind (`pairBooklets`). They become `booklet` papers that open in
+  the paper workspace with the solutions view, and are listed week by week on the subject page.

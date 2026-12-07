@@ -1,0 +1,1043 @@
+/* Atlas Error Logbook pages (D-086). Measurements copied from Contour booklets: A4, 1px = 0.75pt.
+   Injected only into the print route, so these global rules never reach the app. */
+@font-face {
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  src:
+    local('HelveticaNeueLTStd-Bd'), local('Helvetica Neue LT Std 65 Medium'),
+    local('HelveticaNeue-Bold'), local('Helvetica Neue Bold'), local('Arial Bold');
+  font-weight: 700;
+}
+@font-face {
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  src:
+    local('HelveticaNeueLTStd-Hv'), local('HelveticaNeue-Bold'), local('Helvetica Neue Bold'),
+    local('Arial Black');
+  font-weight: 800;
+}
+@font-face {
+  font-family: Cond, 'Helvetica Neue', Arial, sans-serif;
+  font-stretch: condensed;
+  src: local('HelveticaNeueLTStd-Cn'), local('HelveticaNeue-CondensedBold'), local('Arial Narrow');
+  font-weight: 400;
+}
+@font-face {
+  font-family: Cond, 'Helvetica Neue', Arial, sans-serif;
+  font-stretch: condensed;
+  src:
+    local('HelveticaNeueLTStd-LtCn'), local('HelveticaNeue-Light'), local('Helvetica Neue Light'),
+    local('Arial Narrow');
+  font-weight: 300;
+}
+@page {
+  size: A4;
+  margin: 0;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+}
+body,
+.lbdoc {
+  font-family: 'Inter Variable', Inter, sans-serif;
+  font-size: 14px;
+  letter-spacing: 0.035em;
+  line-height: 1.5;
+  color: #212121;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+b,
+strong {
+  font-weight: 600;
+}
+.katex {
+  font-size: 1.08em;
+  letter-spacing: 0;
+}
+.katex-display {
+  margin: 6px 0;
+}
+.H {
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.012em;
+}
+
+/* page frame */
+.page {
+  width: 210mm;
+  height: 297mm;
+  position: relative;
+  overflow: hidden;
+  page-break-after: always;
+  background: #fff;
+}
+.page:last-child {
+  page-break-after: auto;
+}
+.page.cream {
+  background: #fff9f1;
+}
+.hd {
+  position: absolute;
+  left: 36px;
+  right: 36px;
+  top: 26px;
+  height: 37px;
+  border-bottom: 1px solid #ccd4dd;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.hd .r {
+  font-size: 12.3px;
+  letter-spacing: 0.02em;
+  padding-top: 3px;
+}
+.hd .r b {
+  font-weight: 600;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+}
+.logo svg {
+  width: 20px;
+  height: 20px;
+}
+.logo .w {
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  margin-top: -1px;
+}
+.logo .e {
+  font-family: Cond, 'Helvetica Neue', Arial, sans-serif;
+  font-stretch: condensed;
+  font-weight: 300;
+  font-size: 17px;
+  letter-spacing: 0.035em;
+  line-height: 1;
+  margin-left: 2px;
+}
+.logo .bar {
+  width: 1px;
+  height: 15px;
+  background: #b8c0cc;
+  margin: 0 8px 0 10px;
+}
+.logo .by {
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+}
+.ft {
+  position: absolute;
+  left: 36px;
+  right: 36px;
+  top: 1065px;
+  border-top: 1px solid #c9d2d7;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 10px;
+  font-size: 12.3px;
+  letter-spacing: 0.03em;
+}
+.ft .r {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.ft .kind {
+  margin-right: 20px;
+}
+.ft .pg {
+  min-width: 22px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 4px;
+  color: #fff;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12.5px;
+  letter-spacing: 0;
+}
+.body {
+  position: absolute;
+  left: 36px;
+  right: 36px;
+  top: 79px;
+  bottom: 71px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+/* section titles (Contour "Section A" / "Sub-section") */
+.sec {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-top: 2px;
+}
+.sec .sq {
+  width: 66px;
+  height: 66px;
+  border-radius: 6px;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 33px;
+  flex: none;
+}
+.sec .k {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.sec .t {
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-weight: 700;
+  font-size: 34px;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+}
+.sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.3px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.sub .bar {
+  width: 1px;
+  height: 13px;
+  background: #b8c0cc;
+}
+.sub span.n {
+  font-weight: 400;
+  color: #212121;
+}
+.subt {
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-weight: 700;
+  font-size: 25px;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+  margin-top: -8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+}
+.chips {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex: none;
+  padding-bottom: 2px;
+}
+.score {
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 19px;
+  letter-spacing: 0;
+}
+.score small {
+  font-family: 'Inter Variable', Inter;
+  font-size: 12.3px;
+  color: #6b7280;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.stat {
+  font-family: 'Inter Variable', Inter;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #fff;
+  border-radius: 4px;
+  padding: 4px 9px 3px;
+  line-height: 1.2;
+}
+.meta {
+  font-size: 12.3px;
+  color: #555;
+  letter-spacing: 0.03em;
+  margin-top: -8px;
+}
+
+/* cards: question card + callouts share the Contour shape */
+.card {
+  position: relative;
+  border: 1px solid #c8c8c8;
+  border-left: 4px solid #212121;
+  border-radius: 0 28px 0 0;
+  padding: 17px 22px 18px 22px;
+  background: #fff;
+  flex: none;
+}
+.card .ic {
+  position: absolute;
+  right: 18px;
+  top: 12px;
+}
+.qh {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 9px;
+  padding-right: 64px;
+}
+.qh .q {
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+.qh .m {
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.035em;
+}
+.pill {
+  display: inline-block;
+  font-size: 12.3px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #fff;
+  border-radius: 4px;
+  padding: 5px 9px 4px;
+  line-height: 1.25;
+  margin-bottom: 10px;
+}
+.part {
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+  margin-top: 10px;
+}
+.part .l {
+  font-weight: 600;
+}
+.part .mk {
+  font-size: 12.5px;
+  padding-left: 16px;
+  white-space: nowrap;
+  letter-spacing: 0.035em;
+}
+.stem p {
+  margin: 0 0 8px;
+}
+.stem p:last-child {
+  margin-bottom: 0;
+}
+.fig {
+  text-align: center;
+  margin: 10px 0 4px;
+}
+.fig img {
+  display: inline-block;
+}
+table.dt {
+  border-collapse: collapse;
+  margin: 10px auto 2px;
+  font-size: 13px;
+}
+table.dt th {
+  background: #e6f1ff;
+  font-weight: 600;
+  padding: 7px 14px;
+  border: 1px solid #bfdeff;
+}
+table.dt td {
+  padding: 6px 14px;
+  border: 1px solid #d8dee6;
+  text-align: center;
+}
+
+/* callout variants (colours sampled from the booklets) */
+.co {
+  border: 1px solid;
+  border-left: 4px solid;
+  border-radius: 0 28px 0 0;
+  padding: 15px 22px 15px 22px;
+  position: relative;
+  flex: none;
+}
+.co .ic {
+  position: absolute;
+  right: 18px;
+  top: 12px;
+}
+.co h4 {
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-weight: 700;
+  font-size: 19px;
+  letter-spacing: -0.01em;
+  margin: 0 0 9px;
+  padding-right: 90px;
+  line-height: 1.22;
+}
+.co.def {
+  background: #f8fbff;
+  border-color: #bfdeff;
+  border-left-color: #007aff;
+}
+.co.def .pill {
+  background: #007aff;
+}
+.co.kt {
+  background: #f8fcf9;
+  border-color: #cfe6db;
+  border-left-color: #419b6d;
+}
+.co.kt .pill {
+  background: #419b6d;
+}
+.co.kt b {
+  color: #419b6d;
+}
+.co.mc {
+  background: #fffafa;
+  border-color: #ffbfbf;
+  border-left-color: #ff0000;
+}
+.co.mc .pill {
+  background: #ff0000;
+}
+.co.tip {
+  background: #fffdf6;
+  border-color: #ffefbf;
+  border-left-color: #ffc000;
+}
+.co.tip .pill {
+  background: #ffc000;
+  color: #212121;
+}
+.co.wr {
+  background: #fff;
+  border-color: #c8c8c8;
+  border-left-color: #212121;
+}
+.co.wr .pill {
+  background: #212121;
+}
+.co.slip {
+  background: #f8fbff;
+  border-color: #bfdeff;
+  border-left-color: #007aff;
+  padding: 12px 22px;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.co.slip b {
+  color: #007aff;
+}
+.banner {
+  height: 48px;
+  border: 1px solid #cfe6db;
+  border-left: 4px solid #00a651;
+  border-radius: 0 28px 0 0;
+  background: #f8fcf9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex: none;
+}
+.banner span {
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-weight: 700;
+  font-size: 21.5px;
+  color: #00a651;
+  letter-spacing: 0.01em;
+}
+.banner img {
+  position: absolute;
+  right: 26px;
+  top: 4px;
+  height: 40px;
+}
+
+/* Atlas-character bullets, tinted to their callout, sized and centred on the first line */
+ul.ab {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+ul.ab li {
+  display: grid;
+  grid-template-columns: 13px 1fr;
+  column-gap: 13px;
+  align-items: start;
+}
+ul.ab li svg {
+  width: 13px;
+  height: 13px;
+  margin-top: 4px;
+}
+.truth {
+  margin: 2px 0 0;
+}
+.truth b {
+  font-weight: 700;
+}
+
+/* handwriting (what I wrote) and red-pen marking */
+.hw {
+  font-family: Kalam, 'Caveat', cursive;
+  font-size: 16px;
+  letter-spacing: 0;
+  color: #1d4fa3;
+  line-height: 1.55;
+}
+.hw .katex {
+  color: #1d4fa3;
+  font-size: 0.95em;
+}
+.wl {
+  display: grid;
+  grid-template-columns: 30px 1fr 220px;
+  column-gap: 8px;
+  align-items: baseline;
+  padding: 2px 0;
+}
+.wl + .wl {
+  border-top: 1px dashed #e2e2e2;
+}
+.pen {
+  font-family: Kalam, 'Caveat', cursive;
+  font-weight: 700;
+  font-size: 14.5px;
+  letter-spacing: 0;
+  color: #e0201b;
+  line-height: 1.3;
+}
+.pen .katex {
+  color: #e0201b;
+  font-size: 0.92em;
+}
+.pen.ok {
+  color: #13a05a;
+}
+.x {
+  color: #e0201b;
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+/* answer space: Contour ruled lines (30px pitch, dark hairline), or 5mm grid for maths */
+.card.re {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: 16px;
+}
+.rparts {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+.rp {
+  display: flex;
+  flex-direction: column;
+  min-height: 88px;
+  flex-basis: 0;
+}
+.rp.g {
+  min-height: 130px;
+}
+.rp .ph {
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+}
+.rp .ph .q {
+  font-size: 13px;
+  color: #555;
+  letter-spacing: 0.03em;
+}
+.rp .sp {
+  flex: 1;
+  margin-left: 30px;
+  min-height: 0;
+  margin-top: 4px;
+}
+.lines {
+  background-image: linear-gradient(to bottom, transparent 29px, #4a4a4a 29px, #4a4a4a 30px);
+  background-size: 100% 30px;
+  background-repeat: repeat-y;
+}
+.grid {
+  border: 1px solid #d6dbe2;
+  background-image:
+    linear-gradient(#e3e7ec 0.75px, transparent 0.75px),
+    linear-gradient(90deg, #e3e7ec 0.75px, transparent 0.75px);
+  background-size: 18.9px 18.9px;
+  background-position: -1px -1px;
+}
+
+/* solutions: Contour homework-solution red boxes */
+.sol {
+  border: 1.5px solid #d90000;
+  border-radius: 6px;
+  padding: 8px 13px;
+  margin: 6px 0 2px 30px;
+}
+.sol p {
+  margin: 0 0 4px;
+}
+.sol p:last-child {
+  margin-bottom: 0;
+}
+.sol .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 14px;
+  margin: 1px 0;
+}
+.sol .row > span:first-child {
+  flex: 1;
+}
+.sol .row.c > span:first-child {
+  text-align: center;
+}
+.mm {
+  font-weight: 700;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+.sfig {
+  text-align: center;
+  margin: 6px 0;
+}
+.notes {
+  flex: 1 1 0;
+  min-height: 64px;
+  border: 1px solid #ebe9e5;
+  border-left: 4px solid #ebe9e5;
+  border-radius: 0 28px 0 0;
+  padding: 14px 22px;
+  font-size: 12.3px;
+  letter-spacing: 0.04em;
+  color: #555;
+}
+
+/* cover */
+.cover {
+  background: #0c3166;
+  color: #fff;
+}
+.cover .strip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 83px;
+}
+.cover .code {
+  position: absolute;
+  left: 7px;
+  top: 78px;
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 19px;
+  letter-spacing: -0.01em;
+}
+.cover .big {
+  position: absolute;
+  left: 0;
+  width: 83px;
+  text-align: center;
+  top: 104px;
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 50px;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.cover .vert {
+  position: absolute;
+  left: 30px;
+  bottom: 30px;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 19.5px;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+.cover .lg {
+  position: absolute;
+  left: 128px;
+  top: 82px;
+}
+.cover .lg .logo svg {
+  width: 25px;
+  height: 25px;
+}
+.cover .lg .logo .w {
+  font-size: 27px;
+}
+.cover .lg .logo .e {
+  font-size: 23px;
+}
+.cover .yr {
+  position: absolute;
+  right: 55px;
+  top: 84px;
+  font-size: 14.5px;
+  letter-spacing: 0.03em;
+}
+.cover .cp {
+  position: absolute;
+  left: 128px;
+  top: 165px;
+  font-size: 16px;
+  font-weight: 700;
+  padding: 3px 13px 2px;
+  letter-spacing: 0.01em;
+  border-radius: 0;
+}
+.cover h1 {
+  position: absolute;
+  left: 128px;
+  right: 55px;
+  top: 205px;
+  margin: 0;
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-weight: 700;
+  font-size: 64px;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+}
+.cover .art {
+  position: absolute;
+  left: 128px;
+  right: 55px;
+  top: 395px;
+  bottom: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cover .art img {
+  max-width: 100%;
+  max-height: 100%;
+}
+.cover .cft {
+  position: absolute;
+  left: 128px;
+  right: 55px;
+  bottom: 34px;
+  border-top: 1px solid rgba(255, 255, 255, 0.35);
+  padding-top: 12px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.3px;
+  letter-spacing: 0.03em;
+}
+
+/* contents (Contour roadmap page) */
+.edge-r {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 18px;
+}
+.edge-l {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 18px;
+}
+.rmhead {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin: 12px 0 8px;
+}
+.rmhead .sq {
+  width: 70px;
+  height: 70px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.rmhead .k {
+  font-size: 13px;
+  letter-spacing: 0.03em;
+}
+.rmhead .t {
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 34px;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.rm {
+  display: flex;
+  flex-direction: column;
+}
+.rmr {
+  display: grid;
+  grid-template-columns: 52px 1fr auto 86px;
+  gap: 18px;
+  align-items: center;
+  height: 84px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid #ece4d8;
+}
+.rmr .n {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #ece4d8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 15px;
+}
+.rmr .tt {
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 19px;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+.rmr .s {
+  font-size: 12.3px;
+  letter-spacing: 0.03em;
+  margin-top: 4px;
+}
+.rmr .pp {
+  font-size: 12.3px;
+  letter-spacing: 0.03em;
+  text-align: right;
+  white-space: nowrap;
+}
+.rmr .pp b {
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 15px;
+  display: block;
+}
+.rmr img {
+  max-width: 76px;
+  max-height: 70px;
+  justify-self: center;
+}
+
+/* divider (Contour week-opener page) */
+.dv-num {
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-weight: 700;
+  font-size: 150px;
+  line-height: 0.82;
+  letter-spacing: -0.06em;
+  margin-top: 18px;
+}
+.dv-pill {
+  display: inline-block;
+  background: #0c3166;
+  color: #fff;
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 17px;
+  padding: 6px 15px 4px;
+  margin-top: 22px;
+}
+.dv-t {
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-weight: 700;
+  font-size: 52px;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  color: #0c3166;
+  margin-top: 18px;
+  max-width: 470px;
+}
+.dv-art {
+  position: absolute;
+  right: 30px;
+  top: 95px;
+  width: 270px;
+  height: 270px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dv-art img {
+  max-width: 100%;
+  max-height: 100%;
+}
+.ib {
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 18px;
+  letter-spacing: -0.005em;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #212121;
+  margin-top: 30px;
+}
+.secs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 44px;
+}
+.si {
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+  column-gap: 14px;
+  padding: 12px 0 13px;
+  border-bottom: 1px solid #d9d2c6;
+}
+.si .sq {
+  width: 30px;
+  height: 30px;
+  border-radius: 3px;
+  color: #fff;
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.si .k {
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+}
+.si .tt {
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 15.5px;
+  letter-spacing: -0.005em;
+  line-height: 1.25;
+  margin-top: 2px;
+}
+.si .pp {
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+}
+.lo {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  gap: 22px;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid #d9d2c6;
+  font-size: 13px;
+  letter-spacing: 0.03em;
+}
+.lo .c {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fff;
+  border-radius: 3px;
+  padding: 4px 0 3px;
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+
+/* entry log (back of divider) */
+table.log {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  letter-spacing: 0.03em;
+}
+table.log th {
+  text-align: left;
+  font-family: Head, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  letter-spacing: 0;
+  font-weight: 700;
+  padding: 8px 10px;
+  border-bottom: 1.5px solid #212121;
+}
+table.log td {
+  padding: 0 10px;
+  height: 38px;
+  border-bottom: 1px solid #d9d9d9;
+}
+table.log td.c {
+  text-align: center;
+}
+.idc {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  border-radius: 3px;
+  padding: 3px 6px 2px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.box {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid #9aa3ae;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+.legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.legend .lr {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.legend img {
+  height: 34px;
+}
+
+/* in-app additions */
+.page img,
+.page svg {
+  display: inline-block;
+  max-width: none;
+}
+.logo svg,
+ul.ab li svg,
+.slip svg {
+  display: block;
+}
+.qimg {
+  display: block;
+  max-width: 100%;
+  max-height: 430px;
+  margin: 6px auto 4px;
+  border-radius: 4px;
+}
+.ic svg.art {
+  display: block;
+}
+.lbdoc.preview {
+  background: #9aa0a6;
+  padding: 18px 0;
+}
+.lbdoc.preview .page {
+  margin: 0 auto 18px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+.co.wr {
+  padding-right: 84px;
+}

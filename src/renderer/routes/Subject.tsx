@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { Plus, Trash2, TrendingUp } from 'lucide-react'
+import { BookMarked, Plus, Trash2, TrendingUp } from 'lucide-react'
 import { MASTERY_LABELS, topicMastery, type MasteryLevel, type TopicMastery } from '@shared/mastery'
+import { logbookSubject } from '@shared/logbook'
 import { SUBJECT_COLOURS, SUBJECT_KINDS, type Subject } from '@shared/models'
+import { subjectKeyFor } from '@shared/papers'
 import { UNIT_FOCI, readUnits, unitRangeOf } from '@shared/units'
 import { Button, IconButton } from '@/design/Button'
 import { Field, Input, Select, SubjectDot } from '@/design/Form'
@@ -12,6 +14,7 @@ import { EmptyState } from '@/design/States'
 import { ChatView } from '@/features/chat/ChatView'
 import { FlashcardsView } from '@/features/flashcards/FlashcardsView'
 import { LibraryView } from '@/features/library/LibraryView'
+import { Booklets } from '@/features/paper/Booklets'
 import { db, useLive } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { useNow } from '@/lib/now'
@@ -117,6 +120,14 @@ function Overview({ subject }: { subject: Subject }) {
         >
           Results
         </Button>
+        {logbookSubject(subjectKeyFor(subject.name)) ? (
+          <Button
+            icon={<BookMarked className="size-3.5" aria-hidden />}
+            onClick={() => void navigate(`/logbook/${subjectKeyFor(subject.name)}`)}
+          >
+            Error logbook
+          </Button>
+        ) : null}
       </div>
 
       <div className="grid grid-cols-2 gap-8">
@@ -173,6 +184,12 @@ function Overview({ subject }: { subject: Subject }) {
         </Section>
 
         <div>
+          <Section
+            title="Contour booklets"
+            description="Each week's booklet with its solutions, ready to annotate."
+          >
+            <Booklets subject={subject} />
+          </Section>
           <Section title="Exam dates">
             <Card>
               {subject.examDates.length === 0 ? (

@@ -727,14 +727,17 @@ export class AiService {
         system,
         messages: [{ role: 'user', content: prompt }],
         signal: AbortSignal.timeout(
-          task === 'exam' || task === 'mark_paper' || task === 'transcribe_answers'
+          task === 'exam' ||
+            task === 'mark_paper' ||
+            task === 'transcribe_answers' ||
+            task === 'logbook_entry'
             ? 360_000
             : task === 'exam_outline'
               ? 120_000
               : 180_000,
         ),
         onText: () => undefined,
-        maxTokens: task === 'title' ? 200 : undefined,
+        maxTokens: task === 'title' ? 200 : task === 'logbook_live' ? 600 : undefined,
         files: files.length ? files : undefined,
         prefer: files.length ? (id) => files.every((f) => canSeeFiles(id, f)) : undefined,
       })

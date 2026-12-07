@@ -407,7 +407,7 @@ export function OverviewTab({
 }) {
   const toast = useToast()
   const terms = termsOf(question)
-  const official = paper.grp !== 'mine'
+  const official = paper.grp !== 'mine' && paper.grp !== 'booklet'
   const latex = question.parts
     .map((p) => p.latex)
     .filter(Boolean)
@@ -421,7 +421,7 @@ export function OverviewTab({
             className={cn('size-2 rounded-[2px]', official ? 'bg-blue' : 'bg-warn')}
             aria-hidden
           />
-          {official ? 'Official VCAA' : 'Your upload'}
+          {official ? 'Official VCAA' : paper.grp === 'booklet' ? 'Contour booklet' : 'Your upload'}
         </span>
         {question.regions.length ? (
           <span className="text-ink-3">cropped from the original paper</span>

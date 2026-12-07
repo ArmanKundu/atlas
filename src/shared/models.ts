@@ -252,7 +252,7 @@ export const QuestionPartSchema = z.object({
 })
 export type QuestionPart = z.infer<typeof QuestionPartSchema>
 
-export const PAPER_GROUPS = ['official', 'nht', 'earlier', 'mine'] as const
+export const PAPER_GROUPS = ['official', 'nht', 'earlier', 'booklet', 'mine'] as const
 export type PaperGroup = (typeof PAPER_GROUPS)[number]
 
 export const PaperInput = z.object({

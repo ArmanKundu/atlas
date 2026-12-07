@@ -613,6 +613,9 @@ export const ipcContract = {
         'mark_paper',
         'transcribe_answers',
         'feedback_summary',
+        'logbook_entry',
+        'logbook_live',
+        'logbook_brain',
       ]),
       prompt: z.string().min(1).max(400_000),
       subjectId: id.nullable().optional(),
@@ -731,6 +734,26 @@ export const ipcContract = {
         .regex(/^[\w-]+$/),
       name: z.string().max(160),
     }),
+    response: z.string().nullable(),
+  },
+  /** Prints logbook pages to a PDF: opened to print or AirDrop, saved, or kept for sharing. */
+  'logbook:pdf': {
+    request: z.object({
+      subject: z.string().max(20),
+      pages: z.array(z.number().int().min(1).max(5000)).max(5000),
+      cover: z.boolean(),
+      mode: z.enum(['open', 'save', 'share']),
+    }),
+    response: z.string().nullable(),
+  },
+  /** Pictures from the logbook artwork folder, by file name, as data URLs (missing ones left out). */
+  'logbook:art': {
+    request: z.object({ names: z.array(z.string().max(80)).max(200) }),
+    response: z.record(z.string(), z.string()),
+  },
+  'logbook:artFolder': { request: none, response: z.string().nullable() },
+  'logbook:pickArt': {
+    request: z.object({ clear: z.boolean().optional() }),
     response: z.string().nullable(),
   },
   'exam:toPaper': {

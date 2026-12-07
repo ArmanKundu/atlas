@@ -39,6 +39,7 @@ import { PhoneCompanion } from './companion'
 import { importPaths } from './library'
 import { FolderLinks } from './folder-links'
 import { registerFolderHandlers } from './ipc/handlers/folders'
+import { registerLogbookHandlers } from './ipc/handlers/logbook'
 import { localModels } from './ai/local-model'
 import {
   allowScreenRecording,
@@ -159,6 +160,11 @@ async function main(): Promise<void> {
         : broadcast(windows(), 'folders:changed', { at: Date.now() }),
   })
   registerFolderHandlers({ registry, folders })
+  registerLogbookHandlers({
+    registry,
+    profiles,
+    printRoute: (hash) => printRouteToPdf({ devServerUrl, hash }),
+  })
   app.on('will-quit', () => folders.stop())
   registerDataHandlers({
     registry,

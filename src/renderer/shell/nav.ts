@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  BookMarked,
   CalendarDays,
   Clapperboard,
   FileText,
@@ -102,6 +103,21 @@ const NAV_PLACES: NavItem[] = [
 
 const NAV_TOOLSET: NavItem[] = [
   {
+    to: '/logbook',
+    label: 'Error logbook',
+    icon: BookMarked,
+    keywords: [
+      'mistakes',
+      'error log',
+      'logbook',
+      'binder',
+      'print',
+      'reattempt',
+      'second brain',
+      'contour',
+    ],
+  },
+  {
     to: '/questions',
     label: 'Questions',
     icon: ListChecks,
@@ -165,7 +181,7 @@ export const STUDY_GROUPS: { title: string; blurb: string; items: NavItem[] }[] 
   {
     title: 'Practise',
     blurb: 'Past papers, questions and exams made for you',
-    items: ['/exam', '/questions', '/exam-builder'].map(byPath),
+    items: ['/exam', '/questions', '/logbook', '/exam-builder'].map(byPath),
   },
   {
     title: 'Learn',

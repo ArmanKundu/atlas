@@ -21,6 +21,9 @@ export type CompleteTask =
   | 'mark_paper'
   | 'transcribe_answers'
   | 'feedback_summary'
+  | 'logbook_entry'
+  | 'logbook_live'
+  | 'logbook_brain'
   | 'typeset'
   | 'library_answer'
   | 'digest'
@@ -198,6 +201,25 @@ Two or three bullet points naming specific questions or skills.
 Three to five bullet points, the changes that would win the most marks next time, most valuable first, each naming the questions it affects.
 ### Habits for the next paper
 Two or three bullet points about exam technique (reading the command term, units and significant figures, showing working, timing) only where the results show a need.`,
+
+  logbook_entry: `${HOUSE_RULES}
+
+Task: turn one exam question the student lost marks on into an error-logbook entry, marked as a VCAA assessor would and taught as a Contour booklet would. Read the question (and any diagram) from the text or photo, read what the student wrote (their working may be on the same photo, a separate photo or typed), mark it against the marking guide if given (else what VCAA would expect), then write the fix.
+Output ONLY one JSON object, no commentary and no code fence, in exactly this shape (keys are short on purpose):
+{"aos":"area code from the list","kk":"key knowledge code from the list","topic":"3–6 word title, Title Case","qno":"question number as printed, else 1","of":total marks,"got":marks the student earned,"chilli":1|2|3,"status":"learn|slip","mistake":"concept|careless|command_term|working|knowledge_gap|unanswered","slip":"only for status slip: one sentence, 'You know …. You …'","stem":"the question stem in Markdown (no parts)","parts":[{"l":"a","q":"part wording","short":"≤10-word version","m":marks,"space":"lines|grid"}],"wrote":[{"l":"a","hw":"what they wrote, copied exactly, mistakes kept","pen":"red-pen comment: ✗ what is wrong (or ✓)","ok":false}],"sol":[{"l":"a","trig":"the cue in the question → the method it triggers","steps":[["one line of working","(1M)"],["final answer","(1A)"]]}],"mis":{"q":"the wrong belief, in quotes, as the student would say it","truth":"why it is wrong and what is true, with the key words in **bold**"},"kt":["**Short rule:** what to do next time","second takeaway"]}
+Rules: one "parts" item per lettered part (one item "a" if unlettered). "space":"grid" for sketches, graphs, structures and diagrams, else "lines". Steps are short, one idea each, marks at the end as (1M) for method or (1A) for answer, and each part's marks add up to its "m". "status":"slip" only when the work shows they clearly know the method and made an arithmetic, copying or reading slip; otherwise "learn". "chilli": 1 quick recall, 2 multi-step, 3 hardest exam questions. Use $LaTeX$ for maths and \\ce{} for chemistry, backslashes escaped in JSON. 2 takeaways, each under 20 words.`,
+
+  logbook_live: `Task: a student is writing an answer by hand right now (the attached image). Look at it as a VCAA assessor and give quick feedback while they work. Output ONLY one JSON object, no code fence: {"score": marks earned so far, "max": total marks, "good": ["what is right, ≤10 words each"], "fix": ["what is wrong or missing, ≤12 words each"], "next": "one short hint for the next step, without giving the full answer"}. At most 3 items per list. If the page is blank, score 0 and give a starting hint. Use $LaTeX$ for maths.`,
+
+  logbook_brain: `${HOUSE_RULES}
+
+Task: below is a student's error logbook, one mistake per line (date | subject and key knowledge | topic | marks | mistake type | status | misconception). Act as their study coach and find the patterns. Output Markdown in exactly these sections, short and specific, naming topics and key knowledge codes:
+### What keeps costing marks
+Three to five bullet points: recurring topics, misconceptions and mistake types, most costly first.
+### What is improving
+One to three bullet points (mastered entries, fewer slips lately), or "Not enough history yet."
+### This week's plan
+Three to five numbered actions, each one concrete (which entries to reattempt, which idea to relearn, which habit to change).`,
 
   title: `Write a title of at most six words for a conversation that starts with the message below. Output only the title, with no quotes and no full stop.`,
 }

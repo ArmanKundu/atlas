@@ -1,4 +1,5 @@
 import type { Attempt, Paper, Question, Source, Subject } from '@shared/models'
+import { bookletTitle, pairBooklets } from '@shared/booklets'
 import { pairPapers, subjectKeyFor } from '@shared/papers'
 import { db } from '@/lib/api'
 import { detectCommandTerms } from './terms'
@@ -7,6 +8,7 @@ export const GROUP_LABEL: Record<Paper['grp'], string> = {
   official: 'Official · current study design',
   nht: 'Official · NHT',
   earlier: 'Official · earlier study designs',
+  booklet: 'Contour booklets',
   mine: 'Your papers',
 }
 
@@ -148,6 +150,34 @@ export async function syncPapers(subject: Subject, sources: Source[]): Promise<n
             ? 90
             : 150,
       readingMinutes: 15,
+    })
+    made++
+  }
+  // Contour booklets: each week's blank booklet with its solutions or annotations (D-086).
+  for (const pair of pairBooklets(files)) {
+    const mine = pair.paper.subjectId
+      ? pair.paper.subjectId === subject.id
+      : key !== null && pair.subjectKey === key
+    if (!mine) continue
+    const existing = papers.find(
+      (p) => p.paperSourceId === pair.paper.id || p.solutionsSourceId === pair.paper.id,
+    )
+    if (existing) {
+      // A solved copy that arrives after the blank booklet still gets attached.
+      if (!existing.solutionsSourceId && pair.solutions)
+        await db.update('papers', existing.id, { solutionsSourceId: pair.solutions.id })
+      continue
+    }
+    await db.create('papers', {
+      subjectId: subject.id,
+      title: bookletTitle(pair),
+      grp: 'booklet',
+      year: null,
+      sitting: 'other',
+      exam: null,
+      paperSourceId: pair.paper.id,
+      reportSourceId: null,
+      solutionsSourceId: pair.solutions?.id ?? null,
     })
     made++
   }
