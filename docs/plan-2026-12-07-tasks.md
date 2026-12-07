@@ -85,8 +85,8 @@ the button. This merges the earlier "shared task board" note (2026-12-06) into t
 
 - **Mine**: the local queue above (runs on my own plan, my own files).
 - **Board**: tasks Arman posted for everyone. Each card shows the title, a short plan, the size
-  ("about 30 pages, roughly 20 minutes"), who is doing it, and **Do this**. Done cards say "Done
-  by Sam · 9:40 pm" with the log. Friends see a small "3 tasks need help" badge in the sidebar.
+  ("about 30 pages, roughly 20 minutes"), who is doing it, and **Do this**. Done cards just say
+  "Done" with the log (no names, decided 2026-12-08). Friends see a small "3 tasks need help" badge in the sidebar.
 
 **Arman posts tasks** two ways: in a Claude Code session ("put this on the board", which writes
 the plan and adds the row), or a **New task** form in Atlas (pick a kind, a subject and the
@@ -143,6 +143,5 @@ Each step ships on its own, with tests for chunking, resume and status changes.
 - Since tasks only run when you press Run, is a daily cap still wanted? (Suggested: off by
   default, optional in Settings → Tasks.)
 - Should Tasks be its own sidebar item, or live inside Exam?
-- Board: should friends see who did each task (names), or only "Done"?
 - Board: should Arman approve a friend's result before it goes into the shared library, or is
   "fill empty fields only" safe enough?
