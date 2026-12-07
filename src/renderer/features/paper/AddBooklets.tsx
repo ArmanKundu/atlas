@@ -40,6 +40,7 @@ export function AddBooklets({
   initial,
   weeks,
   seed,
+  startAt = 0,
   onClose,
   onAdd,
 }: {
@@ -48,18 +49,23 @@ export function AddBooklets({
   weeks: Record<3 | 4, string[]>
   /** Files dropped on the library before the dialog opened. */
   seed?: string[]
+  /** 1 when the week is already known (opened from inside a week): go straight to the drop box. */
+  startAt?: 0 | 1
   onClose: () => void
   onAdd: (items: { path: string; place: ContourPlace }[]) => Promise<void>
 }) {
-  const [step, setStep] = useState(seed?.length ? 2 : 0)
+  const [step, setStep] = useState<number>(seed?.length ? 2 : startAt)
   const [unit, setUnit] = useState<3 | 4>(initial.unit)
   const [week, setWeek] = useState(initial.week)
   const [rows, setRows] = useState<Row[]>(() => (seed ?? []).map(guessRow))
   const [over, setOver] = useState(false)
   const [busy, setBusy] = useState(false)
+  /** Something was dropped that has no file on this Mac (e.g. dragged out of a browser tab). */
+  const [noPath, setNoPath] = useState(false)
   const input = useRef<HTMLInputElement>(null)
 
   const addPaths = (paths: string[]) => {
+    setNoPath(paths.some((p) => !p))
     const known = new Set(rows.map((r) => r.path))
     const fresh = paths.filter((p) => p && !known.has(p)).map(guessRow)
     if (!fresh.length) return
@@ -244,7 +250,12 @@ export function AddBooklets({
               e.preventDefault()
               e.stopPropagation()
               setOver(false)
-              addPaths([...e.dataTransfer.files].map((f) => window.atlas.pathForFile(f)))
+              const files = [...e.dataTransfer.files]
+              if (!files.length) {
+                setNoPath(true)
+                return
+              }
+              addPaths(files.map((f) => window.atlas.pathForFile(f)))
             }}
             className={cn(
               'flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-6 py-12 text-center transition',
@@ -258,11 +269,23 @@ export function AddBooklets({
               Drop all of Week {week}&apos;s PDFs here
             </span>
             <span className="max-w-md text-ui text-ink-2">
-              Or click to choose them (select several with ⌘). The end of each name says which copy
-              it is: nothing extra = Blank, “Homework - Solutions”, “Annotations” = Tutor, “(Arman)”
-              = Mine.
+              Drag them from Finder, including the Google Drive folder, or click here to open the
+              Mac file picker (Google Drive is in its sidebar; select several with ⌘).
+            </span>
+            <span className="max-w-md text-2xs text-ink-3">
+              The end of each name says which copy it is: nothing extra = Blank, “Homework -
+              Solutions”, “Annotations” = Tutor, “(Arman)” = Mine.
             </span>
           </button>
+          {noPath ? (
+            <p className="flex items-start gap-2 rounded-lg bg-warn-soft px-3 py-2 text-ui text-warn">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+              <span>
+                That came from a browser tab, so there is no file on your Mac to add. Drag it from
+                Google Drive in Finder instead, or download it first and drop the download here.
+              </span>
+            </p>
+          ) : null}
           <input
             ref={input}
             type="file"

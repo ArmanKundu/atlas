@@ -312,14 +312,21 @@ export function Booklets({ subject }: { subject: Subject }) {
   async function addMany(items: { path: string; place: ContourPlace }[]) {
     const next = { ...overrides }
     let added = 0
+    // One file failing (e.g. an online-only Google Drive file while Drive is paused) must not
+    // lose the others: each is imported on its own and failures are listed at the end.
+    const failed: string[] = []
     for (const item of items) {
-      const rows = (await call('library:importPaths', {
-        subjectId: subject.id,
-        paths: [item.path],
-      })) as { id: string }[]
-      for (const r of rows) {
-        next[r.id] = item.place
-        added++
+      try {
+        const rows = (await call('library:importPaths', {
+          subjectId: subject.id,
+          paths: [item.path],
+        })) as { id: string }[]
+        for (const r of rows) {
+          next[r.id] = item.place
+          added++
+        }
+      } catch {
+        failed.push(item.path.split(/[/\\]/).pop() ?? item.path)
       }
     }
     setOverrides(next)
@@ -335,6 +342,13 @@ export function Booklets({ subject }: { subject: Subject }) {
       title: `Added ${added} file${added === 1 ? '' : 's'}`,
       description: 'Atlas keeps its own copy, so you can delete the originals from your Mac.',
     })
+    if (failed.length) {
+      toast({
+        tone: 'info',
+        title: `Couldn't add ${failed.length} file${failed.length === 1 ? '' : 's'}`,
+        description: `${failed.join(', ')}. If they are in Google Drive, make sure Drive is running (not paused) or download them first, then add them again.`,
+      })
+    }
   }
 
   /** Points the booklet's paper (and "My paper") at the new file before the old one goes. */
@@ -594,6 +608,7 @@ export function Booklets({ subject }: { subject: Subject }) {
           }}
           weeks={weeksByUnit}
           seed={adding.seed}
+          startAt={path.week ? 1 : 0}
           onClose={() => setAdding(null)}
           onAdd={addMany}
         />
