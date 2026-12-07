@@ -1280,3 +1280,21 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
   Arman with v0.5.15.
 - **Add a week at once (v0.5.16)**: "Add a week's PDFs" (and dropping files on the library) opens three steps: pick Unit and Week, drop or choose every PDF, check where each goes (sorted by `slotFromName`, editable, clashes flagged) before anything is added. Booklet rows are larger with a visible Add button; the Drive line now says files are waiting on Drive rather than "Downloading". The Tasks queue (Claude on the user's own plan) is planned in `docs/plan-2026-12-07-tasks.md`, not built.
 - **Drag in from Finder or Google Drive (v0.5.17)**: opened from inside a week, "Add a week's PDFs" goes straight to the drop box. Drop from Finder (including the Google Drive folder) or click for the Mac file picker. A drop from a browser tab has no file on the Mac, so it gets a plain message instead of failing silently. Each file imports on its own: one failure (e.g. an online-only Drive file while Drive is paused) no longer loses the rest, and the failures are named. The Tasks plan records the answers: tasks start only on Run, run in the main process (closing the window does not stop them), never resume by themselves after a quit.
+
+## D-091 Pick from Google Drive through Atlas's own Drive window (2026-12-07)
+
+- **Why**: Drive for desktop was paused and slow (it was also backing up ~40k files), and a file
+  dragged out of the Drive website in Chrome carries no file, only a link that needs Chrome's
+  Google sign-in.
+- **What**: "Pick from Google Drive" in the Add dialog opens Google Drive in Atlas's existing web
+  window (`persist:atlas-web`, signed in once, kept apart from Atlas). While the dialog waits, any
+  download there goes to a private temp folder (`drive-capture.ts`, `will-download`) instead of
+  asking where to save. Drive zips a folder or several files into one download; that is unpacked
+  (`ditto` on macOS, `tar` on Windows), so right-clicking a whole week folder › Download adds the
+  week. The dialog collects files once a second (`drive:take`) into its review step, and the temp
+  folder is deleted when the dialog closes (`drive:stop`). Outside the dialog, downloads in that
+  window behave as before.
+- **Not chosen**: "Connect Google Drive" with the Drive API and Picker. It needs a Google Cloud
+  project, an OAuth client and Google's verification for Drive scopes, and Atlas would hold Google
+  tokens. The web window reaches the same files and folders with none of that.
+- **Not verified in the app**: typecheck, lint and tests only; manual checklist given with v0.5.18.

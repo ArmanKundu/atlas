@@ -1,6 +1,9 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { app, BrowserWindow, nativeTheme, shell } from 'electron'
 import { AtlasError } from '@shared/errors'
 import { PlatformSchema, ipcEvents, type IpcEvent, type IpcEventPayload } from '@shared/ipc'
+import { startDriveCapture, stopDriveCapture, takeDriveFiles } from '../../drive-capture'
 import type { Logger } from '../../log'
 import type { PrefsStore } from '../../prefs'
 import { isSafeExternalUrl } from '../../security'
@@ -74,6 +77,42 @@ export function registerAppHandlers({ registry, prefs, log, windows }: AppHandle
       throw new AtlasError('forbidden', 'Atlas only opens https links.')
     openWebWindow(url, log, BrowserWindow.getFocusedWindow() ?? undefined)
   })
+
+  // "Pick from Google Drive" (D-091): Atlas's own Drive window, reopened where it was last left.
+  let driveWindow: BrowserWindow | null = null
+  const lastDriveFile = (): string => join(app.getPath('userData'), 'drive-last-url.txt')
+  registry.handle('drive:open', async () => {
+    await startDriveCapture()
+    if (driveWindow && !driveWindow.isDestroyed()) {
+      driveWindow.show()
+      driveWindow.focus()
+      return
+    }
+    let url = 'https://drive.google.com/drive/my-drive'
+    try {
+      const saved = readFileSync(lastDriveFile(), 'utf8').trim()
+      if (/^https:\/\/drive\.google\.com\//.test(saved)) url = saved
+    } catch {
+      // first time: My Drive
+    }
+    const win = openWebWindow(url, log, BrowserWindow.getFocusedWindow() ?? undefined)
+    driveWindow = win
+    win.on('close', () => {
+      const now = win.webContents.getURL()
+      if (/^https:\/\/drive\.google\.com\//.test(now)) {
+        try {
+          writeFileSync(lastDriveFile(), now)
+        } catch {
+          // not worth failing over
+        }
+      }
+    })
+    win.on('closed', () => {
+      if (driveWindow === win) driveWindow = null
+    })
+  })
+  registry.handle('drive:take', () => takeDriveFiles())
+  registry.handle('drive:stop', () => stopDriveCapture())
 
   registry.handle('log:rendererError', ({ scope, message, stack }) => {
     log.error(`renderer ${scope}: ${message}`, stack)

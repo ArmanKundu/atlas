@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { AlertTriangle, ArrowLeft, Check, FileText, Upload, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { AlertTriangle, ArrowLeft, Check, Cloud, FileText, Loader2, Upload, X } from 'lucide-react'
 import {
   COPY_LABEL,
   SECTION_COPIES,
@@ -13,6 +13,7 @@ import { Button } from '@/design/Button'
 import { Dialog } from '@/design/Dialog'
 import { Select } from '@/design/Form'
 import { cn } from '@/lib/cn'
+import { call } from '@/lib/ipc'
 
 interface Row {
   path: string
@@ -64,13 +65,38 @@ export function AddBooklets({
   const [noPath, setNoPath] = useState(false)
   const input = useRef<HTMLInputElement>(null)
 
+  /** Waiting for downloads from Atlas's Google Drive window (D-091). */
+  const [drive, setDrive] = useState<{ pending: number; failed: string[] } | null>(null)
+
   const addPaths = (paths: string[]) => {
     setNoPath(paths.some((p) => !p))
-    const known = new Set(rows.map((r) => r.path))
-    const fresh = paths.filter((p) => p && !known.has(p)).map(guessRow)
-    if (!fresh.length) return
-    setRows([...rows, ...fresh])
+    setRows((current) => {
+      const known = new Set(current.map((r) => r.path))
+      const fresh = paths.filter((p) => p && !known.has(p)).map(guessRow)
+      return fresh.length ? [...current, ...fresh] : current
+    })
   }
+
+  async function openDrive() {
+    await call('drive:open')
+    setDrive((d) => d ?? { pending: 0, failed: [] })
+  }
+
+  // While waiting, collect what the Drive window downloaded, once a second.
+  const waiting = drive !== null
+  useEffect(() => {
+    if (!waiting) return
+    const timer = window.setInterval(() => {
+      void call('drive:take').then(({ paths, pending, failed }) => {
+        if (paths.length) addPaths(paths)
+        setDrive((d) => (d ? { pending, failed: [...d.failed, ...failed] } : d))
+      })
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [waiting])
+
+  // Closing the dialog (added or cancelled) deletes the temp copies; Atlas already has its own.
+  useEffect(() => () => void call('drive:stop'), [])
   const usable = rows.filter((r) => !r.skip)
   // Two files claiming the same copy of the same booklet: the second would not show.
   const clash = (r: Row): boolean =>
@@ -277,12 +303,43 @@ export function AddBooklets({
               Solutions”, “Annotations” = Tutor, “(Arman)” = Mine.
             </span>
           </button>
+          <button
+            type="button"
+            onClick={() => void openDrive()}
+            className="flex items-center gap-4 rounded-2xl px-5 py-4 text-left ring-1 ring-line transition hover:bg-hover hover:ring-[#d79a45]"
+          >
+            <Cloud className="size-8 shrink-0 text-[#1a73e8]" />
+            <span className="flex flex-col gap-0.5">
+              <span className="text-body font-semibold text-ink">Pick from Google Drive</span>
+              <span className="text-ui text-ink-2">
+                Opens Google Drive in an Atlas window. Search or browse to the week, then
+                right-click the whole week folder (or ⌘-click several PDFs) › Download. Everything
+                comes straight here, sorted by name; nothing goes to your Downloads folder.
+              </span>
+            </span>
+          </button>
+          {drive ? (
+            <p className="flex items-start gap-2 rounded-lg bg-sunken px-3 py-2 text-ui text-ink-2">
+              {drive.pending ? (
+                <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin" />
+              ) : (
+                <Cloud className="mt-0.5 size-4 shrink-0" />
+              )}
+              <span>
+                {drive.pending
+                  ? `Downloading ${drive.pending} from Google Drive…`
+                  : 'Waiting for downloads from the Google Drive window. Sign in there the first time; Atlas remembers it.'}
+                {drive.failed.length ? ` Couldn't download: ${drive.failed.join(', ')}.` : ''}
+              </span>
+            </p>
+          ) : null}
           {noPath ? (
             <p className="flex items-start gap-2 rounded-lg bg-warn-soft px-3 py-2 text-ui text-warn">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
               <span>
-                That came from a browser tab, so there is no file on your Mac to add. Drag it from
-                Google Drive in Finder instead, or download it first and drop the download here.
+                That came from a browser tab, so there is no file on your Mac to add. Use
+                &ldquo;Pick from Google Drive&rdquo; below the drop box instead: download there and
+                the files come straight here.
               </span>
             </p>
           ) : null}

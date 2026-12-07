@@ -185,6 +185,21 @@ export const ipcContract = {
   'shell:openExternal': { request: z.object({ url: z.url() }), response: none },
   /** Opens an https page in its own sandboxed Atlas window (Google Drive, shared links). */
   'shell:openWeb': { request: z.object({ url: z.url() }), response: none },
+  /**
+   * "Pick from Google Drive" (D-091): opens Atlas's Google Drive window and, until `drive:stop`,
+   * saves whatever is downloaded there to a temp folder for the Add dialog instead of asking.
+   */
+  'drive:open': { request: none, response: none },
+  /** Files downloaded since the last call (zips unpacked), still downloading, and failures. */
+  'drive:take': {
+    request: none,
+    response: z.object({
+      paths: z.array(z.string()),
+      pending: z.number(),
+      failed: z.array(z.string()),
+    }),
+  },
+  'drive:stop': { request: none, response: none },
   'log:rendererError': { request: RendererErrorSchema, response: none },
 
   // Updates from GitHub releases

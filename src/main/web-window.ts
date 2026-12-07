@@ -1,4 +1,5 @@
 import { BrowserWindow, session, shell } from 'electron'
+import { attachDriveCapture } from './drive-capture'
 import type { Logger } from './log'
 import { isSafeExternalUrl } from './security'
 
@@ -22,6 +23,7 @@ function prepareSession(): Electron.Session {
     web.setPermissionRequestHandler((_wc, permission, callback) =>
       callback(permission === 'fullscreen' || permission === 'clipboard-sanitized-write'),
     )
+    attachDriveCapture(web)
   }
   return web
 }
