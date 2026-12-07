@@ -118,6 +118,14 @@ those tasks stay in **Mine**. The board never sends a friend a private file.
   papers, downloaded with the friend's own session) and where the result goes.
 - Claude runs only through the friend's own Claude Code sign-in; Atlas never sees their key.
 
+**Checking results (decided 2026-12-08: straight in, double-checked, reportable).** A friend's
+result goes into the shared library straight away (it can only fill empty fields). Finishing a
+task adds a **Double-check** task to the board, which a different friend runs on their own plan:
+their AI compares the result with the original paper. If they agree, the item is marked
+"Checked"; if not, it gets a "Needs a look" flag rather than being changed silently, and anyone
+can settle it in one click. Every shared question also has a **Report a mistake** button for
+anything both missed; reports become board tasks too.
+
 **First board tasks.** Transcribe the VCAA exams not done yet (Chemistry 2002–2015; Methods,
 Specialist, General Maths, Biology, Accounting, English), then write option explanations and
 topic tags for them.
@@ -143,5 +151,3 @@ Each step ships on its own, with tests for chunking, resume and status changes.
 - Since tasks only run when you press Run, is a daily cap still wanted? (Suggested: off by
   default, optional in Settings → Tasks.)
 - Should Tasks be its own sidebar item, or live inside Exam?
-- Board: should Arman approve a friend's result before it goes into the shared library, or is
-  "fill empty fields only" safe enough?
