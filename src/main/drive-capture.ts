@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
-import { mkdir, readdir, rm, stat } from 'node:fs/promises'
+import { copyFile, mkdir, readdir, rename, rm, stat, unlink } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
 import { promisify } from 'node:util'
 import { app, type Session } from 'electron'
@@ -8,17 +8,28 @@ import { app, type Session } from 'electron'
 const run = promisify(execFile)
 
 /**
- * "Pick from Google Drive" (D-091): while the Add dialog waits, anything downloaded in Atlas's own
- * Google Drive window is saved to a private temp folder and handed to the dialog, instead of
- * asking where to save. Drive zips several files into one download; those are unpacked. Nothing
- * lands in the user's Downloads folder, and the temp folder is deleted once the files are added.
+ * "Pick from Google Drive" (D-091): while the Add dialog waits, PDFs and zips downloaded from
+ * Google Drive are moved into a private temp folder and handed to the dialog. Google refuses
+ * sign-in inside app windows, so Drive opens in the user's own browser and Atlas watches the
+ * Downloads folder for new files (moving them out, so nothing is left to clean up). Downloads in
+ * Atlas's own web window are caught directly too. Drive zips a folder or several files into one
+ * download; those are unpacked. The temp folder is deleted once the files are added.
  */
 interface Capture {
   dir: string
   ready: string[]
   pending: number
   failed: string[]
+  /** Downloads folder: names there before waiting began (never touched), and sizes seen last tick. */
+  seen: Set<string>
+  sizes: Map<string, number>
+  watching: ReturnType<typeof setInterval> | null
+  /** Browser downloads still in progress (.crdownload / .download / .part). */
+  inBrowser: number
 }
+
+const PARTIAL = /\.(crdownload|download|part)$/i
+const WANTED = /\.(pdf|zip)$/i
 
 let capture: Capture | null = null
 const attached = new WeakSet<Session>()
@@ -90,6 +101,49 @@ export function attachDriveCapture(web: Session): void {
   })
 }
 
+/** Moves a file, copying across volumes when a rename can't. */
+async function move(from: string, to: string): Promise<void> {
+  try {
+    await rename(from, to)
+  } catch {
+    await copyFile(from, to)
+    await unlink(from)
+  }
+}
+
+/** One look at the Downloads folder: takes new PDFs and zips once their size has settled. */
+async function scanDownloads(current: Capture): Promise<void> {
+  const downloads = app.getPath('downloads')
+  const names = await readdir(downloads).catch(() => [] as string[])
+  current.inBrowser = names.filter((n) => !current.seen.has(n) && PARTIAL.test(n)).length
+  for (const name of names) {
+    if (current.seen.has(name) || name.startsWith('.') || !WANTED.test(name)) continue
+    const from = join(downloads, name)
+    const info = await stat(from).catch(() => null)
+    if (!info?.isFile()) continue
+    // Wait one more tick if the size is still changing.
+    if (current.sizes.get(name) !== info.size) {
+      current.sizes.set(name, info.size)
+      continue
+    }
+    current.seen.add(name)
+    if (capture !== current) return
+    current.pending++
+    try {
+      const folder = join(current.dir, `${Date.now()}-${Math.random().toString(36).slice(2)}`)
+      await mkdir(folder, { recursive: true })
+      const to = join(folder, safeName(name))
+      await move(from, to)
+      if (/\.zip$/i.test(name)) current.ready.push(...(await unzip(to, join(folder, 'unzipped'))))
+      else current.ready.push(to)
+    } catch {
+      current.failed.push(name)
+    } finally {
+      current.pending--
+    }
+  }
+}
+
 /** Starts (or keeps) waiting for Drive downloads; old temp folders from earlier runs go. */
 export async function startDriveCapture(): Promise<void> {
   if (capture) return
@@ -99,13 +153,36 @@ export async function startDriveCapture(): Promise<void> {
   }
   const dir = join(temp, `${PREFIX}${Date.now()}`)
   await mkdir(dir, { recursive: true })
-  capture = { dir, ready: [], pending: 0, failed: [] }
+  const seen = new Set(await readdir(app.getPath('downloads')).catch(() => [] as string[]))
+  const current: Capture = {
+    dir,
+    ready: [],
+    pending: 0,
+    failed: [],
+    seen,
+    sizes: new Map(),
+    watching: null,
+    inBrowser: 0,
+  }
+  capture = current
+  let busy = false
+  current.watching = setInterval(() => {
+    if (busy) return
+    busy = true
+    void scanDownloads(current).finally(() => {
+      busy = false
+    })
+  }, 1000)
 }
 
 /** Files finished since the last call, how many are still downloading, and any that failed. */
 export function takeDriveFiles(): { paths: string[]; pending: number; failed: string[] } {
   if (!capture) return { paths: [], pending: 0, failed: [] }
-  const out = { paths: capture.ready, pending: capture.pending, failed: capture.failed }
+  const out = {
+    paths: capture.ready,
+    pending: capture.pending + capture.inBrowser,
+    failed: capture.failed,
+  }
   capture.ready = []
   capture.failed = []
   return out
@@ -115,5 +192,6 @@ export function takeDriveFiles(): { paths: string[]; pending: number; failed: st
 export async function stopDriveCapture(): Promise<void> {
   const current = capture
   capture = null
+  if (current?.watching) clearInterval(current.watching)
   if (current) await rm(current.dir, { recursive: true, force: true })
 }

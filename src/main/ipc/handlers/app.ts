@@ -1,5 +1,3 @@
-import { readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { app, BrowserWindow, nativeTheme, shell } from 'electron'
 import { AtlasError } from '@shared/errors'
 import { PlatformSchema, ipcEvents, type IpcEvent, type IpcEventPayload } from '@shared/ipc'
@@ -78,38 +76,11 @@ export function registerAppHandlers({ registry, prefs, log, windows }: AppHandle
     openWebWindow(url, log, BrowserWindow.getFocusedWindow() ?? undefined)
   })
 
-  // "Pick from Google Drive" (D-091): Atlas's own Drive window, reopened where it was last left.
-  let driveWindow: BrowserWindow | null = null
-  const lastDriveFile = (): string => join(app.getPath('userData'), 'drive-last-url.txt')
+  // "Pick from Google Drive" (D-091): Drive opens in the user's own browser, where they are
+  // already signed in (Google refuses sign-in inside app windows); Atlas watches Downloads.
   registry.handle('drive:open', async () => {
     await startDriveCapture()
-    if (driveWindow && !driveWindow.isDestroyed()) {
-      driveWindow.show()
-      driveWindow.focus()
-      return
-    }
-    let url = 'https://drive.google.com/drive/my-drive'
-    try {
-      const saved = readFileSync(lastDriveFile(), 'utf8').trim()
-      if (/^https:\/\/drive\.google\.com\//.test(saved)) url = saved
-    } catch {
-      // first time: My Drive
-    }
-    const win = openWebWindow(url, log, BrowserWindow.getFocusedWindow() ?? undefined)
-    driveWindow = win
-    win.on('close', () => {
-      const now = win.webContents.getURL()
-      if (/^https:\/\/drive\.google\.com\//.test(now)) {
-        try {
-          writeFileSync(lastDriveFile(), now)
-        } catch {
-          // not worth failing over
-        }
-      }
-    })
-    win.on('closed', () => {
-      if (driveWindow === win) driveWindow = null
-    })
+    await shell.openExternal('https://drive.google.com/drive/my-drive')
   })
   registry.handle('drive:take', () => takeDriveFiles())
   registry.handle('drive:stop', () => stopDriveCapture())

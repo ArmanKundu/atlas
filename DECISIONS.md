@@ -1294,6 +1294,13 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
   week. The dialog collects files once a second (`drive:take`) into its review step, and the temp
   folder is deleted when the dialog closes (`drive:stop`). Outside the dialog, downloads in that
   window behave as before.
+- **Update (v0.5.19)**: Google refuses sign-in inside app windows ("This browser or app may not
+  be secure"), and Atlas does not disguise itself to get past that. So Drive now opens in the
+  user's own browser, where they are already signed in, and while the dialog waits Atlas watches
+  the Downloads folder: each new PDF or zip (after its size settles; partial `.crdownload` files
+  are counted as "downloading") is moved into the temp folder, unzipped and handed to the dialog.
+  Files already in Downloads before the dialog started are never touched. Downloads in Atlas's own
+  web window are still caught directly.
 - **Not chosen**: "Connect Google Drive" with the Drive API and Picker. It needs a Google Cloud
   project, an OAuth client and Google's verification for Drive scopes, and Atlas would hold Google
   tokens. The web window reaches the same files and folders with none of that.

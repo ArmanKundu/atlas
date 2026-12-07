@@ -65,7 +65,7 @@ export function AddBooklets({
   const [noPath, setNoPath] = useState(false)
   const input = useRef<HTMLInputElement>(null)
 
-  /** Waiting for downloads from Atlas's Google Drive window (D-091). */
+  /** Waiting for Google Drive downloads (D-091). */
   const [drive, setDrive] = useState<{ pending: number; failed: string[] } | null>(null)
 
   const addPaths = (paths: string[]) => {
@@ -312,9 +312,10 @@ export function AddBooklets({
             <span className="flex flex-col gap-0.5">
               <span className="text-body font-semibold text-ink">Pick from Google Drive</span>
               <span className="text-ui text-ink-2">
-                Opens Google Drive in an Atlas window. Search or browse to the week, then
-                right-click the whole week folder (or ⌘-click several PDFs) › Download. Everything
-                comes straight here, sorted by name; nothing goes to your Downloads folder.
+                Opens Google Drive in Chrome, where you&apos;re already signed in. Right-click the
+                week folder (or ⌘-click several PDFs) › Download. Atlas takes each download as it
+                lands and removes it from your Downloads folder, so there&apos;s nothing to clean
+                up.
               </span>
             </span>
           </button>
@@ -328,7 +329,7 @@ export function AddBooklets({
               <span>
                 {drive.pending
                   ? `Downloading ${drive.pending} from Google Drive…`
-                  : 'Waiting for downloads from the Google Drive window. Sign in there the first time; Atlas remembers it.'}
+                  : 'Waiting for your Google Drive downloads… (files already in Downloads are left alone)'}
                 {drive.failed.length ? ` Couldn't download: ${drive.failed.join(', ')}.` : ''}
               </span>
             </p>
