@@ -159,7 +159,15 @@ async function main(): Promise<void> {
         ? broadcast(windows(), 'library:changed', { sourceId: null })
         : broadcast(windows(), 'folders:changed', { at: Date.now() }),
   })
-  registerFolderHandlers({ registry, folders })
+  registerFolderHandlers({
+    registry,
+    folders,
+    sourceFile: (sourceId) => {
+      const current = profiles.current
+      const rel = current?.db.get('sources', sourceId)?.['filePath']
+      return current && typeof rel === 'string' ? join(profiles.filesDir(current.id), rel) : null
+    },
+  })
   registerLogbookHandlers({
     registry,
     profiles,

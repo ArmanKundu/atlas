@@ -1216,3 +1216,30 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
 - **Logbook hub**: each subject is a little book showing its real printed cover (spine shade,
   page edges, a red badge for entries still to fix). Subjects without a logbook show a dashed
   "Not added yet" book.
+
+## D-088 Contour library: Unit › Week › Class notes/Workshops › Blank/Annotated (2026-12-07)
+
+- **Tree**: the booklets section is now a small library, laid out like Drive. At the top are
+  Unit 3, Unit 4, Data book and Notes. Each unit holds week folders; each week holds Class notes
+  and Workshops; each of those holds Blank and Annotated. `contourPlace` reads the place from
+  the file name:
+  - blocks 1–2 are Unit 3 and blocks 3 and up are Unit 4 (an assumption: Move fixes it);
+  - solved copies and homework solutions go to Annotated;
+  - names containing "data book" go to Data book, and anything unrecognised goes to Notes.
+- **Sync, no AI**: sync goes through the existing linked-folder watcher, so with Google Drive for
+  desktop installed, new Drive files appear in seconds at zero tokens. The originals in Drive are
+  never touched.
+- **Sorted copy in Drive**: after each change Atlas copies the sorted tree to a sibling folder,
+  "<linked folder> (sorted by Atlas)", using `contour:mirror` (main process; it skips files of the
+  same size). It sits beside the linked folder, so the watcher never re-imports it. Drive for
+  desktop uploads it like any other folder.
+- **Fixing mistakes**:
+  - drag PDFs onto any folder to file them there;
+  - each card has Move…, Replace… (the new file takes the old one's place) and Remove;
+  - corrections are stored per subject in `contour.overrides.<subject>`.
+- **Search**: one box matches file names and the full text of every booklet. It reuses the local
+  FTS index, which already covers questions, so no AI is needed. Hits open the PDF at that page
+  (new `?page=` on `/paper/:id`). Snippets render as text with React marks, never as HTML.
+- **Private for now**: sharing through Supabase (public/private toggles, no download or
+  screenshot for others, an admin dashboard) is deferred. The free tier is nearly full, and the
+  user wants the library private for now. Everything stays on this Mac.

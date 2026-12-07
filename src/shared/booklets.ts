@@ -219,3 +219,105 @@ export function pairBooklets(files: BookletFile[]): BookletPair[] {
     return kinds.indexOf(a.kind) - kinds.indexOf(b.kind)
   })
 }
+
+/* ---------- The Contour library tree (D-088) ---------- */
+
+export type ContourSection = 'class' | 'workshop'
+export type ContourCopy = 'blank' | 'annotated'
+
+/** Where a file sits: Unit › Week › Class notes or Workshops › Blank or Annotated. */
+export interface ContourPlace {
+  kind: 'booklet' | 'databook' | 'notes'
+  unit: 3 | 4 | null
+  week: string | null
+  section: ContourSection | null
+  copy: ContourCopy | null
+}
+
+export const SECTION_LABEL: Record<ContourSection, string> = {
+  class: 'Class notes',
+  workshop: 'Workshops',
+}
+export const COPY_LABEL: Record<ContourCopy, string> = { blank: 'Blank', annotated: 'Annotated' }
+
+/**
+ * Contour numbers each term's booklets [1.N], [2.N] … and their workshops [0.N]. Terms 1–2 teach
+ * Unit 3 and terms 3–4 Unit 4; workshops and the welcome workbook sit with Unit 3 unless a file
+ * is moved by hand.
+ */
+export function contourPlace(fileName: string): ContourPlace {
+  const guess = classifyBooklet(fileName)
+  if (!guess) {
+    const databook = /data\s*-?\s*book/i.test(fileName)
+    return {
+      kind: databook ? 'databook' : 'notes',
+      unit: null,
+      week: null,
+      section: null,
+      copy: null,
+    }
+  }
+  const block = Number(guess.week.split('.')[0] ?? 0)
+  const section: ContourSection = guess.kind === 'workshop' ? 'workshop' : 'class'
+  return {
+    kind: 'booklet',
+    unit: block >= 3 ? 4 : 3,
+    week: bookletWeek(guess),
+    section,
+    copy: guess.solved || guess.kind === 'homework' ? 'annotated' : 'blank',
+  }
+}
+
+/** A hand correction, kept per file: any field set wins over what the name says. */
+export type PlaceOverride = Partial<ContourPlace>
+
+export interface ContourFile<F extends BookletFile = BookletFile> {
+  file: F
+  place: ContourPlace
+  guess: BookletGuess | null
+  /** "Week 1 - Thermochemistry" titles come from the class booklet of that week. */
+}
+
+export function placeFiles<F extends BookletFile>(
+  files: F[],
+  overrides: Record<string, PlaceOverride> = {},
+): ContourFile<F>[] {
+  return files.map((file) => ({
+    file,
+    place: { ...contourPlace(file.name), ...(overrides[file.id] ?? {}) },
+    guess: classifyBooklet(file.name),
+  }))
+}
+
+/** The week's title: its class booklet's, else its workshop's, else any file's. */
+export function weekTitle(files: ContourFile[], unit: number, week: string): string {
+  const inWeek = files.filter((f) => f.place.unit === unit && f.place.week === week && f.guess)
+  const pick =
+    inWeek.find((f) => f.place.section === 'class' && f.guess?.kind !== 'homework') ??
+    inWeek.find((f) => f.place.section === 'workshop') ??
+    inWeek[0]
+  return pick?.guess?.title ?? ''
+}
+
+export const sortWeeks = (a: string, b: string): number => {
+  const wa = weekOrder(a)
+  const wb = weekOrder(b)
+  for (let i = 0; i < Math.max(wa.length, wb.length); i++) {
+    const d = (wa[i] ?? 0) - (wb[i] ?? 0)
+    if (d) return d
+  }
+  return 0
+}
+
+/** "Unit 3/Week 1 - Thermochemistry/Class notes/Blank": the sorted copy's folder for a file. */
+export function placeFolder(place: ContourPlace, title: string): string {
+  if (place.kind === 'databook') return 'Data book'
+  if (place.kind === 'notes' || !place.unit || !place.week) return 'Notes'
+  const safe = title.replace(/[/:\\]/g, '-').trim()
+  return [
+    `Unit ${place.unit}`,
+    `Week ${place.week}${safe ? ` - ${safe}` : ''}`,
+    SECTION_LABEL[place.section ?? 'class'],
+    COPY_LABEL[place.copy ?? 'blank'],
+  ].join('/')
+}

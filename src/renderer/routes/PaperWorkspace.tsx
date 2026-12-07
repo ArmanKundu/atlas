@@ -187,6 +187,16 @@ export function PaperWorkspace() {
   const source = sources.find((s) => s.id === sourceId)
   const annotations = useAnnotations(sourceId)
   const pdf = useSharedPdf(sourceId)
+  // A search hit can open the paper on its page (…?page=14).
+  const wantPage = Number(params.get('page') ?? 0)
+  useEffect(() => {
+    if (!wantPage || pdf.status !== 'ready') return
+    const t = setTimeout(() => {
+      pane.current?.goTo(wantPage)
+      setParam({ page: null })
+    }, 300)
+    return () => clearTimeout(t)
+  }, [wantPage, pdf.status, setParam])
 
   const paperQuestions = useMemo(
     () =>

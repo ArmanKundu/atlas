@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   classifyBooklet,
   pairBooklets,
+  contourPlace,
+  placeFiles,
+  placeFolder,
   weekFolderName,
   weekFolders,
+  weekTitle,
 } from '../../src/shared/booklets'
 import {
   brainSummary,
@@ -180,5 +184,35 @@ describe('Contour booklets', () => {
       'workshop',
       'workshopAnnotations',
     ])
+  })
+
+  it('places files as Unit › Week › Class notes or Workshops › Blank or Annotated', () => {
+    expect(contourPlace('CH34 [1.2] - Energy - Homework - Solutions.pdf')).toEqual({
+      kind: 'booklet',
+      unit: 3,
+      week: '2',
+      section: 'class',
+      copy: 'annotated',
+    })
+    expect(contourPlace('CH34 [0.1] - Thermo - Workshop.pdf')).toMatchObject({
+      section: 'workshop',
+      copy: 'blank',
+      week: '1',
+    })
+    expect(contourPlace('CH34 [3.1] - Organic - Class Booklet.pdf').unit).toBe(4)
+    expect(contourPlace('VCE Chemistry Data Book 2026.pdf').kind).toBe('databook')
+    expect(contourPlace("Haram's notes - redox.pdf").kind).toBe('notes')
+    const files = placeFiles(
+      [
+        { id: 'a', name: 'CH34 [1.1] - Thermochemistry - Class Booklet.pdf', subjectId: null },
+        { id: 'b', name: 'CH34 [0.1] - Thermo & Energy - Workshop.pdf', subjectId: null },
+      ],
+      { b: { copy: 'annotated' } },
+    )
+    expect(files[1]?.place.copy).toBe('annotated')
+    expect(weekTitle(files, 3, '1')).toBe('Thermochemistry')
+    expect(placeFolder(must(files[1]).place, 'Thermochemistry')).toBe(
+      'Unit 3/Week 1 - Thermochemistry/Workshops/Annotated',
+    )
   })
 })

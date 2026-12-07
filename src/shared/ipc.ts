@@ -476,6 +476,26 @@ export const ipcContract = {
     request: z.object({ id }),
     response: z.object({ downloaded: z.number(), failed: z.number() }),
   },
+  /**
+   * Copies library files into a sorted folder tree beside a linked folder (D-088): the Contour
+   * booklets as Unit › Week › Class notes/Workshops › Blank/Annotated. Files already there with
+   * the same size are skipped; the linked folder itself is never touched.
+   */
+  'contour:mirror': {
+    request: z.object({
+      linkId: id,
+      items: z
+        .array(
+          z.object({
+            sourceId: id,
+            folder: z.string().max(400),
+            name: z.string().min(1).max(200),
+          }),
+        )
+        .max(2000),
+    }),
+    response: z.object({ root: z.string(), copied: z.number() }),
+  },
   /** Writes a file into a linked folder; returns where it went. */
   'folders:saveInto': {
     request: z.object({
