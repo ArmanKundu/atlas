@@ -13,7 +13,10 @@ const run = promisify(execFile)
  * sign-in inside app windows, so Drive opens in the user's own browser and Atlas watches the
  * Downloads folder for new files (moving them out, so nothing is left to clean up). Downloads in
  * Atlas's own web window are caught directly too. Drive zips a folder or several files into one
- * download; those are unpacked. The temp folder is deleted once the files are added.
+ * download; those are unpacked. Each download keeps its original (PDF or zip) under
+ * `<id>/original/`: once the files are added the temp folder is deleted, but if the dialog closes
+ * without adding (or Atlas quit mid-way) the originals go back to Downloads, so nothing a user
+ * downloaded is ever thrown away.
  */
 interface Capture {
   dir: string
@@ -57,12 +60,47 @@ async function filesUnder(dir: string): Promise<string[]> {
   return out
 }
 
+/** Unpacks a zip, keeping the zip itself (it is the original that may go back to Downloads). */
 async function unzip(zip: string, into: string): Promise<string[]> {
   await mkdir(into, { recursive: true })
   if (process.platform === 'darwin') await run('/usr/bin/ditto', ['-x', '-k', zip, into])
   else await run('tar', ['-xf', zip, '-C', into])
-  await rm(zip, { force: true })
   return filesUnder(into)
+}
+
+/** A fresh folder for one download: `<id>/original/` holds the file as downloaded. */
+function slot(dir: string): string {
+  return join(dir, `${Date.now()}-${Math.random().toString(36).slice(2)}`)
+}
+
+/** The files the dialog gets from one finished download (the PDF, or the zip's contents). */
+async function unpack(original: string): Promise<string[]> {
+  if (extname(original).toLowerCase() !== '.zip') return [original]
+  return unzip(original, join(original, '..', '..', 'unzipped'))
+}
+
+/** "Name.pdf", or "Name 2.pdf" and so on if Downloads already has one. */
+async function freeIn(dir: string, name: string): Promise<string> {
+  const ext = extname(name)
+  const stem = name.slice(0, name.length - ext.length)
+  for (let n = 1; n < 500; n++) {
+    const path = join(dir, n === 1 ? name : `${stem} ${n}${ext}`)
+    if (!(await stat(path).catch(() => null))) return path
+  }
+  return join(dir, `${stem} ${Date.now()}${ext}`)
+}
+
+/** Puts every original under a capture folder back in Downloads, then deletes the folder. */
+async function restore(dir: string): Promise<void> {
+  const downloads = app.getPath('downloads')
+  for (const id of await readdir(dir).catch(() => [] as string[])) {
+    const originals = join(dir, id, 'original')
+    for (const name of await readdir(originals).catch(() => [] as string[])) {
+      if (name.startsWith('.')) continue
+      await move(join(originals, name), await freeIn(downloads, name)).catch(() => undefined)
+    }
+  }
+  await rm(dir, { recursive: true, force: true })
 }
 
 /** Hooks the Drive window's session once; downloads are only captured while a dialog waits. */
@@ -75,7 +113,7 @@ export function attachDriveCapture(web: Session): void {
     const name = safeName(item.getFilename())
     current.pending++
     // Each download gets its own folder, so two files with the same name never clash.
-    const target = join(current.dir, `${Date.now()}-${Math.random().toString(36).slice(2)}`, name)
+    const target = join(slot(current.dir), 'original', name)
     mkdirSync(join(target, '..'), { recursive: true }) // setSavePath must be called synchronously
     item.setSavePath(target)
     item.once('done', (_e, state) => {
@@ -86,11 +124,7 @@ export function attachDriveCapture(web: Session): void {
             current.failed.push(name)
             return
           }
-          if (extname(name).toLowerCase() === '.zip') {
-            current.ready.push(...(await unzip(target, join(target, '..', 'unzipped'))))
-          } else {
-            current.ready.push(target)
-          }
+          current.ready.push(...(await unpack(target)))
         } catch {
           current.failed.push(name)
         } finally {
@@ -130,12 +164,11 @@ async function scanDownloads(current: Capture): Promise<void> {
     if (capture !== current) return
     current.pending++
     try {
-      const folder = join(current.dir, `${Date.now()}-${Math.random().toString(36).slice(2)}`)
+      const folder = join(slot(current.dir), 'original')
       await mkdir(folder, { recursive: true })
       const to = join(folder, safeName(name))
       await move(from, to)
-      if (/\.zip$/i.test(name)) current.ready.push(...(await unzip(to, join(folder, 'unzipped'))))
-      else current.ready.push(to)
+      current.ready.push(...(await unpack(to)))
     } catch {
       current.failed.push(name)
     } finally {
@@ -144,12 +177,12 @@ async function scanDownloads(current: Capture): Promise<void> {
   }
 }
 
-/** Starts (or keeps) waiting for Drive downloads; old temp folders from earlier runs go. */
+/** Starts (or keeps) waiting for Drive downloads; leftovers from an earlier run go back first. */
 export async function startDriveCapture(): Promise<void> {
   if (capture) return
   const temp = app.getPath('temp')
   for (const name of await readdir(temp).catch(() => [] as string[])) {
-    if (name.startsWith(PREFIX)) await rm(join(temp, name), { recursive: true, force: true })
+    if (name.startsWith(PREFIX)) await restore(join(temp, name))
   }
   const dir = join(temp, `${PREFIX}${Date.now()}`)
   await mkdir(dir, { recursive: true })
@@ -175,6 +208,34 @@ export async function startDriveCapture(): Promise<void> {
   }, 1000)
 }
 
+/** Temp folders holding zips the user dropped or picked in the dialog, unpacked. */
+let zipDirs: string[] = []
+
+/**
+ * Unpacks zips dropped or picked in the Add dialog (the zip itself is left where it is) and
+ * returns the files inside. The folders go when the dialog closes.
+ */
+export async function unzipForDialog(
+  paths: string[],
+): Promise<{ paths: string[]; failed: string[] }> {
+  const out: string[] = []
+  const failed: string[] = []
+  for (const zip of paths) {
+    if (!/\.zip$/i.test(zip)) continue
+    const dir = join(
+      app.getPath('temp'),
+      `${PREFIX}zip-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    )
+    zipDirs.push(dir)
+    try {
+      out.push(...(await unzip(zip, dir)))
+    } catch {
+      failed.push(basename(zip))
+    }
+  }
+  return { paths: out, failed }
+}
+
 /** Files finished since the last call, how many are still downloading, and any that failed. */
 export function takeDriveFiles(): { paths: string[]; pending: number; failed: string[] } {
   if (!capture) return { paths: [], pending: 0, failed: [] }
@@ -188,10 +249,17 @@ export function takeDriveFiles(): { paths: string[]; pending: number; failed: st
   return out
 }
 
-/** Stops waiting and deletes the temp folder (call after the files were added, or on cancel). */
-export async function stopDriveCapture(): Promise<void> {
+/**
+ * Stops waiting. If the files were added, Atlas has its own copies and the temp folder goes;
+ * otherwise every original download goes back to the Downloads folder.
+ */
+export async function stopDriveCapture(added: boolean): Promise<void> {
+  for (const dir of zipDirs) await rm(dir, { recursive: true, force: true })
+  zipDirs = []
   const current = capture
   capture = null
-  if (current?.watching) clearInterval(current.watching)
-  if (current) await rm(current.dir, { recursive: true, force: true })
+  if (!current) return
+  if (current.watching) clearInterval(current.watching)
+  if (added) await rm(current.dir, { recursive: true, force: true })
+  else await restore(current.dir)
 }

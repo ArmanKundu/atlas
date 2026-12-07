@@ -23,6 +23,12 @@ const DEBOUNCE_MS = 1200
 const RESCAN_MS = 2 * 60_000
 /** Asking Drive to fetch one online-only file gives up after this long. */
 const DOWNLOAD_TIMEOUT_MS = 3 * 60_000
+/**
+ * After one online-only file fails (Drive paused, offline or stuck), leave that folder alone this
+ * long. A stuck Drive read keeps one of Node's four file threads busy until macOS gives up, so
+ * queueing more of them stalls every other file task in Atlas (D-091).
+ */
+const DOWNLOAD_BACKOFF_MS = 15 * 60_000
 
 export interface FolderEntry {
   path: string
@@ -203,6 +209,8 @@ export interface FolderLinksDeps {
  */
 export class FolderLinks {
   private live = new Map<string, Live>()
+  /** Folder link id → time before which online-only downloads are not tried again. */
+  private stalledUntil = new Map<string, number>()
   private interval: ReturnType<typeof setInterval> | null = null
 
   constructor(private readonly deps: FolderLinksDeps) {}
@@ -446,15 +454,22 @@ export class FolderLinks {
     const entry = this.live.get(id)
     if (!entry) throw new AtlasError('not_found', 'That folder is no longer linked.')
     const pending = (await scanFolder(entry.link.path)).filter((e) => e.onlineOnly)
+    if (Date.now() < (this.stalledUntil.get(id) ?? 0))
+      return { downloaded: 0, failed: pending.length }
     let downloaded = 0
     let failed = 0
-    for (const file of pending) {
+    for (const [index, file] of pending.entries()) {
       try {
         await materialise(file.path)
         downloaded++
       } catch (error) {
-        failed++
-        this.deps.log.warn('online-only file did not download', { error: String(error) })
+        // Drive is not answering: stop here rather than tie up more file threads.
+        failed += pending.length - index
+        this.stalledUntil.set(id, Date.now() + DOWNLOAD_BACKOFF_MS)
+        this.deps.log.warn('online-only file did not download; pausing Drive downloads', {
+          error: String(error),
+        })
+        break
       }
     }
     await this.sync(id)

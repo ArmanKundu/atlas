@@ -1301,6 +1301,13 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
   are counted as "downloading") is moved into the temp folder, unzipped and handed to the dialog.
   Files already in Downloads before the dialog started are never touched. Downloads in Atlas's own
   web window are still caught directly.
+- **v0.5.20**: (1) a stuck Drive read ties up one of Node's four file threads until macOS gives
+  up, and the linked-folder downloader queued one per online-only file, so the Downloads watcher
+  stalled; it now stops after the first failure and leaves that folder alone for 15 minutes.
+  (2) Closing the dialog without adding had deleted the moved downloads; originals are now kept
+  and go back to Downloads unless the files were added (also on the next start after a crash).
+  (3) Once Drive files arrive the dialog jumps to the check step. (4) Zips dropped or picked in
+  the dialog are unpacked (`drive:unzip`); the zip itself is left where it is.
 - **Not chosen**: "Connect Google Drive" with the Drive API and Picker. It needs a Google Cloud
   project, an OAuth client and Google's verification for Drive scopes, and Atlas would hold Google
   tokens. The web window reaches the same files and folders with none of that.

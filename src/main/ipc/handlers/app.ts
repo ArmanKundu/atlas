@@ -1,7 +1,12 @@
 import { app, BrowserWindow, nativeTheme, shell } from 'electron'
 import { AtlasError } from '@shared/errors'
 import { PlatformSchema, ipcEvents, type IpcEvent, type IpcEventPayload } from '@shared/ipc'
-import { startDriveCapture, stopDriveCapture, takeDriveFiles } from '../../drive-capture'
+import {
+  startDriveCapture,
+  stopDriveCapture,
+  takeDriveFiles,
+  unzipForDialog,
+} from '../../drive-capture'
 import type { Logger } from '../../log'
 import type { PrefsStore } from '../../prefs'
 import { isSafeExternalUrl } from '../../security'
@@ -83,7 +88,8 @@ export function registerAppHandlers({ registry, prefs, log, windows }: AppHandle
     await shell.openExternal('https://drive.google.com/drive/my-drive')
   })
   registry.handle('drive:take', () => takeDriveFiles())
-  registry.handle('drive:stop', () => stopDriveCapture())
+  registry.handle('drive:unzip', ({ paths }) => unzipForDialog(paths))
+  registry.handle('drive:stop', ({ added }) => stopDriveCapture(added))
 
   registry.handle('log:rendererError', ({ scope, message, stack }) => {
     log.error(`renderer ${scope}: ${message}`, stack)

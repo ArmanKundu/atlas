@@ -199,7 +199,13 @@ export const ipcContract = {
       failed: z.array(z.string()),
     }),
   },
-  'drive:stop': { request: none, response: none },
+  /** Unpacks zips dropped or picked in the Add dialog; the files inside, and zips that failed. */
+  'drive:unzip': {
+    request: z.object({ paths: z.array(z.string().min(1).max(4000)).max(50) }),
+    response: z.object({ paths: z.array(z.string()), failed: z.array(z.string()) }),
+  },
+  /** Stops waiting: `added` deletes the temp copies, otherwise the downloads go back to Downloads. */
+  'drive:stop': { request: z.object({ added: z.boolean() }), response: none },
   'log:rendererError': { request: RendererErrorSchema, response: none },
 
   // Updates from GitHub releases

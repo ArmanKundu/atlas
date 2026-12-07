@@ -24,6 +24,7 @@ interface Row {
   skip: boolean
 }
 
+const isZip = (path: string): boolean => /\.zip$/i.test(path)
 const baseName = (path: string): string => path.split(/[/\\]/).pop() ?? path
 
 function guessRow(path: string): Row {
@@ -58,18 +59,29 @@ export function AddBooklets({
   const [step, setStep] = useState<number>(seed?.length ? 2 : startAt)
   const [unit, setUnit] = useState<3 | 4>(initial.unit)
   const [week, setWeek] = useState(initial.week)
-  const [rows, setRows] = useState<Row[]>(() => (seed ?? []).map(guessRow))
+  const [rows, setRows] = useState<Row[]>(() => (seed ?? []).filter((p) => !isZip(p)).map(guessRow))
   const [over, setOver] = useState(false)
   const [busy, setBusy] = useState(false)
   /** Something was dropped that has no file on this Mac (e.g. dragged out of a browser tab). */
   const [noPath, setNoPath] = useState(false)
+  /** Zips Atlas could not unpack. */
+  const [zipFailed, setZipFailed] = useState<string[]>([])
   const input = useRef<HTMLInputElement>(null)
 
   /** Waiting for Google Drive downloads (D-091). */
   const [drive, setDrive] = useState<{ pending: number; failed: string[] } | null>(null)
 
-  const addPaths = (paths: string[]) => {
-    setNoPath(paths.some((p) => !p))
+  const addPaths = (all: string[]) => {
+    setNoPath(all.some((p) => !p))
+    // Zips (e.g. a Drive folder download) are unpacked by Atlas and their PDFs added instead.
+    const zips = all.filter((p) => p && isZip(p))
+    if (zips.length) {
+      void call('drive:unzip', { paths: zips }).then(({ paths: inside, failed }) => {
+        if (inside.length) addPaths(inside)
+        if (failed.length) setZipFailed((f) => [...f, ...failed])
+      })
+    }
+    const paths = all.filter((p) => !isZip(p))
     setRows((current) => {
       const known = new Set(current.map((r) => r.path))
       const fresh = paths.filter((p) => p && !known.has(p)).map(guessRow)
@@ -88,15 +100,31 @@ export function AddBooklets({
     if (!waiting) return
     const timer = window.setInterval(() => {
       void call('drive:take').then(({ paths, pending, failed }) => {
-        if (paths.length) addPaths(paths)
+        if (paths.length) {
+          addPaths(paths)
+          // Everything has arrived: go straight to checking where each file goes.
+          if (!pending) setStep(2)
+        }
         setDrive((d) => (d ? { pending, failed: [...d.failed, ...failed] } : d))
       })
     }, 1000)
     return () => window.clearInterval(timer)
+    // addPaths only calls state setters and IPC, so a stale copy behaves the same.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting])
 
-  // Closing the dialog (added or cancelled) deletes the temp copies; Atlas already has its own.
-  useEffect(() => () => void call('drive:stop'), [])
+  // Zips dropped on the library before the dialog opened.
+  useEffect(() => {
+    const zips = (seed ?? []).filter(isZip)
+    if (zips.length) addPaths(zips)
+    // Once, when the dialog opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Closing the dialog: once added, the temp copies go (Atlas has its own); if nothing was added,
+  // the downloads go back to the Downloads folder rather than being thrown away.
+  const added = useRef(false)
+  useEffect(() => () => void call('drive:stop', { added: added.current }), [])
   const usable = rows.filter((r) => !r.skip)
   // Two files claiming the same copy of the same booklet: the second would not show.
   const clash = (r: Row): boolean =>
@@ -122,6 +150,7 @@ export function AddBooklets({
           place: { kind: 'booklet', unit, week, section: r.section, copy: r.copy },
         })),
       )
+      added.current = true
       onClose()
     } finally {
       setBusy(false)
@@ -334,6 +363,15 @@ export function AddBooklets({
               </span>
             </p>
           ) : null}
+          {zipFailed.length ? (
+            <p className="flex items-start gap-2 rounded-lg bg-warn-soft px-3 py-2 text-ui text-warn">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+              <span>
+                Couldn&apos;t unzip {zipFailed.join(', ')}. Double-click it in Finder to unzip it,
+                then add the PDFs inside.
+              </span>
+            </p>
+          ) : null}
           {noPath ? (
             <p className="flex items-start gap-2 rounded-lg bg-warn-soft px-3 py-2 text-ui text-warn">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
@@ -347,7 +385,7 @@ export function AddBooklets({
           <input
             ref={input}
             type="file"
-            accept="application/pdf"
+            accept="application/pdf,application/zip,.zip"
             multiple
             className="hidden"
             onChange={(e) => {
