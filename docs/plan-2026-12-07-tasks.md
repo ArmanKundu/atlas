@@ -75,6 +75,53 @@ queue), and Settings → Tasks for the limits.
   task. No Atlas server, no telemetry. Contour material is not stored anywhere new.
 - **Estimates**: page count × a per-task factor. Shown as a range, never as a promise.
 
+## Friends run tasks on their own plan (the shared board)
+
+Arman plans the work; a friend with Atlas presses **Do this** and it runs on the friend's own
+Claude sign-in (their plan, their usage). Nothing runs on anyone's account without them pressing
+the button. This merges the earlier "shared task board" note (2026-12-06) into this plan.
+
+**How it looks.** The Tasks page gets two tabs:
+
+- **Mine**: the local queue above (runs on my own plan, my own files).
+- **Board**: tasks Arman posted for everyone. Each card shows the title, a short plan, the size
+  ("about 30 pages, roughly 20 minutes"), who is doing it, and **Do this**. Done cards say "Done
+  by Sam · 9:40 pm" with the log. Friends see a small "3 tasks need help" badge in the sidebar.
+
+**Arman posts tasks** two ways: in a Claude Code session ("put this on the board", which writes
+the plan and adds the row), or a **New task** form in Atlas (pick a kind, a subject and the
+papers; Atlas fills in the plan from a template). He can add a whole batch at once, e.g. "one
+task per Chemistry exam 2002–2015".
+
+**A friend runs one.** Do this → the task is claimed (no one else can take it) → Atlas runs it in
+the background with the same runner as Mine → progress on the card → the result is saved to the
+shared library → the card turns Done for everyone. If they quit Atlas mid-way, it is paused at
+the last finished page; Release gives it back to the board; a claim nobody touches for a day goes
+back on its own.
+
+**What friends can do (and what they can't).** Only work on material everyone already shares:
+VCAA papers and examiner reports (public), the shared question bank, explanations and topic tags.
+Arman's Contour booklets, his GoodNotes copies and anything personal never leave his Mac, so
+those tasks stay in **Mine**. The board never sends a friend a private file.
+
+**Under the hood.**
+
+- Supabase table `board_tasks`: id, title, kind, plan, payload (subject, year, step), model,
+  status (pending / claimed / done / failed), claimed_by/at, done_by/at, log, created_by/at.
+- Row rules: approved accounts read everything; only Arman inserts; status changes only through
+  three functions: `task_claim` (atomic, so two people never take one task), `task_finish`
+  (done, or failed → back to pending) and `task_release`.
+- Results are written through narrow functions per kind (like the existing `vcaa_fill_ai`) that
+  only fill empty fields, so a friend can never overwrite or delete anything. No admin keys are
+  handed out; each friend uses their own Atlas sign-in.
+- The runner is the same one as Mine; the board only decides where the input comes from (shared
+  papers, downloaded with the friend's own session) and where the result goes.
+- Claude runs only through the friend's own Claude Code sign-in; Atlas never sees their key.
+
+**First board tasks.** Transcribe the VCAA exams not done yet (Chemistry 2002–2015; Methods,
+Specialist, General Maths, Biology, Accounting, English), then write option explanations and
+topic tags for them.
+
 ## Build order
 
 1. `tasks` table, runner and IPC, with one task kind: **Transcribe a paper**.
@@ -82,6 +129,10 @@ queue), and Settings → Tasks for the limits.
 3. "Do this with AI" on booklets and papers, and the suggestions list.
 4. Solve, Mark my copy, Summarise and Flashcards.
 5. Daily limits, the "plugged in only" setting and the second set of task kinds.
+6. The Board: `board_tasks` table and its three functions, the Board tab (read, claim,
+   release), then Do this with the same runner; then the New task form and batch posting.
+7. A one-page guide for friends: install Atlas, sign in to Claude, open Tasks › Board, press
+   Do this.
 
 Each step ships on its own, with tests for chunking, resume and status changes.
 
@@ -92,3 +143,6 @@ Each step ships on its own, with tests for chunking, resume and status changes.
 - Since tasks only run when you press Run, is a daily cap still wanted? (Suggested: off by
   default, optional in Settings → Tasks.)
 - Should Tasks be its own sidebar item, or live inside Exam?
+- Board: should friends see who did each task (names), or only "Done"?
+- Board: should Arman approve a friend's result before it goes into the shared library, or is
+  "fill empty fields only" safe enough?
