@@ -1278,3 +1278,4 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
   `src/shared/question-finder.ts`.
 - **Not verified visually**: checked by unit tests and typecheck; see the manual checklist given to
   Arman with v0.5.15.
+- **Add a week at once (v0.5.16)**: "Add a week's PDFs" (and dropping files on the library) opens three steps: pick Unit and Week, drop or choose every PDF, check where each goes (sorted by `slotFromName`, editable, clashes flagged) before anything is added. Booklet rows are larger with a visible Add button; the Drive line now says files are waiting on Drive rather than "Downloading". The Tasks queue (Claude on the user's own plan) is planned in `docs/plan-2026-12-07-tasks.md`, not built.

@@ -48,6 +48,7 @@ import { cn } from '@/lib/cn'
 import { call } from '@/lib/ipc'
 import { openPdf, closePdf } from '@/lib/pdf'
 import { useSetting } from '@/lib/settings'
+import { AddBooklets } from './AddBooklets'
 import { syncPapers } from './data'
 
 type File = { id: string; name: string; subjectId: string | null; path?: string | null }
@@ -154,6 +155,8 @@ export function Booklets({ subject }: { subject: Subject }) {
   const [dragging, setDragging] = useState(false)
   const [moving, setMoving] = useState<Placed | null>(null)
   const [removing, setRemoving] = useState<{ file: File; label: string } | null>(null)
+  /** The "Add a week" dialog, with any files dropped before it opened. */
+  const [adding, setAdding] = useState<{ seed?: string[] } | null>(null)
   /** What the hidden file picker is for: a new copy in a slot, or a replacement. */
   const picking = useRef<
     | { mode: 'add'; place: ContourPlace }
@@ -216,6 +219,16 @@ export function Booklets({ subject }: { subject: Subject }) {
   }, [files, overrides, overridesLoaded, setOverrides])
 
   const booklets = useMemo(() => groupBooklets(files), [files])
+  const weeksByUnit = useMemo(() => {
+    const of = (u: 3 | 4) =>
+      [
+        ...new Set([
+          ...booklets.filter((b) => b.unit === u).map((b) => b.week),
+          ...madeWeeks.filter((k) => k.startsWith(`${u}|`)).map((k) => k.split('|')[1] ?? '1'),
+        ]),
+      ].sort(sortWeeks)
+    return { 3: of(3), 4: of(4) } as Record<3 | 4, string[]>
+  }, [booklets, madeWeeks])
 
   // Each booklet opens as one paper with a tab per copy (D-090).
   const bookletsKey = JSON.stringify(
@@ -292,6 +305,35 @@ export function Booklets({ subject }: { subject: Subject }) {
       description: path.week
         ? `Filed into Week ${path.week}; the name says which booklet and copy.`
         : 'Sorted by name into its week. Atlas keeps its own copy: the original can go.',
+    })
+  }
+
+  /** Adds a week's files from the "Add a week" dialog, each into the slot it was given. */
+  async function addMany(items: { path: string; place: ContourPlace }[]) {
+    const next = { ...overrides }
+    let added = 0
+    for (const item of items) {
+      const rows = (await call('library:importPaths', {
+        subjectId: subject.id,
+        paths: [item.path],
+      })) as { id: string }[]
+      for (const r of rows) {
+        next[r.id] = item.place
+        added++
+      }
+    }
+    setOverrides(next)
+    const first = items[0]?.place
+    if (first?.unit && first.week) {
+      setMadeWeeks([...new Set([...madeWeeks, `${first.unit}|${first.week}`])])
+      setPath({ area: 'unit', unit: first.unit, week: first.week })
+    }
+    changed('sources')
+    void processImportQueue()
+    toast({
+      tone: 'success',
+      title: `Added ${added} file${added === 1 ? '' : 's'}`,
+      description: 'Atlas keeps its own copy, so you can delete the originals from your Mac.',
     })
   }
 
@@ -417,7 +459,9 @@ export function Booklets({ subject }: { subject: Subject }) {
         const paths = [...e.dataTransfer.files]
           .map((file) => window.atlas.pathForFile(file))
           .filter(Boolean)
-        if (paths.length) void dropHere(paths)
+        if (!paths.length) return
+        if (path.area === 'databook' || path.area === 'notes') void dropHere(paths)
+        else setAdding({ seed: paths })
       }}
     >
       <input
@@ -453,6 +497,13 @@ export function Booklets({ subject }: { subject: Subject }) {
             </button>
           ) : null}
         </div>
+        <Button
+          variant="primary"
+          icon={<Upload className="size-4" />}
+          onClick={() => setAdding({})}
+        >
+          Add a week&apos;s PDFs
+        </Button>
         <Menu
           trigger={
             <button
@@ -510,7 +561,7 @@ export function Booklets({ subject }: { subject: Subject }) {
           <span className="flex items-center gap-1.5" title={link.path}>
             <FolderSync className="size-3" />
             {link.onlineOnly
-              ? `Downloading ${link.onlineOnly} from Google Drive…`
+              ? `Waiting on Google Drive: ${link.onlineOnly} file${link.onlineOnly === 1 ? ' is' : 's are'} still only online (Drive paused or slow). Add them by hand instead, or stop syncing from Drive.`
               : `Also syncing from ${link.name}`}
           </span>
         ) : null}
@@ -532,6 +583,19 @@ export function Booklets({ subject }: { subject: Subject }) {
             setOverrides({ ...overrides, [moving.file.id]: place })
             setMoving(null)
           }}
+        />
+      ) : null}
+
+      {adding ? (
+        <AddBooklets
+          initial={{
+            unit: path.unit ?? 3,
+            week: path.week ?? weeksByUnit[path.unit ?? 3].at(-1) ?? '1',
+          }}
+          weeks={weeksByUnit}
+          seed={adding.seed}
+          onClose={() => setAdding(null)}
+          onAdd={addMany}
         />
       ) : null}
 
@@ -843,7 +907,7 @@ function BookletCard({
       <Link
         to={cover ? ops.open(cover.id) : '#'}
         className={cn(
-          'relative block aspect-[3/4] w-24 shrink-0 overflow-hidden rounded-lg bg-white ring-1 ring-line',
+          'relative block aspect-[3/4] w-28 shrink-0 overflow-hidden rounded-lg bg-white ring-1 ring-line',
           !cover && 'pointer-events-none',
         )}
         title={cover ? 'Open' : undefined}
@@ -866,7 +930,7 @@ function BookletCard({
           return (
             <div
               key={copy}
-              className="group flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-hover"
+              className="group flex min-h-10 items-center gap-2 rounded-lg px-2 py-1.5 ring-1 ring-transparent hover:bg-hover hover:ring-line"
               onDragOver={(e) => {
                 if (![...e.dataTransfer.types].includes('Files')) return
                 e.preventDefault()
@@ -884,11 +948,11 @@ function BookletCard({
               }}
             >
               <span
-                className={cn('h-2 w-2 shrink-0 rounded-full', file ? COPY_TONE[copy] : 'bg-line')}
+                className={cn('size-2.5 shrink-0 rounded-full', file ? COPY_TONE[copy] : 'bg-line')}
               />
               <span
                 className={cn(
-                  'w-36 shrink-0 text-2xs font-medium',
+                  'w-40 shrink-0 text-ui font-medium',
                   file ? 'text-ink' : 'text-ink-3',
                 )}
               >
@@ -898,7 +962,7 @@ function BookletCard({
                 <>
                   <Link
                     to={ops.open(file.id)}
-                    className="flex min-w-0 flex-1 items-center gap-1 truncate text-2xs text-ink-2 hover:text-ink"
+                    className="flex min-w-0 flex-1 items-center gap-1 truncate text-ui text-ink-2 hover:text-ink"
                     title={pdfName(file.name)}
                   >
                     <ExternalLink className="size-3 shrink-0" />
@@ -927,7 +991,7 @@ function BookletCard({
                 <button
                   type="button"
                   onClick={() => ops.add(placeOf(copy))}
-                  className="flex flex-1 items-center gap-1 text-2xs text-ink-3 hover:text-ink"
+                  className="flex items-center gap-1 rounded-lg border border-dashed border-line-strong px-2.5 py-1 text-2xs font-medium text-ink-2 hover:border-[#d79a45] hover:text-ink"
                   title="Pick a PDF, or drop one on this row"
                 >
                   <Plus className="size-3" /> Add

@@ -270,6 +270,14 @@ export function copyFromName(fileName: string): ContourCopy {
   return 'blank'
 }
 
+/** Which booklet (Class or Workshop) and which copy a file is, from its name alone. */
+export function slotFromName(fileName: string): { section: ContourSection; copy: ContourCopy } {
+  const guess = classifyBooklet(fileName)
+  const section: ContourSection = guess?.kind === 'workshop' ? 'workshop' : 'class'
+  const named = guess ? (contourPlace(fileName).copy ?? 'blank') : copyFromName(fileName)
+  return { section, copy: section === 'workshop' && named === 'homework' ? 'tutor' : named }
+}
+
 /**
  * Contour numbers each term's booklets [1.N], [2.N] … and their workshops [0.N]. Terms 1–2 teach
  * Unit 3 and terms 3–4 Unit 4; workshops and the welcome workbook sit with Unit 3 unless a file

@@ -4,6 +4,7 @@ import {
   pairBooklets,
   contourPlace,
   copyFromName,
+  slotFromName,
   groupBooklets,
   placeFiles,
   placeFromPath,
@@ -250,6 +251,18 @@ describe('Contour booklets', () => {
       section: 'class',
       copy: 'blank',
     })
+  })
+
+  it('sorts a dropped week by name into booklet and copy', () => {
+    expect(slotFromName('CH34 [0.2] - Gas - Workshop Annotations.pdf')).toEqual({
+      section: 'workshop',
+      copy: 'tutor',
+    })
+    expect(slotFromName('CH34 [1.2] - Enthalpy - Homework - Solutions.pdf')).toEqual({
+      section: 'class',
+      copy: 'homework',
+    })
+    expect(slotFromName('scan (Arman).pdf')).toEqual({ section: 'class', copy: 'mine' })
   })
 
   it('tells the four copies apart by the end of the name', () => {
