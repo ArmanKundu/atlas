@@ -3,7 +3,10 @@ import {
   classifyBooklet,
   pairBooklets,
   contourPlace,
+  copyFromName,
+  groupBooklets,
   placeFiles,
+  placeFromPath,
   placeFolder,
   weekFolderName,
   weekFolders,
@@ -186,13 +189,13 @@ describe('Contour booklets', () => {
     ])
   })
 
-  it('places files as Unit › Week › Class notes or Workshops › Blank or Annotated', () => {
+  it('places files as Unit › Week › Class notes or Workshops, and which copy', () => {
     expect(contourPlace('CH34 [1.2] - Energy - Homework - Solutions.pdf')).toEqual({
       kind: 'booklet',
       unit: 3,
       week: '2',
       section: 'class',
-      copy: 'annotated',
+      copy: 'homework',
     })
     expect(contourPlace('CH34 [0.1] - Thermo - Workshop.pdf')).toMatchObject({
       section: 'workshop',
@@ -209,10 +212,87 @@ describe('Contour booklets', () => {
       ],
       { b: { copy: 'annotated' } },
     )
-    expect(files[1]?.place.copy).toBe('annotated')
+    // v0.5.14 stored "annotated"; a plain name then counts as the student's own copy.
+    expect(files[1]?.place.copy).toBe('mine')
     expect(weekTitle(files, 3, '1')).toBe('Thermochemistry')
     expect(placeFolder(must(files[1]).place, 'Thermochemistry')).toBe(
-      'Unit 3/Week 1 - Thermochemistry/Workshops/Annotated',
+      'Unit 3/Week 1 - Thermochemistry/Workshops',
     )
+  })
+
+  it('trusts the Drive folders the student already sorted over the file name', () => {
+    expect(
+      placeFromPath('Unit 3/Week 1/Workshop/Annotated/Copy of CH34 [0.2] - Gas - Workshop.pdf'),
+    ).toEqual({ kind: 'booklet', unit: 3, week: '1', section: 'workshop', copy: 'annotated' })
+    expect(placeFromPath('Herambh Notes/Chem notes.pdf').kind).toBe('notes')
+    expect(placeFromPath('2026 Chemistry Data Book.pdf')).toEqual({})
+    const [mine] = placeFiles([
+      {
+        id: 'x',
+        name: 'CH34 [1.1] - Thermochemistry - Class Booklet (Arman).pdf',
+        subjectId: null,
+        path: 'Chemistry - 3-4/Unit 3/Week 1/Class Notes/Annotated/x.pdf',
+      },
+    ])
+    expect(mine?.place).toMatchObject({ section: 'class', copy: 'mine', week: '1' })
+    const [odd] = placeFiles([
+      {
+        id: 'y',
+        name: 'scan.pdf',
+        subjectId: null,
+        path: 'Unit 4/Week 3/Class Notes/Blank/scan.pdf',
+      },
+    ])
+    expect(odd?.place).toEqual({
+      kind: 'booklet',
+      unit: 4,
+      week: '3',
+      section: 'class',
+      copy: 'blank',
+    })
+  })
+
+  it('tells the four copies apart by the end of the name', () => {
+    const base = 'CH34 [1.1] - Thermochemistry - '
+    expect(copyFromName(`${base}Class Booklet.pdf`)).toBe('blank')
+    expect(copyFromName(`${base}Class Booklet.pdf.pdf`)).toBe('blank')
+    expect(copyFromName(`${base}Homework - Solutions.pdf`)).toBe('homework')
+    expect(copyFromName(`${base}Class Annotations (Mastery).pdf`)).toBe('tutor')
+    expect(copyFromName(`${base}Class Booklet (Arman).pdf.pdf`)).toBe('mine')
+    expect(copyFromName('Copy of CH34 [0.2] - Gas - Workshop.pdf')).toBe('mine')
+    expect(contourPlace('CH34 [0.1] - Thermo - Workshop Annotations.pdf').copy).toBe('tutor')
+    expect(contourPlace('CH34 [1.3] Energy Efficiency - Gas Calculations Class.pdf')).toMatchObject(
+      { week: '3', section: 'class', copy: 'blank' },
+    )
+  })
+
+  it('groups a week into booklets with a copy each, from a flat week folder', () => {
+    const at = 'Unit 3/Week 1/'
+    const names = [
+      'CH34 [1.1] - Thermochemistry - Class Booklet.pdf',
+      'CH34 [1.1] - Thermochemistry - Homework - Solutions.pdf',
+      'CH34 [1.1] - Thermochemistry - Class Annotations.pdf',
+      'CH34 [1.1] - Thermochemistry - Class Booklet (Arman).pdf',
+      'CH34 [0.1] - Thermo & Energy - Workshop.pdf',
+      'CH34 [0.1] - Thermo & Energy - Workshop (Arman).pdf',
+    ]
+    const files = placeFiles(
+      [
+        ...names.map((name, i) => ({ id: `f${i}`, name, subjectId: null, path: at + name })),
+        // Added by hand into the workshop's tutor slot under a camera-roll name.
+        { id: 'scan', name: 'IMG_0042.pdf', subjectId: null },
+      ],
+      { scan: { kind: 'booklet', unit: 3, week: '1', section: 'workshop', copy: 'tutor' } },
+    )
+    const booklets = groupBooklets(files)
+    expect(booklets).toHaveLength(2)
+    const cls = booklets.find((b) => b.section === 'class')
+    expect(cls?.title).toBe('[1.1] Thermochemistry · Class booklet')
+    expect(
+      Object.fromEntries(Object.entries(cls?.copies ?? {}).map(([k, f]) => [k, f?.id])),
+    ).toEqual({ blank: 'f0', homework: 'f1', tutor: 'f2', mine: 'f3' })
+    const ws = booklets.find((b) => b.section === 'workshop')
+    expect(ws?.copies.tutor?.id).toBe('scan')
+    expect(ws?.copies.mine?.id).toBe('f5')
   })
 })

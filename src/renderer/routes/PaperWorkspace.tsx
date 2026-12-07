@@ -49,15 +49,32 @@ import { isMac } from '@/lib/keys'
 import { useNarrow } from '@/lib/narrow'
 import { useSetting } from '@/lib/settings'
 
-type View = 'paper' | 'report' | 'solutions' | 'mine'
+type View = 'paper' | 'report' | 'solutions' | 'tutor' | 'mine'
 type Tab = 'overview' | 'practice' | 'more'
 const VIEWS: View[] = ['paper', 'report', 'solutions', 'mine']
 const VIEW_LABEL: Record<View, string> = {
   paper: 'Paper',
   report: 'Examiner report',
   solutions: 'Solutions',
+  tutor: 'Tutor',
   mine: 'My paper',
 }
+/** A Contour booklet's copies as tabs (D-090): no report; workshops have no homework. */
+const BOOKLET_LABEL: Record<View, string> = {
+  paper: 'Blank',
+  report: 'Examiner report',
+  solutions: 'Homework solutions',
+  tutor: 'Tutor',
+  mine: 'Mine',
+}
+const viewsOf = (paper: Paper | null): View[] =>
+  paper?.grp !== 'booklet'
+    ? VIEWS
+    : /·\s*workshop$/i.test(paper.title)
+      ? ['paper', 'tutor', 'mine']
+      : ['paper', 'solutions', 'tutor', 'mine']
+const labelOf = (paper: Paper | null, v: View): string =>
+  (paper?.grp === 'booklet' ? BOOKLET_LABEL : VIEW_LABEL)[v]
 
 const TEXT_PROMPT: Record<TextAction, (t: string) => string> = {
   ask: (t) => `About this part of the paper: “${t}”`,
@@ -144,7 +161,8 @@ export function PaperWorkspace() {
   const [seed, setSeed] = useState<{ key: string; seed: EntrySeed } | null>(null)
   const logbook = subject ? logbookSubject(subjectKeyFor(subject.name)) : null
 
-  const view = (VIEWS.includes(params.get('view') as View) ? params.get('view') : 'paper') as View
+  const views = viewsOf(paper)
+  const asked = (views.includes(params.get('view') as View) ? params.get('view') : 'paper') as View
   const tab = (
     ['overview', 'practice', 'more'].includes(params.get('tab') ?? '')
       ? params.get('tab')
@@ -178,11 +196,26 @@ export function PaperWorkspace() {
   const sources = data.data?.sources ?? []
   const sourceFor = (v: View): string | null => {
     if (!paper) return null
-    if (v === 'paper') return paper.paperSourceId
+    if (v === 'paper') {
+      // A booklet with no blank copy keeps another copy as its paper; its Blank tab is empty.
+      const id = paper.paperSourceId
+      if (
+        paper.grp === 'booklet' &&
+        [paper.solutionsSourceId, paper.aidSourceId, mine[paper.id]].includes(id)
+      )
+        return null
+      return id
+    }
     if (v === 'report') return paper.reportSourceId
     if (v === 'solutions') return paper.solutionsSourceId
+    if (v === 'tutor') return paper.aidSourceId
     return mine[paper.id] ?? null
   }
+  // A booklet opens on its first copy there is when the asked-for one is missing.
+  const view: View =
+    paper?.grp === 'booklet' && !sourceFor(asked)
+      ? (views.find((v) => sourceFor(v)) ?? asked)
+      : asked
   const sourceId = sourceFor(view)
   const source = sources.find((s) => s.id === sourceId)
   const annotations = useAnnotations(sourceId)
@@ -246,11 +279,13 @@ export function PaperWorkspace() {
   const setView = (v: View): void => {
     if (!sourceFor(v)) {
       toast({
-        title: `No ${VIEW_LABEL[v].toLowerCase()} for this paper`,
+        title: `No ${labelOf(paper, v).toLowerCase()} ${paper?.grp === 'booklet' ? 'copy' : 'for this paper'}`,
         description:
-          v === 'mine'
-            ? 'Add your written work from the Exam page.'
-            : 'Import it in the Library and it pairs automatically.',
+          paper?.grp === 'booklet'
+            ? 'Add it with its row on the booklet’s card in the subject’s Contour library.'
+            : v === 'mine'
+              ? 'Add your written work from the Exam page.'
+              : 'Import it in the Library and it pairs automatically.',
       })
       return
     }
@@ -263,7 +298,7 @@ export function PaperWorkspace() {
     const t = e.target as HTMLElement | null
     if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return
     if (e.metaKey || e.ctrlKey || e.altKey) return
-    const v = VIEWS[Number(e.key) - 1]
+    const v = views[Number(e.key) - 1]
     if (v) setView(v)
     else if (e.key === '[' || (e.key === 'ArrowUp' && e.shiftKey)) step(-1)
     else if (e.key === ']' || (e.key === 'ArrowDown' && e.shiftKey)) step(1)
@@ -514,7 +549,7 @@ export function PaperWorkspace() {
     toast({ title: 'Removed your paper', tone: 'success' })
   }
 
-  const viewOptions = VIEWS.map((v, i) => ({ value: v, label: `${VIEW_LABEL[v]} ${i + 1}` }))
+  const viewOptions = views.map((v, i) => ({ value: v, label: `${labelOf(paper, v)} ${i + 1}` }))
   const splitSource =
     paper.reportSourceId && view !== 'report' ? paper.reportSourceId : paper.paperSourceId
 
@@ -557,7 +592,7 @@ export function PaperWorkspace() {
         <div className={cn('mx-auto', narrow && 'min-w-0 overflow-x-auto')}>
           <Segmented label="Document" value={view} onChange={setView} options={viewOptions} />
         </div>
-        {view === 'mine' && mine[paper.id] ? (
+        {view === 'mine' && mine[paper.id] && paper.grp !== 'booklet' ? (
           <Tooltip label="Remove my paper">
             <IconButton label="Remove my paper" onClick={() => void removeMine()}>
               <Trash2 className="size-4" />
@@ -677,8 +712,10 @@ export function PaperWorkspace() {
             </div>
           ) : (
             <div className="flex flex-1 items-center justify-center">
-              <EmptyState title={`No ${VIEW_LABEL[view].toLowerCase()} yet`}>
-                Import it in the Library and Atlas pairs it with this paper by its file name.
+              <EmptyState title={`No ${labelOf(paper, view).toLowerCase()} yet`}>
+                {paper.grp === 'booklet'
+                  ? 'Add it from the booklet’s card in the subject’s Contour library, or drop it on that row.'
+                  : 'Import it in the Library and Atlas pairs it with this paper by its file name.'}
               </EmptyState>
             </div>
           )}

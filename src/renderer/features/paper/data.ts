@@ -1,7 +1,8 @@
 import type { Attempt, Paper, Question, Source, Subject } from '@shared/models'
-import { bookletTitle, pairBooklets } from '@shared/booklets'
+import type { PlacedBooklet } from '@shared/booklets'
 import { pairPapers, subjectKeyFor } from '@shared/papers'
 import { db } from '@/lib/api'
+import { call } from '@/lib/ipc'
 import { detectCommandTerms } from './terms'
 
 export const GROUP_LABEL: Record<Paper['grp'], string> = {
@@ -92,7 +93,12 @@ export function questionRef(paper: Paper | undefined, question: Question): strin
  * Makes paper rows for exam files in the library that do not have one yet, pairing each with its
  * report. Matches files to the subject by the subject they were imported under or by file name.
  */
-export async function syncPapers(subject: Subject, sources: Source[]): Promise<number> {
+export async function syncPapers(
+  subject: Subject,
+  sources: Source[],
+  /** The Contour library's own booklets (D-090); without them, pairs by file name. */
+  booklets?: PlacedBooklet[],
+): Promise<number> {
   const key = subjectKeyFor(subject.name)
   // Read this subject's papers fresh: the page's cached list can still belong to the subject
   // shown before, which once made a new copy of every paper on each switch of subject.
@@ -153,34 +159,94 @@ export async function syncPapers(subject: Subject, sources: Source[]): Promise<n
     })
     made++
   }
-  // Contour booklets: each week's blank booklet with its solutions or annotations (D-086).
-  for (const pair of pairBooklets(files)) {
-    const mine = pair.paper.subjectId
-      ? pair.paper.subjectId === subject.id
-      : key !== null && pair.subjectKey === key
-    if (!mine) continue
-    const existing = papers.find(
-      (p) => p.paperSourceId === pair.paper.id || p.solutionsSourceId === pair.paper.id,
+  // Contour booklets: one paper per booklet, a tab per copy (D-090). The blank copy is the
+  // paper (or the first copy there is), homework solutions its Solutions tab, the tutor's copy
+  // the aid slot and the student's own copy "My paper".
+  if (booklets) {
+    const mineMap = new Map(
+      Object.entries(
+        ((await call('settings:get', { key: 'paper.mine' })) ?? {}) as Record<string, string>,
+      ),
     )
-    if (existing) {
-      // A solved copy that arrives after the blank booklet still gets attached.
-      if (!existing.solutionsSourceId && pair.solutions)
-        await db.update('papers', existing.id, { solutionsSourceId: pair.solutions.id })
-      continue
+    let mineChanged = false
+    const live = new Set(sources.map((s) => s.id))
+    const claimed = new Set<string>()
+    const idsOf = (p: Paper): string[] =>
+      [p.paperSourceId, p.solutionsSourceId, p.aidSourceId, mineMap.get(p.id)].filter(
+        (x): x is string => Boolean(x),
+      )
+    for (const b of booklets) {
+      const c = b.copies
+      const paperSourceId = (c.blank ?? c.mine ?? c.tutor ?? c.homework)?.id
+      if (!paperSourceId) continue
+      const fields = {
+        title: b.title,
+        paperSourceId,
+        solutionsSourceId: c.homework?.id ?? null,
+        aidSourceId: c.tutor?.id ?? null,
+        reportSourceId: null,
+      }
+      const ids = new Set(Object.values(c).map((f) => f?.id))
+      const existing = papers.find(
+        (p) => p.grp === 'booklet' && !claimed.has(p.id) && idsOf(p).some((id) => ids.has(id)),
+      )
+      let id = existing?.id
+      if (existing) {
+        const same = (Object.keys(fields) as (keyof typeof fields)[]).every(
+          (k) => existing[k] === fields[k],
+        )
+        if (!same) {
+          await db.update('papers', existing.id, fields)
+          made++
+        }
+      } else {
+        const row = (await db.create('papers', {
+          subjectId: subject.id,
+          grp: 'booklet',
+          year: null,
+          sitting: 'other',
+          exam: null,
+          ...fields,
+        })) as Paper
+        id = row.id
+        made++
+      }
+      if (!id) continue
+      claimed.add(id)
+      const mineId = c.mine?.id
+      if (mineId ? mineMap.get(id) !== mineId : mineMap.has(id)) {
+        if (mineId) mineMap.set(id, mineId)
+        else mineMap.delete(id)
+        mineChanged = true
+      }
     }
-    await db.create('papers', {
-      subjectId: subject.id,
-      title: bookletTitle(pair),
-      grp: 'booklet',
-      year: null,
-      sitting: 'other',
-      exam: null,
-      paperSourceId: pair.paper.id,
-      reportSourceId: null,
-      solutionsSourceId: pair.solutions?.id ?? null,
-    })
-    made++
+    // A booklet whose files are all gone from the library goes too; one whose copies now belong
+    // to another booklet (it was its own paper before they were grouped) as well.
+    for (const p of papers) {
+      if (p.grp !== 'booklet' || claimed.has(p.id)) continue
+      const ids = idsOf(p)
+      if (
+        ids.some(
+          (id) =>
+            live.has(id) &&
+            !booklets.some((b) => Object.values(b.copies).some((f) => f?.id === id)),
+        )
+      )
+        continue
+      await db.remove('papers', p.id)
+      if (mineMap.has(p.id)) {
+        mineMap.delete(p.id)
+        mineChanged = true
+      }
+      made++
+    }
+    if (mineChanged) {
+      await call('settings:set', { key: 'paper.mine', value: Object.fromEntries(mineMap) })
+      made++
+    }
+    return made
   }
+  // Contour booklets come only from the subject's Contour library, which knows each copy.
   return made
 }
 

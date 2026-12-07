@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import {
+  ArrowLeft,
   BookMarked,
   ChevronRight,
+  ExternalLink,
   FileText,
   Folder,
   FolderOpen,
@@ -10,6 +12,7 @@ import {
   FolderSync,
   MoreHorizontal,
   MoveRight,
+  Plus,
   RefreshCw,
   Search,
   Trash2,
@@ -18,9 +21,12 @@ import {
 } from 'lucide-react'
 import {
   COPY_LABEL,
+  SECTION_COPIES,
   SECTION_LABEL,
+  groupBooklets,
   placeFiles,
   placeFolder,
+  placeFromPath,
   sortWeeks,
   weekTitle,
   type ContourCopy,
@@ -28,6 +34,7 @@ import {
   type ContourPlace,
   type ContourSection,
   type PlaceOverride,
+  type PlacedBooklet,
 } from '@shared/booklets'
 import type { Paper, SearchHit, Source, Subject } from '@shared/models'
 import { Button } from '@/design/Button'
@@ -43,21 +50,26 @@ import { openPdf, closePdf } from '@/lib/pdf'
 import { useSetting } from '@/lib/settings'
 import { syncPapers } from './data'
 
-type File = { id: string; name: string; subjectId: string | null }
+type File = { id: string; name: string; subjectId: string | null; path?: string | null }
 type Placed = ContourFile<File>
+type Booklet = PlacedBooklet<File>
 
-/** Where the browser is: each level is one click deeper, like Drive. */
+/** Where the browser is: Contour › Unit › Week, like the Drive folder (D-090). */
 interface Path {
   area?: 'unit' | 'databook' | 'notes'
   unit?: 3 | 4
   week?: string
-  section?: ContourSection
-  copy?: ContourCopy
 }
 
 const NAVY = 'bg-[#16305f] text-white'
-const GREEN = 'bg-[#1f7a4d] text-white'
 const ORANGE = '#d79a45'
+
+const COPY_TONE: Record<ContourCopy, string> = {
+  blank: 'bg-[#16305f]',
+  homework: 'bg-[#b7791f]',
+  tutor: 'bg-[#5b4bb7]',
+  mine: 'bg-[#1f7a4d]',
+}
 
 /* ---------- covers ---------- */
 
@@ -104,25 +116,36 @@ function Cover({ sourceId }: { sourceId: string }) {
   )
 }
 
-/** Where a file opens: the booklet's paper (its Solutions tab for a solved copy) or the viewer. */
-function hrefFor(fileId: string, papers: Paper[], page?: number | null): string {
+/** Where a file opens: its booklet's paper on the copy's tab, or the plain viewer. */
+function hrefFor(
+  fileId: string,
+  papers: Paper[],
+  mine: Record<string, string>,
+  page?: number | null,
+): string {
   const at = page ? `page=${page}` : ''
+  const open = (p: Paper, view: string) => `/paper/${p.id}?view=${view}${at ? `&${at}` : ''}`
+  for (const p of papers) {
+    if (p.solutionsSourceId === fileId) return open(p, 'solutions')
+    if (p.aidSourceId === fileId) return open(p, p.grp === 'booklet' ? 'tutor' : 'paper')
+    if (mine[p.id] === fileId) return open(p, 'mine')
+  }
   const asPaper = papers.find((p) => p.paperSourceId === fileId)
-  if (asPaper) return `/paper/${asPaper.id}${at ? `?${at}` : ''}`
-  const asSolutions = papers.find((p) => p.solutionsSourceId === fileId)
-  if (asSolutions) return `/paper/${asSolutions.id}?view=solutions${at ? `&${at}` : ''}`
+  if (asPaper) return open(asPaper, 'paper')
   return `/viewer/${fileId}`
 }
 
 const titleFor = (f: Placed, files: Placed[]): string =>
   f.place.unit && f.place.week ? weekTitle(files, f.place.unit, f.place.week) : ''
 
+const pdfName = (name: string): string => name.replace(/(\.pdf)+$/i, '')
+
 /**
- * A subject's Contour library (D-086…D-088), browsed like the Drive folder it comes from:
- * Unit 3, Unit 4, the data book and notes; each unit's weeks; each week's Class notes and
- * Workshops; each of those Blank and Annotated. Files arrive from the linked Google Drive folder
- * (live, no AI), by dropping them here, or by import; a sorted copy is kept beside the Drive
- * folder. Everything stays on this computer.
+ * A subject's Contour library (D-086…D-090), browsed like a Drive folder: Unit 3, Unit 4, the
+ * data book and notes; each unit's weeks; in each week one card per booklet with its copies
+ * (Blank, Homework solutions, Tutor, Mine), each opened, updated or deleted from its row. Files
+ * come from dropping them here, a copy's Add button, or a linked Google Drive folder. Atlas keeps
+ * its own copy of every file, so the original can be deleted from the Mac afterwards.
  */
 export function Booklets({ subject }: { subject: Subject }) {
   const toast = useToast()
@@ -130,12 +153,23 @@ export function Booklets({ subject }: { subject: Subject }) {
   const [query, setQuery] = useState('')
   const [dragging, setDragging] = useState(false)
   const [moving, setMoving] = useState<Placed | null>(null)
-  const replaceFor = useRef<Placed | null>(null)
-  const replaceInput = useRef<HTMLInputElement>(null)
-  const [overrides, setOverrides] = useSetting<Record<string, PlaceOverride>>(
+  const [removing, setRemoving] = useState<{ file: File; label: string } | null>(null)
+  /** What the hidden file picker is for: a new copy in a slot, or a replacement. */
+  const picking = useRef<
+    | { mode: 'add'; place: ContourPlace }
+    | { mode: 'replace'; file: File; place: ContourPlace }
+    | null
+  >(null)
+  const picker = useRef<HTMLInputElement>(null)
+  const [overrides, setOverrides, overridesLoaded] = useSetting<Record<string, PlaceOverride>>(
     `contour.overrides.${subject.id}`,
     {},
   )
+  /** Week folders made by hand before anything is in them: "3|5". */
+  const [madeWeeks, setMadeWeeks] = useSetting<string[]>(`contour.weeks.${subject.id}`, [])
+  // Re-read whenever papers change: syncing the booklets writes "My paper" alongside them.
+  const mineSetting = useLive(['papers'], () => call('settings:get', { key: 'paper.mine' }), [])
+  const mine = (mineSetting.data ?? {}) as Record<string, string>
 
   const sources = useLive(
     ['sources', 'library'],
@@ -151,50 +185,57 @@ export function Booklets({ subject }: { subject: Subject }) {
   const links = useLive(['folders'], () => call('folders:list'), [])
   const link = (links.data ?? []).find((l) => l.subjectId === subject.id) ?? null
 
+  // The linked Contour folder plus every file added or filed here (each carries an override,
+  // even an empty one), so nothing drops out if the Drive folder is unlinked.
+  const files = useMemo(() => {
+    const root = link?.path ?? null
+    const list: File[] = (sources.data ?? [])
+      .filter(
+        (s) =>
+          s.mime === 'application/pdf' &&
+          !s.originMissing &&
+          ((link && s.linkId === link.id) || s.id in overrides),
+      )
+      .map((s) => ({
+        id: s.id,
+        name: s.fileName ?? s.title,
+        subjectId: s.subjectId,
+        path: root && s.originPath?.startsWith(root) ? s.originPath.slice(root.length + 1) : null,
+      }))
+    return placeFiles(list, overrides)
+  }, [sources.data, overrides, link])
+
+  // Remember linked files (and what their Drive folders said) so they stay after an unlink.
+  useEffect(() => {
+    if (!overridesLoaded) return
+    const fresh = files.filter((f) => !(f.file.id in overrides))
+    if (!fresh.length) return
+    const next = { ...overrides }
+    for (const f of fresh) next[f.file.id] = placeFromPath(f.file.path)
+    setOverrides(next)
+  }, [files, overrides, overridesLoaded, setOverrides])
+
+  const booklets = useMemo(() => groupBooklets(files), [files])
+
+  // Each booklet opens as one paper with a tab per copy (D-090).
+  const bookletsKey = JSON.stringify(
+    booklets.map((b) => [b.title, ...Object.entries(b.copies).map(([k, f]) => `${k}:${f?.id}`)]),
+  )
   useEffect(() => {
     if (!sources.data) return
-    void syncPapers(subject, sources.data).then((made) => made && changed('papers'))
-  }, [subject, sources.data])
+    void syncPapers(subject, sources.data, booklets).then((made) => made && changed('papers'))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-syncs only when the booklets change
+  }, [subject, bookletsKey])
 
-  const files = useMemo(() => {
-    const list: File[] = (sources.data ?? [])
-      .filter((s) => s.mime === 'application/pdf' && !s.originMissing)
-      .map((s) => ({ id: s.id, name: s.fileName ?? s.title, subjectId: s.subjectId }))
-    return placeFiles(list, overrides)
-  }, [sources.data, overrides])
-
-  // Keep the sorted copy beside the Drive folder up to date (copies only what is new).
-  const [mirror, setMirror] = useState<string | null>(null)
-  const runMirror = useRef<(announce: boolean) => Promise<void>>(async () => undefined)
+  // Drive keeps files "online-only" until something reads them; fetch them so they can sort.
+  const fetching = useRef(new Set<string>())
   useEffect(() => {
-    runMirror.current = async (announce: boolean) => {
-      if (!link || !files.length) return
-      const items = files.map((f) => ({
-        sourceId: f.file.id,
-        folder: placeFolder(f.place, titleFor(f, files)),
-        name: /\.pdf$/i.test(f.file.name) ? f.file.name : `${f.file.name}.pdf`,
-      }))
-      try {
-        const res = await call('contour:mirror', { linkId: link.id, items })
-        setMirror(res.root)
-        if (announce)
-          toast({
-            tone: 'success',
-            title: res.copied
-              ? `Copied ${res.copied} into the sorted folder`
-              : 'The sorted folder is up to date',
-            description: res.root,
-          })
-      } catch {
-        // The Drive folder may be offline; the next change tries again.
-      }
-    }
-  })
-  const mirrorKey = `${link?.id ?? ''}|${files.map((f) => `${f.file.id}:${placeFolder(f.place, '')}`).join('|')}`
-  useEffect(() => {
-    const t = setTimeout(() => void runMirror.current(false), 1500)
-    return () => clearTimeout(t)
-  }, [mirrorKey])
+    if (!link || link.syncing || !link.onlineOnly || fetching.current.has(link.id)) return
+    fetching.current.add(link.id)
+    void call('folders:download', { id: link.id })
+      .catch(() => undefined)
+      .finally(() => fetching.current.delete(link.id))
+  }, [link])
 
   async function linkFolder() {
     const picked = await call('folders:pick')
@@ -209,72 +250,151 @@ export function Booklets({ subject }: { subject: Subject }) {
     })
   }
 
-  const leaf: ContourPlace | null =
-    path.area === 'unit' && path.unit && path.week && path.section && path.copy
-      ? {
-          kind: 'booklet',
-          unit: path.unit,
-          week: path.week,
-          section: path.section,
-          copy: path.copy,
-        }
+  async function unlinkFolder() {
+    if (!link) return
+    await call('folders:unlink', { id: link.id })
+    changed('library')
+    changed('folders')
+    toast({
+      title: 'Stopped syncing from Google Drive',
+      description: 'Every booklet stays here. Add new ones by dropping them in.',
+    })
+  }
+
+  /** The folder dropped files land in, from where the browser is. */
+  const here: PlaceOverride | null =
+    path.area === 'unit' && path.unit
+      ? { kind: 'booklet', unit: path.unit, ...(path.week ? { week: path.week } : {}) }
       : path.area === 'databook' || path.area === 'notes'
         ? { kind: path.area, unit: null, week: null, section: null, copy: null }
         : null
 
-  async function importHere(paths: string[]) {
+  async function importFiles(paths: string[], place: PlaceOverride | null) {
     const rows = (await call('library:importPaths', { subjectId: subject.id, paths })) as {
       id: string
     }[]
-    if (leaf && rows.length) {
-      const next = { ...overrides }
-      for (const r of rows) next[r.id] = leaf
-      setOverrides(next)
-    }
+    if (!rows.length) return []
+    // An empty override still marks the file as part of this library (sorted by its name).
+    const next = { ...overrides }
+    for (const r of rows) next[r.id] = place ?? {}
+    setOverrides(next)
     changed('sources')
     void processImportQueue()
+    return rows
+  }
+
+  async function dropHere(paths: string[]) {
+    const rows = await importFiles(paths, here)
+    if (!rows.length) return
     toast({
       tone: 'success',
       title: rows.length === 1 ? 'Added 1 file' : `Added ${rows.length} files`,
-      description: leaf ? 'Filed into this folder.' : 'Sorted by name into its week.',
+      description: path.week
+        ? `Filed into Week ${path.week}; the name says which booklet and copy.`
+        : 'Sorted by name into its week. Atlas keeps its own copy: the original can go.',
     })
   }
 
-  async function remove(f: Placed) {
-    await call('library:remove', { sourceId: f.file.id })
-    changed('sources')
-    toast({ title: 'Removed from Atlas', description: 'Your Google Drive copy is untouched.' })
+  /** Points the booklet's paper (and "My paper") at the new file before the old one goes. */
+  async function swapInPapers(oldId: string, newId: string) {
+    for (const p of papers.data ?? []) {
+      const patch: Partial<Paper> = {}
+      if (p.paperSourceId === oldId) patch.paperSourceId = newId
+      if (p.solutionsSourceId === oldId) patch.solutionsSourceId = newId
+      if (p.aidSourceId === oldId) patch.aidSourceId = newId
+      if (Object.keys(patch).length) await db.update('papers', p.id, patch)
+    }
+    const map = ((await call('settings:get', { key: 'paper.mine' })) ?? {}) as Record<
+      string,
+      string
+    >
+    const keys = Object.keys(map).filter((k) => map[k] === oldId)
+    if (keys.length) {
+      for (const k of keys) map[k] = newId
+      await call('settings:set', { key: 'paper.mine', value: map })
+    }
   }
 
-  async function replaceWith(paths: string[]) {
-    const old = replaceFor.current
-    replaceFor.current = null
-    if (!old || !paths.length) return
-    const rows = (await call('library:importPaths', {
-      subjectId: subject.id,
-      paths: paths.slice(0, 1),
-    })) as { id: string }[]
+  async function picked(paths: string[]) {
+    const job = picking.current
+    picking.current = null
+    if (!job || !paths.length) return
+    if (job.mode === 'add') {
+      const rows = await importFiles(paths.slice(0, 1), job.place)
+      if (rows.length)
+        toast({
+          tone: 'success',
+          title: `Added the ${COPY_LABEL[job.place.copy ?? 'blank'].toLowerCase()} copy`,
+        })
+      return
+    }
+    await replaceFile(job.file, job.place, paths)
+  }
+
+  async function replaceFile(file: File, place: ContourPlace, paths: string[]) {
+    const rows = await importFiles(paths.slice(0, 1), place)
     const fresh = rows[0]
-    if (!fresh) return
-    setOverrides({ ...overrides, [fresh.id]: old.place })
-    await call('library:remove', { sourceId: old.file.id })
+    if (!fresh || fresh.id === file.id) return
+    await swapInPapers(file.id, fresh.id)
+    await call('library:remove', { sourceId: file.id })
+    const next = Object.fromEntries(Object.entries(overrides).filter(([k]) => k !== file.id))
+    setOverrides({ ...next, [fresh.id]: place })
     changed('sources')
-    void processImportQueue()
+    changed('papers')
     toast({
       tone: 'success',
-      title: 'Replaced',
-      description: 'The new file sits in the same folder.',
+      title: 'Updated',
+      description: 'The new version took its place, on the same tab.',
     })
   }
 
-  const actions: Actions = (f) => ({
-    onMove: () => setMoving(f),
-    onReplace: () => {
-      replaceFor.current = f
-      replaceInput.current?.click()
-    },
-    onRemove: () => void remove(f),
-  })
+  function pick(job: NonNullable<typeof picking.current>) {
+    picking.current = job
+    picker.current?.click()
+  }
+
+  async function remove(file: File) {
+    await call('library:remove', { sourceId: file.id })
+    setOverrides(Object.fromEntries(Object.entries(overrides).filter(([k]) => k !== file.id)))
+    changed('sources')
+    toast({
+      title: 'Deleted from Atlas',
+      description: link ? 'Any Google Drive copy is untouched.' : undefined,
+    })
+  }
+
+  function addWeek(unit: 3 | 4) {
+    const used = [
+      ...files.filter((f) => f.place.unit === unit).map((f) => f.place.week ?? ''),
+      ...madeWeeks.filter((k) => k.startsWith(`${unit}|`)).map((k) => k.split('|')[1] ?? ''),
+    ]
+    const n = Math.max(0, ...used.map((w) => Math.floor(Number(w)) || 0)) + 1
+    setMadeWeeks([...madeWeeks, `${unit}|${n}`])
+    setPath({ area: 'unit', unit, week: String(n) })
+  }
+
+  function removeWeek(unit: 3 | 4, week: string) {
+    setMadeWeeks(madeWeeks.filter((k) => k !== `${unit}|${week}`))
+    setPath({ area: 'unit', unit })
+  }
+
+  const ops: Ops = {
+    open: (fileId, page) => hrefFor(fileId, papers.data ?? [], mine, page),
+    add: (place) => pick({ mode: 'add', place }),
+    replace: (file, place) => pick({ mode: 'replace', file, place }),
+    replaceWith: (file, place, paths) => void replaceFile(file, place, paths),
+    remove: (file, label) => setRemoving({ file, label }),
+    move: (f) => setMoving(f),
+    drop: (paths, place) =>
+      void importFiles(paths.slice(0, 1), place).then(
+        (rows) =>
+          rows.length &&
+          toast({
+            tone: 'success',
+            title: `Added the ${COPY_LABEL[place.copy ?? 'blank'].toLowerCase()} copy`,
+          }),
+      ),
+  }
 
   return (
     <div
@@ -297,18 +417,18 @@ export function Booklets({ subject }: { subject: Subject }) {
         const paths = [...e.dataTransfer.files]
           .map((file) => window.atlas.pathForFile(file))
           .filter(Boolean)
-        if (paths.length) void importHere(paths)
+        if (paths.length) void dropHere(paths)
       }}
     >
       <input
-        ref={replaceInput}
+        ref={picker}
         type="file"
         accept="application/pdf"
         className="hidden"
         onChange={(e) => {
           const paths = [...(e.target.files ?? [])].map((f) => window.atlas.pathForFile(f))
           e.target.value = ''
-          void replaceWith(paths.filter(Boolean))
+          void picked(paths.filter(Boolean))
         }}
       />
 
@@ -333,46 +453,49 @@ export function Booklets({ subject }: { subject: Subject }) {
             </button>
           ) : null}
         </div>
-        <button
-          type="button"
-          onClick={() => void linkFolder()}
-          className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-2xs font-medium text-ink-2 ring-1 ring-line hover:bg-hover hover:text-ink"
-          title="Link the Google Drive folder these come from"
-        >
-          <FolderPlus className="size-3.5" /> {link ? 'Change folder' : 'Link Drive folder'}
-        </button>
+        <Menu
+          trigger={
+            <button
+              type="button"
+              className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-2xs font-medium text-ink-2 ring-1 ring-line hover:bg-hover hover:text-ink"
+              title="Sync from a Google Drive folder (optional)"
+            >
+              <FolderSync className="size-3.5" /> {link ? 'Drive: on' : 'Google Drive'}
+            </button>
+          }
+          items={[
+            {
+              label: link ? 'Link a different Drive folder…' : 'Sync from a Drive folder…',
+              icon: <FolderPlus className="size-4" />,
+              onSelect: () => void linkFolder(),
+            },
+            ...(link
+              ? [
+                  {
+                    label: 'Stop syncing from Drive',
+                    icon: <X className="size-4" />,
+                    onSelect: () => void unlinkFolder(),
+                  },
+                ]
+              : []),
+          ]}
+        />
       </div>
 
       {query.trim() ? (
-        <SearchResults
-          subjectId={subject.id}
-          query={query.trim()}
-          files={files}
-          papers={papers.data ?? []}
-        />
-      ) : files.length === 0 ? (
-        <button
-          type="button"
-          onClick={() => void linkFolder()}
-          className="flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed border-line-strong px-4 py-10 text-center transition hover:border-[#d79a45] hover:bg-[#fff9f1]"
-        >
-          <FolderPlus className="size-9 text-[#d79a45]" />
-          <span className="text-body font-semibold text-ink">Link your Contour Drive folder</span>
-          <span className="max-w-lg text-ui text-ink-2">
-            Pick the {subject.name} folder in Google Drive (Drive for desktop). Atlas files every
-            booklet into Unit › Week › Class notes or Workshops › Blank or Annotated, and keeps up
-            as you add more. You can also drop PDFs right here.
-          </span>
-        </button>
+        <SearchResults subjectId={subject.id} query={query.trim()} files={files} open={ops.open} />
       ) : (
         <>
           <Crumbs path={path} files={files} onGo={setPath} />
           <Browser
             path={path}
             files={files}
-            papers={papers.data ?? []}
+            booklets={booklets}
+            madeWeeks={madeWeeks}
             onGo={setPath}
-            actions={actions}
+            onAddWeek={addWeek}
+            onRemoveWeek={removeWeek}
+            ops={ops}
           />
         </>
       )}
@@ -380,29 +503,23 @@ export function Booklets({ subject }: { subject: Subject }) {
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-ink-3">
         <span className="flex items-center gap-1.5">
           <Upload className="size-3" /> Drop PDFs anywhere here
-          {leaf ? ' to file them into this folder' : ''}
+          {path.week ? ` to file them into Week ${path.week}` : ' to sort them by name'}
         </span>
+        <span>Atlas keeps its own copy, so you can delete the original from your Mac.</span>
         {link ? (
           <span className="flex items-center gap-1.5" title={link.path}>
-            <FolderSync className="size-3" /> Syncing from {link.name}
+            <FolderSync className="size-3" />
+            {link.onlineOnly
+              ? `Downloading ${link.onlineOnly} from Google Drive…`
+              : `Also syncing from ${link.name}`}
           </span>
-        ) : null}
-        {mirror ? (
-          <button
-            type="button"
-            onClick={() => void runMirror.current(true)}
-            className="flex items-center gap-1.5 hover:text-ink"
-            title={mirror}
-          >
-            <RefreshCw className="size-3" /> Sorted copy beside it in Drive
-          </button>
         ) : null}
       </div>
 
       {dragging ? (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-2xl bg-[#fff9f1]/85 text-body font-semibold text-[#a26a1e]">
           <Upload className="mr-2 size-5" /> Drop to add{' '}
-          {leaf ? 'to this folder' : 'and sort by name'}
+          {path.week ? `to Week ${path.week}` : 'and sort by name'}
         </div>
       ) : null}
 
@@ -417,6 +534,36 @@ export function Booklets({ subject }: { subject: Subject }) {
           }}
         />
       ) : null}
+
+      {removing ? (
+        <Dialog
+          open
+          onOpenChange={(o) => !o && setRemoving(null)}
+          title={`Delete the ${removing.label} copy?`}
+          description={pdfName(removing.file.name)}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setRemoving(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  void remove(removing.file)
+                  setRemoving(null)
+                }}
+              >
+                Delete
+              </Button>
+            </>
+          }
+        >
+          <p className="text-ui text-ink-2">
+            Atlas removes its copy and any boxes or notes on it. Files in Google Drive or on your
+            Mac are not touched.
+          </p>
+        </Dialog>
+      ) : null}
     </div>
   )
 }
@@ -430,16 +577,22 @@ function Crumbs({ path, files, onGo }: { path: Path; files: Placed[]; onGo: (p: 
   if (path.unit) parts.push({ label: `Unit ${path.unit}`, to: { area: 'unit', unit: path.unit } })
   if (path.unit && path.week) {
     const title = weekTitle(files, path.unit, path.week)
-    parts.push({
-      label: `Week ${path.week}${title ? ` - ${title}` : ''}`,
-      to: { area: 'unit', unit: path.unit, week: path.week },
-    })
+    parts.push({ label: `Week ${path.week}${title ? ` - ${title}` : ''}`, to: path })
   }
-  if (path.section)
-    parts.push({ label: SECTION_LABEL[path.section], to: { ...path, copy: undefined } })
-  if (path.copy) parts.push({ label: COPY_LABEL[path.copy], to: path })
+  const up = parts.length > 1 ? parts[parts.length - 2]?.to : {}
   return (
     <div className="mb-3 flex min-w-0 flex-wrap items-center gap-1 text-ui">
+      {parts.length && up ? (
+        <button
+          type="button"
+          onClick={() => onGo(up)}
+          aria-label="Back"
+          title="Back"
+          className="mr-1 flex items-center gap-1 rounded-full border border-line px-2.5 py-1 font-medium text-ink-2 hover:bg-hover hover:text-ink"
+        >
+          <ArrowLeft className="size-3.5" /> Back
+        </button>
+      ) : null}
       <button
         type="button"
         onClick={() => onGo({})}
@@ -471,28 +624,42 @@ function Crumbs({ path, files, onGo }: { path: Path; files: Placed[]; onGo: (p: 
   )
 }
 
-type Actions = (f: Placed) => { onMove: () => void; onReplace: () => void; onRemove: () => void }
+interface Ops {
+  open: (fileId: string, page?: number | null) => string
+  add: (place: ContourPlace) => void
+  replace: (file: File, place: ContourPlace) => void
+  replaceWith: (file: File, place: ContourPlace, paths: string[]) => void
+  remove: (file: File, label: string) => void
+  move: (f: Placed) => void
+  drop: (paths: string[], place: ContourPlace) => void
+}
 
 const GRID = 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5'
 
 function Browser({
   path,
   files,
-  papers,
+  booklets,
+  madeWeeks,
   onGo,
-  actions,
+  onAddWeek,
+  onRemoveWeek,
+  ops,
 }: {
   path: Path
   files: Placed[]
-  papers: Paper[]
+  booklets: Booklet[]
+  madeWeeks: string[]
   onGo: (p: Path) => void
-  actions: Actions
+  onAddWeek: (unit: 3 | 4) => void
+  onRemoveWeek: (unit: 3 | 4, week: string) => void
+  ops: Ops
 }) {
   if (!path.area) {
     const databook = files.filter((f) => f.place.kind === 'databook')
     const notes = files.filter((f) => f.place.kind === 'notes')
-    const unit = (u: 3 | 4) => files.filter((f) => f.place.kind === 'booklet' && f.place.unit === u)
-    const weeks = (u: 3 | 4) => new Set(unit(u).map((f) => f.place.week)).size
+    const unit = (u: 3 | 4) => booklets.filter((b) => b.unit === u)
+    const weeks = (u: 3 | 4) => new Set(unit(u).map((b) => b.week)).size
     const only = databook.length === 1 ? databook[0] : undefined
     return (
       <div className={GRID}>
@@ -503,14 +670,14 @@ function Browser({
             label={`Unit ${u}`}
             sub={
               unit(u).length
-                ? `${weeks(u)} week${weeks(u) === 1 ? '' : 's'} · ${unit(u).length} file${unit(u).length === 1 ? '' : 's'}`
+                ? `${weeks(u)} week${weeks(u) === 1 ? '' : 's'} · ${unit(u).length} booklet${unit(u).length === 1 ? '' : 's'}`
                 : 'Nothing yet'
             }
             onOpen={() => onGo({ area: 'unit', unit: u })}
           />
         ))}
         {only ? (
-          <FileCard f={only} papers={papers} badge="Data book" tone={NAVY} actions={actions} />
+          <FileCard f={only} badge="Data book" tone={NAVY} ops={ops} />
         ) : (
           <FolderTile
             big
@@ -542,7 +709,7 @@ function Browser({
     return list.length ? (
       <div className={GRID}>
         {list.map((f) => (
-          <FileCard key={f.file.id} f={f} papers={papers} actions={actions} />
+          <FileCard key={f.file.id} f={f} ops={ops} />
         ))}
       </div>
     ) : (
@@ -551,103 +718,241 @@ function Browser({
   }
 
   const unit = path.unit ?? 3
-  const inUnit = files.filter((f) => f.place.kind === 'booklet' && f.place.unit === unit)
+  const inUnit = booklets.filter((b) => b.unit === unit)
 
   if (!path.week) {
-    const weeks = [...new Set(inUnit.map((f) => f.place.week ?? '?'))].sort(sortWeeks)
-    return weeks.length ? (
+    const weeks = [
+      ...new Set([
+        ...inUnit.map((b) => b.week),
+        ...madeWeeks.filter((k) => k.startsWith(`${unit}|`)).map((k) => k.split('|')[1] ?? '1'),
+      ]),
+    ].sort(sortWeeks)
+    return (
       <div className={GRID}>
         {weeks.map((w) => {
-          const inWeek = inUnit.filter((f) => f.place.week === w)
+          const inWeek = inUnit.filter((b) => b.week === w)
           const title = weekTitle(files, unit, w)
           return (
             <FolderTile
               key={w}
               eyebrow={`Week ${w}`}
-              label={title || 'Untitled week'}
-              sub={`${inWeek.length} file${inWeek.length === 1 ? '' : 's'}`}
-              dots={(['class', 'workshop'] as const).flatMap((s) =>
-                (['blank', 'annotated'] as const).map((c) => ({
-                  on: inWeek.some((f) => f.place.section === s && f.place.copy === c),
-                  tone: c === 'blank' ? 'bg-[#16305f]' : 'bg-[#1f7a4d]',
-                  title: `${SECTION_LABEL[s]} · ${COPY_LABEL[c]}`,
+              label={title || (inWeek.length ? 'Untitled week' : 'Empty week')}
+              sub={`${inWeek.length} booklet${inWeek.length === 1 ? '' : 's'}`}
+              dots={inWeek.flatMap((b) =>
+                SECTION_COPIES[b.section].map((c) => ({
+                  on: Boolean(b.copies[c]),
+                  tone: COPY_TONE[c],
+                  title: `${b.title} · ${COPY_LABEL[c]}`,
                 })),
               )}
               onOpen={() => onGo({ area: 'unit', unit, week: w })}
             />
           )
         })}
-      </div>
-    ) : (
-      <Empty>No Unit {unit} booklets yet.</Empty>
-    )
-  }
-
-  const inWeek = inUnit.filter((f) => f.place.week === path.week)
-
-  if (!path.section) {
-    return (
-      <div className={GRID}>
-        {(['class', 'workshop'] as const).map((s) => {
-          const list = inWeek.filter((f) => f.place.section === s)
-          const blank = list.filter((f) => f.place.copy === 'blank').length
-          return (
-            <FolderTile
-              key={s}
-              big
-              label={SECTION_LABEL[s]}
-              sub={`${blank} blank · ${list.length - blank} annotated`}
-              onOpen={() => onGo({ ...path, section: s })}
-            />
-          )
-        })}
+        <button
+          type="button"
+          onClick={() => onAddWeek(unit)}
+          className="flex flex-col items-start justify-center gap-1.5 rounded-xl border-2 border-dashed border-line-strong p-3 text-left text-ink-2 transition hover:border-[#d79a45] hover:text-ink"
+        >
+          <FolderPlus className="size-7" style={{ color: ORANGE }} />
+          <span className="text-ui font-semibold">New week folder</span>
+          <span className="text-2xs text-ink-3">Then drop that week&apos;s booklets in</span>
+        </button>
       </div>
     )
   }
 
-  const inSection = inWeek.filter((f) => f.place.section === path.section)
-
-  if (!path.copy) {
-    return (
-      <div className={GRID}>
-        {(['blank', 'annotated'] as const).map((c) => {
-          const n = inSection.filter((f) => f.place.copy === c).length
-          return (
-            <FolderTile
-              key={c}
-              big
-              label={COPY_LABEL[c]}
-              sub={`${n} file${n === 1 ? '' : 's'}`}
-              tint={c === 'annotated' ? '#1f7a4d' : undefined}
-              onOpen={() => onGo({ ...path, copy: c })}
-            />
-          )
-        })}
-      </div>
-    )
-  }
-
-  const copy = path.copy
-  const list = inSection.filter((f) => f.place.copy === copy)
-  return list.length ? (
-    <div className={GRID}>
-      {list.map((f) => (
-        <FileCard
-          key={f.file.id}
-          f={f}
-          papers={papers}
-          tone={copy === 'annotated' ? GREEN : NAVY}
-          badge={
-            f.guess?.kind === 'homework'
-              ? 'Homework solutions'
-              : `${path.section === 'workshop' ? 'Workshop' : 'Class'} · ${COPY_LABEL[copy]}`
-          }
-          actions={actions}
-        />
-      ))}
+  const week = path.week
+  const inWeek = inUnit.filter((b) => b.week === week)
+  return (
+    <div className="flex flex-col gap-5">
+      {(['class', 'workshop'] as const).map((section) => {
+        const list = inWeek.filter((b) => b.section === section)
+        const blankPlace = (copy: ContourCopy): ContourPlace => ({
+          kind: 'booklet',
+          unit,
+          week,
+          section,
+          copy,
+        })
+        return (
+          <section key={section}>
+            <h3 className="mb-2 text-2xs font-bold tracking-wide text-ink-3 uppercase">
+              {SECTION_LABEL[section]}
+            </h3>
+            <div className="grid gap-3 lg:grid-cols-2">
+              {list.map((b) => (
+                <BookletCard key={b.key} booklet={b} files={files} ops={ops} />
+              ))}
+              {list.length === 0 ? (
+                <BookletCard
+                  booklet={{
+                    key: `new-${section}`,
+                    title: section === 'class' ? 'Class booklet' : 'Workshop',
+                    unit,
+                    week,
+                    section,
+                    copies: {},
+                  }}
+                  files={files}
+                  ops={ops}
+                  placeholder={blankPlace}
+                />
+              ) : null}
+            </div>
+          </section>
+        )
+      })}
+      {inWeek.length === 0 ? (
+        <button
+          type="button"
+          onClick={() => onRemoveWeek(unit, week)}
+          className="self-start text-2xs text-ink-3 hover:text-danger"
+        >
+          Delete this empty week folder
+        </button>
+      ) : null}
     </div>
-  ) : (
-    <Empty>Nothing here yet. Drop the PDF here, or it arrives from Drive.</Empty>
+  )
+}
+
+/** One booklet: its cover and a row per copy with Open, Update, Delete, or Add. */
+function BookletCard({
+  booklet,
+  files,
+  ops,
+  placeholder,
+}: {
+  booklet: Booklet
+  files: Placed[]
+  ops: Ops
+  placeholder?: (copy: ContourCopy) => ContourPlace
+}) {
+  const copies = SECTION_COPIES[booklet.section]
+  const cover = copies.map((c) => booklet.copies[c]).find(Boolean)
+  const placeOf = (copy: ContourCopy): ContourPlace =>
+    placeholder?.(copy) ?? {
+      kind: 'booklet',
+      unit: booklet.unit,
+      week: booklet.week,
+      section: booklet.section,
+      copy,
+    }
+  return (
+    <div className="flex gap-3 rounded-xl bg-surface p-3 ring-1 ring-line">
+      <Link
+        to={cover ? ops.open(cover.id) : '#'}
+        className={cn(
+          'relative block aspect-[3/4] w-24 shrink-0 overflow-hidden rounded-lg bg-white ring-1 ring-line',
+          !cover && 'pointer-events-none',
+        )}
+        title={cover ? 'Open' : undefined}
+      >
+        {cover ? (
+          <Cover sourceId={cover.id} />
+        ) : (
+          <div className="flex size-full items-center justify-center bg-sunken/60">
+            <FileText className="size-6 text-ink-3" />
+          </div>
+        )}
+      </Link>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="truncate text-ui font-semibold text-ink" title={booklet.title}>
+          {placeholder ? `No ${booklet.title.toLowerCase()} yet` : booklet.title}
+        </p>
+        {copies.map((copy) => {
+          const file = booklet.copies[copy]
+          const label = COPY_LABEL[copy]
+          return (
+            <div
+              key={copy}
+              className="group flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-hover"
+              onDragOver={(e) => {
+                if (![...e.dataTransfer.types].includes('Files')) return
+                e.preventDefault()
+                e.stopPropagation()
+              }}
+              onDrop={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                const paths = [...e.dataTransfer.files]
+                  .map((f) => window.atlas.pathForFile(f))
+                  .filter(Boolean)
+                if (!paths.length) return
+                if (file) ops.replaceWith(file, placeOf(copy), paths)
+                else ops.drop(paths, placeOf(copy))
+              }}
+            >
+              <span
+                className={cn('h-2 w-2 shrink-0 rounded-full', file ? COPY_TONE[copy] : 'bg-line')}
+              />
+              <span
+                className={cn(
+                  'w-36 shrink-0 text-2xs font-medium',
+                  file ? 'text-ink' : 'text-ink-3',
+                )}
+              >
+                {label}
+              </span>
+              {file ? (
+                <>
+                  <Link
+                    to={ops.open(file.id)}
+                    className="flex min-w-0 flex-1 items-center gap-1 truncate text-2xs text-ink-2 hover:text-ink"
+                    title={pdfName(file.name)}
+                  >
+                    <ExternalLink className="size-3 shrink-0" />
+                    <span className="truncate">Open</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => ops.replace(file, placeOf(copy))}
+                    className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs text-ink-2 hover:bg-surface hover:text-ink"
+                    title="Pick a newer PDF to take its place"
+                  >
+                    <RefreshCw className="size-3" /> Update
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => ops.remove(file, label.toLowerCase())}
+                    className="rounded-md p-1 text-ink-3 hover:bg-danger-soft hover:text-danger"
+                    aria-label={`Delete the ${label.toLowerCase()} copy`}
+                    title="Delete"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                  <MoveButton f={files.find((x) => x.file.id === file.id)} ops={ops} />
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => ops.add(placeOf(copy))}
+                  className="flex flex-1 items-center gap-1 text-2xs text-ink-3 hover:text-ink"
+                  title="Pick a PDF, or drop one on this row"
+                >
+                  <Plus className="size-3" /> Add
+                </button>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function MoveButton({ f, ops }: { f: Placed | undefined; ops: Ops }) {
+  if (!f) return null
+  return (
+    <button
+      type="button"
+      onClick={() => ops.move(f)}
+      className="rounded-md p-1 text-ink-3 hover:bg-surface hover:text-ink"
+      aria-label="Move to another week or copy"
+      title="Move"
+    >
+      <MoveRight className="size-3.5" />
+    </button>
   )
 }
 
@@ -712,23 +1017,21 @@ function FolderTile({
 
 function FileCard({
   f,
-  papers,
   badge,
   tone = NAVY,
-  actions,
+  ops,
 }: {
   f: Placed
-  papers: Paper[]
   badge?: string
   tone?: string
-  actions: Actions
+  ops: Ops
 }) {
-  const a = actions(f)
-  const name = f.file.name.replace(/\.pdf$/i, '')
+  const name = pdfName(f.file.name)
+  const place: ContourPlace = f.place
   return (
     <div className="group relative flex flex-col overflow-hidden rounded-xl bg-surface ring-1 ring-line transition hover:-translate-y-0.5 hover:shadow-lg">
       <Link
-        to={hrefFor(f.file.id, papers)}
+        to={ops.open(f.file.id)}
         className="relative block aspect-[3/4] overflow-hidden bg-white"
       >
         <Cover sourceId={f.file.id} />
@@ -765,17 +1068,17 @@ function FileCard({
             {
               label: 'Move to another folder…',
               icon: <MoveRight className="size-4" />,
-              onSelect: a.onMove,
+              onSelect: () => ops.move(f),
             },
             {
-              label: 'Replace with another PDF…',
+              label: 'Update with a newer PDF…',
               icon: <RefreshCw className="size-4" />,
-              onSelect: a.onReplace,
+              onSelect: () => ops.replace(f.file, place),
             },
             {
-              label: 'Remove from Atlas',
+              label: 'Delete from Atlas',
               icon: <Trash2 className="size-4" />,
-              onSelect: a.onRemove,
+              onSelect: () => ops.remove(f.file, 'this'),
             },
           ]}
         />
@@ -861,7 +1164,12 @@ function MoveDialog({
             <Field label="Folder">
               <Select
                 value={place.section ?? 'class'}
-                onChange={(e) => setPlace({ ...place, section: e.target.value as ContourSection })}
+                onChange={(e) => {
+                  const section = e.target.value as ContourSection
+                  const copy =
+                    section === 'workshop' && place.copy === 'homework' ? 'tutor' : place.copy
+                  setPlace({ ...place, section, copy })
+                }}
               >
                 <option value="class">Class notes</option>
                 <option value="workshop">Workshops</option>
@@ -872,8 +1180,11 @@ function MoveDialog({
                 value={place.copy ?? 'blank'}
                 onChange={(e) => setPlace({ ...place, copy: e.target.value as ContourCopy })}
               >
-                <option value="blank">Blank</option>
-                <option value="annotated">Annotated</option>
+                {SECTION_COPIES[place.section ?? 'class'].map((c) => (
+                  <option key={c} value={c}>
+                    {COPY_LABEL[c]}
+                  </option>
+                ))}
               </Select>
             </Field>
           </>
@@ -907,12 +1218,12 @@ function SearchResults({
   subjectId,
   query,
   files,
-  papers,
+  open,
 }: {
   subjectId: string
   query: string
   files: Placed[]
-  papers: Paper[]
+  open: (fileId: string, page?: number | null) => string
 }) {
   const [hits, setHits] = useState<{ query: string; list: SearchHit[] } | null>(null)
   useEffect(() => {
@@ -944,7 +1255,7 @@ function SearchResults({
             {named.slice(0, 20).map((f) => (
               <Link
                 key={f.file.id}
-                to={hrefFor(f.file.id, papers)}
+                to={open(f.file.id)}
                 className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-hover"
               >
                 <FileText className="size-4 shrink-0 text-ink-3" />
@@ -972,12 +1283,12 @@ function SearchResults({
               return (
                 <Link
                   key={`${h.type}-${h.id}`}
-                  to={h.sourceId ? hrefFor(h.sourceId, papers, h.page) : '#'}
+                  to={h.sourceId ? open(h.sourceId, h.page) : '#'}
                   className="flex flex-col gap-0.5 rounded-lg px-2 py-1.5 hover:bg-hover"
                 >
                   <span className="flex items-center gap-2 text-ui text-ink">
                     <span className="min-w-0 flex-1 truncate font-medium">
-                      {f?.file.name.replace(/\.pdf$/i, '') ?? h.title}
+                      {f ? pdfName(f.file.name) : h.title}
                     </span>
                     {h.type === 'question' ? (
                       <span className="rounded-full bg-blue-soft px-1.5 text-2xs text-blue">

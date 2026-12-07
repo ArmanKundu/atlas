@@ -54,6 +54,7 @@ import { Updater } from './updater'
 import { createMainWindow, printRouteToPdf } from './window'
 import { ScreenBuddy } from './buddy'
 import { LessonThumbs } from './lesson-thumbs'
+import { OcrQueue } from './ocr'
 import { VideoExporter } from './video-export'
 
 // Set by electron-vite while `npm run dev` is running; absent in a built app.
@@ -174,6 +175,17 @@ async function main(): Promise<void> {
     printRoute: (hash) => printRouteToPdf({ devServerUrl, hash }),
   })
   app.on('will-quit', () => folders.stop())
+  // Picture-only PDFs (GoodNotes booklets, scans): read with on-device OCR, then find questions.
+  const ocr = new OcrQueue({
+    profile: () => {
+      const current = profiles.current
+      return current ? { db: current.db, filesDir: profiles.filesDir(current.id) } : null
+    },
+    log,
+    onChanged: (sourceId) => broadcast(windows(), 'library:changed', { sourceId }),
+  })
+  ocr.start()
+  app.on('will-quit', () => ocr.stop())
   registerDataHandlers({
     registry,
     profiles,

@@ -150,6 +150,8 @@ export function AppShell() {
     void processImportQueue()
     return subscribe('library:changed', () => {
       changed('sources')
+      // Background OCR adds the questions it finds in picture-only PDFs (D-090).
+      changed('questions')
       void processImportQueue()
     })
   }, [])

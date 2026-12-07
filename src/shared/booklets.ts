@@ -13,6 +13,8 @@ export interface BookletFile {
   id: string
   name: string
   subjectId: string | null
+  /** Its path inside the linked folder ("Unit 3/Week 1/Class Notes/Blank/x.pdf"), if it came from one. */
+  path?: string | null
 }
 
 export interface BookletGuess {
@@ -46,7 +48,7 @@ const CODE_SUBJECT: Record<string, string> = {
 const NAME = /^(?:Copy of\s+)?(?:VCE-)?([A-Z]{2}\d{2})\s*\[(\d+(?:\.\d+)*)\]\s*[-–]?\s*(.+)$/
 
 export function classifyBooklet(fileName: string): BookletGuess | null {
-  const base = fileName.replace(/\.pdf$/i, '').trim()
+  const base = fileName.replace(/(\.pdf)+$/i, '').trim()
   const m = NAME.exec(base)
   if (!m) return null
   const [, code = '', week = '', body = ''] = m
@@ -220,12 +222,16 @@ export function pairBooklets(files: BookletFile[]): BookletPair[] {
   })
 }
 
-/* ---------- The Contour library tree (D-088) ---------- */
+/* ---------- The Contour library tree (D-088, D-090) ---------- */
 
 export type ContourSection = 'class' | 'workshop'
-export type ContourCopy = 'blank' | 'annotated'
+/**
+ * The copies of one booklet: the blank handout, the homework solutions (class booklets only),
+ * the tutor's annotated copy and the student's own re-annotated copy.
+ */
+export type ContourCopy = 'blank' | 'homework' | 'tutor' | 'mine'
 
-/** Where a file sits: Unit › Week › Class notes or Workshops › Blank or Annotated. */
+/** Where a file sits: Unit › Week › Class notes or Workshops, and which copy it is. */
 export interface ContourPlace {
   kind: 'booklet' | 'databook' | 'notes'
   unit: 3 | 4 | null
@@ -238,7 +244,31 @@ export const SECTION_LABEL: Record<ContourSection, string> = {
   class: 'Class notes',
   workshop: 'Workshops',
 }
-export const COPY_LABEL: Record<ContourCopy, string> = { blank: 'Blank', annotated: 'Annotated' }
+export const COPY_LABEL: Record<ContourCopy, string> = {
+  blank: 'Blank',
+  homework: 'Homework solutions',
+  tutor: 'Tutor',
+  mine: 'Mine',
+}
+/** Class booklets have all four copies; workshops have no homework. */
+export const SECTION_COPIES: Record<ContourSection, ContourCopy[]> = {
+  class: ['blank', 'homework', 'tutor', 'mine'],
+  workshop: ['blank', 'tutor', 'mine'],
+}
+
+/**
+ * Which copy a file is, by the end of its name: "(Arman)" or "Copy of …" is the student's own,
+ * "Homework - Solutions" the homework answers, "Annotations" (or "Mastery") the tutor's, and
+ * nothing extra the blank booklet.
+ */
+export function copyFromName(fileName: string): ContourCopy {
+  const n = fileName.replace(/(\.pdf)+$/i, '').toLowerCase()
+  if (/\((arman|mine|me)\)|\bmy (own )?annotations?\b/.test(n)) return 'mine'
+  if (/\b(solutions?|answers)\b/.test(n)) return 'homework'
+  if (/\b(annotat\w*|mastery|worked)\b/.test(n)) return 'tutor'
+  if (/^copy of\s/.test(n)) return 'mine'
+  return 'blank'
+}
 
 /**
  * Contour numbers each term's booklets [1.N], [2.N] … and their workshops [0.N]. Terms 1–2 teach
@@ -259,23 +289,95 @@ export function contourPlace(fileName: string): ContourPlace {
   }
   const block = Number(guess.week.split('.')[0] ?? 0)
   const section: ContourSection = guess.kind === 'workshop' ? 'workshop' : 'class'
+  const copy = guess.kind === 'homework' ? 'homework' : copyFromName(fileName)
   return {
     kind: 'booklet',
     unit: block >= 3 ? 4 : 3,
     week: bookletWeek(guess),
     section,
-    copy: guess.solved || guess.kind === 'homework' ? 'annotated' : 'blank',
+    // A workshop has no homework copy: its "solutions" are the tutor's.
+    copy: section === 'workshop' && copy === 'homework' ? 'tutor' : copy,
   }
 }
 
 /** A hand correction, kept per file: any field set wins over what the name says. */
-export type PlaceOverride = Partial<ContourPlace>
+export type PlaceOverride = Partial<Omit<ContourPlace, 'copy'>> & {
+  /** "annotated" is how v0.5.14 stored any non-blank copy; the name then says which. */
+  copy?: ContourCopy | 'annotated' | null
+}
 
 export interface ContourFile<F extends BookletFile = BookletFile> {
   file: F
   place: ContourPlace
   guess: BookletGuess | null
-  /** "Week 1 - Thermochemistry" titles come from the class booklet of that week. */
+}
+
+/**
+ * What the folders a file sits in say about its place: a Drive folder the student already
+ * sorted ("Unit 3/Week 1/Class Notes/Annotated/…") beats a guess from the file name. Folders
+ * are optional: "Unit 3/Week 1/x.pdf" is enough, the name says the rest.
+ */
+export function placeFromPath(path: string | null | undefined): PlaceOverride {
+  const parts = (path ?? '').split(/[/\\]/).filter(Boolean).slice(0, -1)
+  const out: PlaceOverride = {}
+  for (const raw of parts) {
+    const part = raw.trim()
+    let m: RegExpMatchArray | null
+    if ((m = part.match(/^unit\s*([34])\b/i))) out.unit = Number(m[1]) as 3 | 4
+    else if ((m = part.match(/^week\s*(\d+(?:\.\d+)*)/i))) out.week = m[1] ?? null
+    else if (/^class/i.test(part)) out.section = 'class'
+    else if (/^workshops?\b/i.test(part)) out.section = 'workshop'
+    else if (/^(annotated|solutions?|answers|mastery)\b/i.test(part)) out.copy = 'annotated'
+    else if (/^blank\b/i.test(part)) out.copy = 'blank'
+    else if (/data\s*-?\s*book/i.test(part)) out.kind = 'databook'
+    else if (/notes\b/i.test(part)) out.kind = 'notes'
+  }
+  if (out.unit || out.week || out.section || out.copy) out.kind = 'booklet'
+  if (out.kind && out.kind !== 'booklet') {
+    return { kind: out.kind, unit: null, week: null, section: null, copy: null }
+  }
+  return out
+}
+
+/** "annotated" from an old override or an Annotated folder: the name says which copy. */
+function resolveCopy(
+  copy: PlaceOverride['copy'],
+  byName: ContourCopy | null,
+): ContourCopy | null | undefined {
+  if (copy !== 'annotated') return copy
+  return byName && byName !== 'blank' ? byName : 'mine'
+}
+
+/** Name guess, then the folders it sits in, then the student's own corrections. */
+export function placeFile(file: BookletFile, override?: PlaceOverride): ContourPlace {
+  const byName = contourPlace(file.name)
+  const nameCopy = byName.kind === 'booklet' ? byName.copy : copyFromName(file.name)
+  const { copy: pathCopy, ...byPath } = placeFromPath(file.path)
+  let place: ContourPlace = { ...byName, ...byPath }
+  if (place.kind === 'booklet' && byName.kind !== 'booklet') {
+    place = {
+      kind: 'booklet',
+      unit: byPath.unit ?? 3,
+      week: byPath.week ?? '1',
+      section: byPath.section ?? 'class',
+      copy: nameCopy,
+    }
+  }
+  // A "Blank" folder cannot make an annotated name blank; an "Annotated" one marks a plain name.
+  if (place.kind === 'booklet' && pathCopy === 'annotated')
+    place.copy = resolveCopy('annotated', place.copy) ?? place.copy
+  if (!override) return place
+  const { copy, ...rest } = override
+  const out: ContourPlace = { ...place, ...rest }
+  const resolved = resolveCopy(copy, nameCopy)
+  if (resolved !== undefined) out.copy = resolved
+  if (out.kind === 'booklet') {
+    out.unit ??= 3
+    out.week ??= '1'
+    out.section ??= 'class'
+    out.copy ??= nameCopy ?? 'blank'
+  }
+  return out
 }
 
 export function placeFiles<F extends BookletFile>(
@@ -284,9 +386,85 @@ export function placeFiles<F extends BookletFile>(
 ): ContourFile<F>[] {
   return files.map((file) => ({
     file,
-    place: { ...contourPlace(file.name), ...(overrides[file.id] ?? {}) },
+    place: placeFile(file, overrides[file.id]),
     guess: classifyBooklet(file.name),
   }))
+}
+
+/** One booklet with its copies, opened like an exam paper with a tab per copy (D-090). */
+export interface PlacedBooklet<F extends BookletFile = BookletFile> {
+  key: string
+  title: string
+  unit: 3 | 4
+  week: string
+  section: ContourSection
+  copies: Partial<Record<ContourCopy, F>>
+}
+
+const bookletLabel = (section: ContourSection): string =>
+  section === 'workshop' ? 'Workshop' : 'Class booklet'
+
+/**
+ * Groups a week's copies into booklets: within one unit, week and section, files with the same
+ * Contour number ("[1.2]") are one booklet. A file without one (added by hand under any name)
+ * joins the booklet that still lacks that copy, or starts its own.
+ */
+export function groupBooklets<F extends BookletFile>(files: ContourFile<F>[]): PlacedBooklet<F>[] {
+  type Group = {
+    code: string | null
+    first: ContourFile<F>
+    copies: Partial<Record<ContourCopy, F>>
+  }
+  const slots = new Map<string, Group[]>()
+  const loose: ContourFile<F>[] = []
+  const out: PlacedBooklet<F>[] = []
+  const slotOf = (p: ContourPlace) => `${p.unit}|${p.week}|${p.section}`
+  const add = (groups: Group[], f: ContourFile<F>, code: string | null): void => {
+    const copy = f.place.copy ?? 'blank'
+    const open = groups.filter((x) => !x.copies[copy])
+    const g =
+      code !== null ? open.find((x) => x.code === code) : open.length === 1 ? open[0] : undefined
+    if (g) g.copies[copy] = f.file
+    else groups.push({ code, first: f, copies: { [copy]: f.file } })
+  }
+  for (const f of files) {
+    const p = f.place
+    if (p.kind !== 'booklet' || !p.unit || !p.week || !p.section) continue
+    if (!f.guess) {
+      loose.push(f)
+      continue
+    }
+    const groups = slots.get(slotOf(p)) ?? []
+    add(groups, f, f.guess.week)
+    slots.set(slotOf(p), groups)
+  }
+  for (const f of loose) {
+    const groups = slots.get(slotOf(f.place)) ?? []
+    add(groups, f, null)
+    slots.set(slotOf(f.place), groups)
+  }
+  for (const [slot, groups] of slots) {
+    for (const g of groups) {
+      const p = g.first.place
+      const named = Object.values(g.copies)
+        .map((file) => (file ? classifyBooklet(file.name) : null))
+        .find(Boolean)
+      const section = p.section ?? 'class'
+      const what = named
+        ? `[${named.week}] ${named.title}`
+        : g.first.file.name.replace(/(\.pdf)+$/i, '').replace(/^copy of\s+/i, '')
+      const anchor = g.copies.blank ?? g.first.file
+      out.push({
+        key: `${slot}|${anchor.id}`,
+        title: `${what} · ${bookletLabel(section)}`,
+        unit: p.unit ?? 3,
+        week: p.week ?? '1',
+        section,
+        copies: g.copies,
+      })
+    }
+  }
+  return out
 }
 
 /** The week's title: its class booklet's, else its workshop's, else any file's. */
@@ -309,7 +487,7 @@ export const sortWeeks = (a: string, b: string): number => {
   return 0
 }
 
-/** "Unit 3/Week 1 - Thermochemistry/Class notes/Blank": the sorted copy's folder for a file. */
+/** "Unit 3/Week 1 - Thermochemistry/Class notes": where a file sits, for search results. */
 export function placeFolder(place: ContourPlace, title: string): string {
   if (place.kind === 'databook') return 'Data book'
   if (place.kind === 'notes' || !place.unit || !place.week) return 'Notes'
@@ -318,6 +496,5 @@ export function placeFolder(place: ContourPlace, title: string): string {
     `Unit ${place.unit}`,
     `Week ${place.week}${safe ? ` - ${safe}` : ''}`,
     SECTION_LABEL[place.section ?? 'class'],
-    COPY_LABEL[place.copy ?? 'blank'],
   ].join('/')
 }

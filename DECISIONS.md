@@ -1243,3 +1243,38 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
 - **Private for now**: sharing through Supabase (public/private toggles, no download or
   screenshot for others, an admin dashboard) is deferred. The free tier is nearly full, and the
   user wants the library private for now. Everything stays on this Mac.
+
+## D-090 Contour booklets: four copies as tabs, flat week folders, add/update/delete by hand (2026-12-07)
+
+- **Why**: Arman gets each class booklet as four PDFs (blank, homework solutions, the tutor's
+  annotations, his own re-annotated GoodNotes copy) and each workshop as three. Google Drive for
+  desktop was slow and unreliable (online-only files, a computer backup of 40,000 files clogging
+  the queue), so adding by hand has to be first-class, and the Blank/Annotated subfolders were too
+  much clicking.
+- **Copies by name**: `copyFromName` reads the end of the file name: `(Arman)` or "Copy of …" is
+  Mine, "Solutions" Homework solutions, "Annotations"/"Mastery" Tutor, nothing extra Blank.
+  `.pdf.pdf` from renames is tolerated. v0.5.14's stored `annotated` overrides and Drive
+  "Annotated" folders resolve through the name (plain names count as Mine).
+- **Booklets**: `groupBooklets` groups a unit/week/section by Contour number ([1.2]); a file with no
+  number (added by hand to a row) joins the booklet missing that copy. Each booklet is one paper:
+  `paperSourceId` = Blank (or the first copy there is), `solutionsSourceId` = Homework,
+  `aidSourceId` = Tutor (not `reportSourceId`, so report auto-linking never runs on annotations),
+  and Mine in the existing `paper.mine` setting. Booklet papers now come only from the Contour
+  library; the old name-only pairing on the Exam page is gone.
+- **Workspace**: booklets show Blank · Homework solutions · Tutor · Mine (workshops: Blank · Tutor ·
+  Mine); keys 1–n follow the visible tabs; a missing Blank opens the first copy there is.
+- **Library**: Contour › Unit › Week › a card per booklet with a row per copy: Open, Update (pick or
+  drop a newer PDF; the paper is repointed before the old file goes, so the tab stays), Delete
+  (asks first; Drive and Mac files untouched), Move, or Add. "New week folder" makes an empty week
+  (kept in `contour.weeks.<subject>`), deletable while empty. Dropping anywhere files by name into
+  the open week. Drive sync is optional ("Google Drive" menu: link, stop syncing); linked files are
+  remembered as overrides so nothing disappears on unlink. The "sorted by Atlas" mirror beside the
+  Drive folder is no longer written.
+- **Cloud copy declined for now**: Atlas already copies every imported PDF into its own library, so
+  originals can be deleted from the Mac. Uploading booklets to Supabase would break local-first
+  (and put Contour's material on a server); left as an open question for Arman.
+- **OCR** (from the previous session's work): picture-only PDFs are read on-device with macOS Vision
+  in the background (`src/main/ocr.ts`), made searchable, and their questions boxed by
+  `src/shared/question-finder.ts`.
+- **Not verified visually**: checked by unit tests and typecheck; see the manual checklist given to
+  Arman with v0.5.15.
