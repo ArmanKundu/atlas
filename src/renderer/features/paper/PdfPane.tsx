@@ -36,6 +36,7 @@ import {
   Redo2,
   RotateCw,
   ScanSearch,
+  BookMarked,
   Search,
   Square,
   SquareDashedMousePointer,
@@ -292,6 +293,11 @@ const TOOLS: { tool: Tool; label: string; icon: ReactNode; gap?: boolean }[] = [
     tool: 'area',
     label: 'Ask about the selected area',
     icon: <ScanSearch className="size-[18px]" />,
+  },
+  {
+    tool: 'logbook',
+    label: 'Box a question for the error logbook',
+    icon: <BookMarked className="size-[18px]" />,
   },
 ]
 

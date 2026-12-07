@@ -64,3 +64,32 @@ export function guessMarks(text: string): number | null {
   if (all.length === 0) return null
   return all.reduce((sum, n) => sum + n, 0)
 }
+
+/** A boxed part of a page as a sharp JPEG data URL (for the error logbook, D-087). */
+export async function regionImage(
+  doc: PDFDocumentProxy,
+  region: Region,
+  maxWidth = 1600,
+): Promise<string | null> {
+  const page = await doc.getPage(region.page)
+  const base = page.getViewport({ scale: 1 })
+  // Render the whole page at a scale where the box comes out about maxWidth wide.
+  const scale = Math.min(4, maxWidth / Math.max(1, region.w * base.width))
+  const vp = page.getViewport({ scale })
+  const full = document.createElement('canvas')
+  full.width = Math.round(vp.width)
+  full.height = Math.round(vp.height)
+  const ctx = full.getContext('2d')
+  if (!ctx) return null
+  await page.render({ canvasContext: ctx, viewport: vp, canvas: full }).promise
+  page.cleanup()
+  const out = document.createElement('canvas')
+  out.width = Math.max(1, Math.round(region.w * full.width))
+  out.height = Math.max(1, Math.round(region.h * full.height))
+  const octx = out.getContext('2d')
+  if (!octx) return null
+  octx.fillStyle = '#fff'
+  octx.fillRect(0, 0, out.width, out.height)
+  octx.drawImage(full, -region.x * full.width, -region.y * full.height)
+  return out.toDataURL('image/jpeg', 0.9)
+}

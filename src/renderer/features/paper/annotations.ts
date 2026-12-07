@@ -18,6 +18,7 @@ export type Tool =
   | 'comment'
   | 'flag'
   | 'area'
+  | 'logbook'
   | 'question'
 
 export const SWATCHES = [

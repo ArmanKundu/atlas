@@ -1193,3 +1193,26 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
 - **Contour booklets**: files named like `CH34 [1.2] - Title - Homework - Solutions.pdf` are paired
   blank ↔ solved per week and kind (`pairBooklets`). They become `booklet` papers that open in
   the paper workspace with the solutions view, and are listed week by week on the subject page.
+
+## D-087 Contour booklets as week folders; box a question into the logbook; logbook covers (2026-12-07)
+
+- **Week folders**: Contour's Drive folder is flat, so Atlas builds the weeks from the file names
+  (`weekFolders`). Class booklet, class annotations and homework solutions are numbered [1.N];
+  that week's workshop and workshop annotations are [0.N]; together they make "Week N - Title".
+  The [0.x] welcome workbook is Week 0, and later blocks keep their number ("Week 2.1"). Names
+  starting "VCE-" or "Copy of", and "[1.x] … Workbook Annotations" (the class annotations under
+  another name), are recognised too.
+- **On the subject page**: the booklets section is full width and works like Drive: week
+  folders with a 5-slot fill bar; inside, one card per slot with the PDF's first page as its
+  cover, empty slots dashed. Blank copies open on the paper tab and solved copies on the
+  Solutions tab of the same paper. "Link folder" links a folder to the subject from right there.
+- **Sorting on disk**: the downloaded booklets on the user's Mac were moved into the same
+  `Week N - Title` folders with a one-off script (`bookletWeek`'s rule). Nothing from Contour is
+  in the repo.
+- **Box to logbook**: a new PDF tool ("Box a question for the error logbook") renders the boxed
+  area as a sharp JPEG (`regionImage`) and reads its text. It opens "Add a mistake" already
+  filled in, with the source ("Contour [1.2] … · p. 14") and "Write it here" chosen for the
+  working. The boxed text goes along with the picture, so the AI reads it reliably.
+- **Logbook hub**: each subject is a little book showing its real printed cover (spine shade,
+  page edges, a red badge for entries still to fix). Subjects without a logbook show a dashed
+  "Not added yet" book.

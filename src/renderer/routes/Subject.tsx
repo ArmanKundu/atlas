@@ -130,6 +130,13 @@ function Overview({ subject }: { subject: Subject }) {
         ) : null}
       </div>
 
+      <Section
+        title="Contour booklets"
+        description="Week by week, like the Drive folder: open a booklet, box a question you got wrong and send it to your error logbook."
+      >
+        <Booklets subject={subject} />
+      </Section>
+
       <div className="grid grid-cols-2 gap-8">
         <Section
           title="Topics"
@@ -184,12 +191,6 @@ function Overview({ subject }: { subject: Subject }) {
         </Section>
 
         <div>
-          <Section
-            title="Contour booklets"
-            description="Each week's booklet with its solutions, ready to annotate."
-          >
-            <Booklets subject={subject} />
-          </Section>
           <Section title="Exam dates">
             <Card>
               {subject.examDates.length === 0 ? (

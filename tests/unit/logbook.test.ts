@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { classifyBooklet, pairBooklets } from '../../src/shared/booklets'
+import {
+  classifyBooklet,
+  pairBooklets,
+  weekFolderName,
+  weekFolders,
+} from '../../src/shared/booklets'
 import {
   brainSummary,
   formatRanges,
@@ -152,5 +157,28 @@ describe('Contour booklets', () => {
     expect(hw.paper.id).toBe('2')
     expect(hw.solutions?.id).toBe('1')
     expect(hw.subjectKey).toBe('chemistry')
+  })
+
+  it('sorts a week into Drive-style folders: class [1.N] with workshop [0.N]', () => {
+    const f = (id: string, name: string) => ({ id, name, subjectId: null })
+    const folders = weekFolders([
+      f('w', 'CH34 [0.1] - Welcome to Contour - Workbook.pdf'),
+      f('c', 'CH34 [1.1] - Thermochemistry - Class Booklet.pdf'),
+      f('a', 'VCE-CH34 [1.1] - Thermochemistry - Workbook Annotations.pdf'),
+      f('h', 'CH34 [1.1] - Thermochemistry - Homework - Solutions.pdf'),
+      f('k', 'CH34 [0.1] - Thermochemistry & Energy Calculations - Workshop.pdf'),
+      f('ka', 'MM34 [0.1] - Thermo - Workshop Annotations (Mastery).pdf'),
+    ])
+    expect(folders.map((x) => weekFolderName(x))).toEqual([
+      'Week 0 - Welcome to Contour',
+      'Week 1 - Thermochemistry',
+    ])
+    expect(folders[1]?.files.map((x) => x.slot)).toEqual([
+      'class',
+      'annotations',
+      'homework',
+      'workshop',
+      'workshopAnnotations',
+    ])
   })
 })

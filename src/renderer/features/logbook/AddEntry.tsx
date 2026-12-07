@@ -34,19 +34,35 @@ const bankLabel = (q: BankQuestion): string =>
  * student wrote (already on the photo, a second photo, drawn here with live marking, or typed).
  * Building runs in the background, so the dialog resets straight away for the next one.
  */
+/** A question boxed on a PDF (a Contour booklet, a paper) to start the entry from. */
+export interface EntrySeed {
+  img: string
+  /** Text read from the boxed area, which helps the AI read the picture. */
+  text: string
+  /** "Contour CH34 [1.2] Class booklet · p. 14" */
+  source: string
+}
+
 export function AddEntry({
   subject,
   open,
   onOpenChange,
+  seed = null,
 }: {
   subject: LogbookSubject
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Mount with a new `key` per seed: the dialog starts from it. */
+  seed?: EntrySeed | null
 }) {
   const toast = useToast()
   const [qMode, setQMode] = useState<QuestionMode>('photo')
-  const [wMode, setWMode] = useState<WorkMode>('onPhoto')
-  const [qImg, setQImg] = useState<string | null>(null)
+  // A boxed question has no working on it: start on drawing it here.
+  const [wMode, setWMode] = useState<WorkMode>(seed ? 'draw' : 'onPhoto')
+  const [qImg, setQImg] = useState<string | null>(seed?.img ?? null)
+  const [seedInfo, setSeedInfo] = useState<{ text: string; source: string } | null>(
+    seed ? { text: seed.text, source: seed.source } : null,
+  )
   const [qText, setQText] = useState('')
   const [wImg, setWImg] = useState<string | null>(null)
   const [wText, setWText] = useState('')
@@ -76,6 +92,7 @@ export function AddEntry({
   }, [bank.data, search])
 
   const reset = (): void => {
+    setSeedInfo(null)
     setQImg(null)
     setQText('')
     setWImg(null)
@@ -130,7 +147,12 @@ export function AddEntry({
       {
         subject,
         questionImg: qMode === 'photo' ? qImg : null,
-        questionText: qMode === 'photo' ? '' : questionText(),
+        questionText:
+          qMode === 'photo'
+            ? seedInfo && qImg === seed?.img
+              ? seedInfo.text.slice(0, 3000)
+              : ''
+            : questionText(),
         workImg: work,
         workText: wMode === 'type' ? wText : '',
         marks: Number.isFinite(total) ? total : null,
@@ -139,7 +161,11 @@ export function AddEntry({
               .filter(Boolean)
               .join('\n\n')
           : '',
-        source: picked ? `VCAA ${bankLabel(picked)}` : '',
+        source: picked
+          ? `VCAA ${bankLabel(picked)}`
+          : seedInfo && qImg === seed?.img
+            ? seedInfo.source
+            : '',
       },
       picked ? bankLabel(picked) : qMode === 'type' ? qText.slice(0, 40) : 'Photo question',
     )

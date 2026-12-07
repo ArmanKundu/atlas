@@ -30,7 +30,16 @@ import { questionContext, questionRef, structureLine } from '@/features/paper/da
 import { useSharedPdf } from '@/features/questions/pdf-cache'
 import { QuestionDetails } from '@/features/questions/QuestionDetails'
 import { useQuestionDetail } from '@/features/questions/data'
-import { guessMarks, guessNumber, questionText, regionText } from '@/features/questions/regions'
+import {
+  guessMarks,
+  guessNumber,
+  questionText,
+  regionImage,
+  regionText,
+} from '@/features/questions/regions'
+import { AddEntry, type EntrySeed } from '@/features/logbook/AddEntry'
+import { logbookSubject } from '@shared/logbook'
+import { subjectKeyFor } from '@shared/papers'
 import { Buddy } from '@/mascot/Buddy'
 import { changed, db, useLive } from '@/lib/api'
 import { useSubjects } from '@/lib/app-state'
@@ -132,6 +141,8 @@ export function PaperWorkspace() {
   const [ask, setAsk] = useState<{ prompt: string | null; extra: string } | null>(null)
   const [editing, setEditing] = useState(false)
   const pane = useRef<PdfPaneHandle>(null)
+  const [seed, setSeed] = useState<{ key: string; seed: EntrySeed } | null>(null)
+  const logbook = subject ? logbookSubject(subjectKeyFor(subject.name)) : null
 
   const view = (VIEWS.includes(params.get('view') as View) ? params.get('view') : 'paper') as View
   const tab = (
@@ -380,7 +391,29 @@ export function PaperWorkspace() {
   }
 
   const onArea = async (region: Region): Promise<void> => {
+    const forLogbook = tool === 'logbook'
     setTool('select')
+    if (forLogbook) {
+      if (!pdf.doc) return
+      if (!logbook) {
+        toast({ title: 'No error logbook for this subject yet', tone: 'info' })
+        return
+      }
+      const [img, text] = await Promise.all([
+        regionImage(pdf.doc, region),
+        regionText(pdf.doc, region),
+      ])
+      if (!img) return
+      setSeed({
+        key: crypto.randomUUID(),
+        seed: {
+          img,
+          text,
+          source: `${paper.grp === 'booklet' ? 'Contour ' : ''}${paper.title}${view === 'solutions' ? ' (solutions)' : ''} · p. ${region.page}`,
+        },
+      })
+      return
+    }
     const text = pdf.doc ? await regionText(pdf.doc, region) : ''
     setAsk({
       prompt: 'Explain what is in this part of the page.',
@@ -777,6 +810,16 @@ export function PaperWorkspace() {
           </aside>
         ) : null}
       </div>
+
+      {seed && logbook ? (
+        <AddEntry
+          key={seed.key}
+          subject={logbook}
+          seed={seed.seed}
+          open
+          onOpenChange={(o) => !o && setSeed(null)}
+        />
+      ) : null}
 
       {selected && detail.data ? (
         <Dialog

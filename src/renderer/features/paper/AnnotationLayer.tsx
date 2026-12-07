@@ -127,7 +127,7 @@ export function AnnotationLayer({
           rect: region,
           path: [[region.x, region.y, region.w, region.h]],
         })
-      else if (tool === 'area') onArea(region)
+      else if (tool === 'area' || tool === 'logbook') onArea(region)
       else if (tool === 'question') onQuestionBox(region)
     }
     setStart(null)
@@ -337,12 +337,13 @@ export function AnnotationLayer({
           </div>
         </form>
       ) : null}
-      {draft && ['highlight', 'underline', 'strike', 'area', 'question'].includes(tool) ? (
+      {draft &&
+      ['highlight', 'underline', 'strike', 'area', 'logbook', 'question'].includes(tool) ? (
         <div
           aria-hidden
           className={cn(
             'absolute rounded-[2px]',
-            tool === 'question' || tool === 'area'
+            tool === 'question' || tool === 'area' || tool === 'logbook'
               ? 'border-2 border-dashed border-blue bg-blue/10'
               : '',
             tool === 'underline' ? 'border-b-2' : '',

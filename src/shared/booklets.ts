@@ -43,7 +43,7 @@ const CODE_SUBJECT: Record<string, string> = {
   EN: 'english',
 }
 
-const NAME = /^([A-Z]{2}\d{2})\s*\[(\d+(?:\.\d+)*)\]\s*[-–]\s*(.+)$/
+const NAME = /^(?:Copy of\s+)?(?:VCE-)?([A-Z]{2}\d{2})\s*\[(\d+(?:\.\d+)*)\]\s*[-–]?\s*(.+)$/
 
 export function classifyBooklet(fileName: string): BookletGuess | null {
   const base = fileName.replace(/\.pdf$/i, '').trim()
@@ -56,11 +56,13 @@ export function classifyBooklet(fileName: string): BookletGuess | null {
   if (at < 1) return null
   const title = pieces.slice(0, at).join(' - ').trim()
   const rest = pieces.slice(at).join(' ').toLowerCase()
+  // Contour calls the week's class booklet a "Workbook" on some copies ("[1.1] … Workbook
+  // Annotations"); only the [0.x] welcome workbook is a workbook of its own.
   const kind: BookletKind = rest.includes('homework')
     ? 'homework'
     : rest.includes('workshop')
       ? 'workshop'
-      : rest.includes('workbook')
+      : rest.includes('workbook') && week.startsWith('0')
         ? 'workbook'
         : 'class'
   return {
@@ -94,6 +96,87 @@ export function bookletTitle(pair: Pick<BookletPair, 'week' | 'title' | 'kind'>)
 }
 
 const weekOrder = (w: string): number[] => w.split('.').map(Number)
+
+/**
+ * The teaching week a booklet belongs to, the way Contour hands them out: class booklets,
+ * class annotations and homework solutions are numbered [1.N], that week's workshop and its
+ * annotations [0.N], and the welcome workbook sits before everything as week 0. Later blocks
+ * ([2.N] …) keep their block number: "2.1".
+ */
+export function bookletWeek(guess: Pick<BookletGuess, 'week' | 'kind'>): string {
+  if (guess.kind === 'workbook') return '0'
+  const [block = 0, n] = guess.week.split('.').map(Number)
+  if (n === undefined || Number.isNaN(n)) return String(block)
+  return block <= 1 ? String(n) : `${block}.${n}`
+}
+
+/** The five slots of a Contour week, in the order they are used. */
+export type BookletSlot =
+  'class' | 'annotations' | 'homework' | 'workshop' | 'workshopAnnotations' | 'workbook'
+
+export const SLOT_LABEL: Record<BookletSlot, string> = {
+  class: 'Class booklet',
+  annotations: 'Class annotations',
+  homework: 'Homework solutions',
+  workshop: 'Workshop',
+  workshopAnnotations: 'Workshop annotations',
+  workbook: 'Workbook',
+}
+
+export const SLOT_ORDER: BookletSlot[] = [
+  'class',
+  'annotations',
+  'homework',
+  'workshop',
+  'workshopAnnotations',
+  'workbook',
+]
+
+export function bookletSlot(guess: Pick<BookletGuess, 'kind' | 'solved'>): BookletSlot {
+  if (guess.kind === 'class') return guess.solved ? 'annotations' : 'class'
+  if (guess.kind === 'workshop') return guess.solved ? 'workshopAnnotations' : 'workshop'
+  return guess.kind
+}
+
+export interface BookletWeekFolder<F extends BookletFile = BookletFile> {
+  week: string
+  /** The class booklet's title when there is one, else the workshop's. */
+  title: string
+  files: { slot: BookletSlot; file: F; guess: BookletGuess }[]
+}
+
+/** Groups booklets into Drive-style week folders: "Week 1 · Thermochemistry". */
+export function weekFolders<F extends BookletFile>(files: F[]): BookletWeekFolder<F>[] {
+  const map = new Map<string, BookletWeekFolder<F>>()
+  for (const file of files) {
+    const guess = classifyBooklet(file.name)
+    if (!guess) continue
+    const week = bookletWeek(guess)
+    const folder = map.get(week) ?? { week, title: '', files: [] }
+    const slot = bookletSlot(guess)
+    if (!folder.files.some((f) => f.slot === slot)) folder.files.push({ slot, file, guess })
+    if (guess.kind === 'class' || guess.kind === 'workbook' || !folder.title)
+      folder.title = guess.title
+    map.set(week, folder)
+  }
+  for (const f of map.values())
+    f.files.sort((a, b) => SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot))
+  return [...map.values()].sort((a, b) => {
+    const wa = weekOrder(a.week)
+    const wb = weekOrder(b.week)
+    for (let i = 0; i < Math.max(wa.length, wb.length); i++) {
+      const d = (wa[i] ?? 0) - (wb[i] ?? 0)
+      if (d) return d
+    }
+    return 0
+  })
+}
+
+/** "Week 1 - Thermochemistry": also the folder name on disk. */
+export function weekFolderName(folder: Pick<BookletWeekFolder, 'week' | 'title'>): string {
+  const safe = folder.title.replace(/[/:\\]/g, '-').trim()
+  return `Week ${folder.week}${safe ? ` - ${safe}` : ''}`
+}
 
 /** Pairs blank and solved booklets of the same week and kind, sorted by week. */
 export function pairBooklets(files: BookletFile[]): BookletPair[] {

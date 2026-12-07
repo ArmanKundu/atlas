@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
   ArrowLeft,
+  BookMarked,
   BookOpen,
   Brain as BrainIcon,
   Eye,
@@ -35,6 +36,7 @@ import { useToast } from '@/design/Toast'
 import { AddEntry, DropZone } from '@/features/logbook/AddEntry'
 import { artNames, renderPages } from '@/features/logbook/book'
 import { BookView } from '@/features/logbook/BookView'
+import { CoverBook } from '@/features/logbook/CoverBook'
 import { Brain } from '@/features/logbook/Brain'
 import { DrawPad, type DrawPadHandle } from '@/features/logbook/DrawPad'
 import { PrintDialog } from '@/features/logbook/PrintDialog'
@@ -125,7 +127,7 @@ function Hub() {
           and file them in your binder.
         </p>
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-10 grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
           {ready.map((s) => {
             const mine = all.filter((e) => e.subject === s.key)
             const open = mine.filter((e) => e.status !== 'mastered').length
@@ -133,41 +135,38 @@ function Hub() {
               <Link
                 key={s.key}
                 to={`/logbook/${s.key}`}
-                className="group relative overflow-hidden rounded-2xl bg-[#0c3166] p-5 text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99]"
+                className="group flex flex-col items-center gap-3 rounded-2xl p-2 outline-none focus-visible:ring-2 focus-visible:ring-blue active:scale-[0.98]"
               >
-                <span className="absolute inset-y-0 left-0 w-3" style={{ background: s.colour }} />
-                <span className="text-2xs font-bold tracking-wide opacity-80">{s.code}</span>
-                <h2 className="mt-1 text-xl leading-tight font-bold">{s.name}</h2>
-                <div className="mt-6 flex items-end justify-between">
-                  <span className="text-sm opacity-90">
-                    <b className="text-2xl">{mine.length}</b>{' '}
-                    {mine.length === 1 ? 'entry' : 'entries'}
-                    {open ? (
-                      <span className="ml-2 rounded bg-[#e0201b] px-1.5 py-0.5 text-2xs font-semibold">
-                        {open} to fix
-                      </span>
-                    ) : null}
-                  </span>
-                  <span
-                    className="rounded-full px-3 py-1 text-2xs font-semibold text-[#0c3166] transition group-hover:scale-105"
-                    style={{ background: s.colour }}
-                  >
-                    Open
-                  </span>
+                <div className="relative">
+                  <CoverBook subject={s} width={190} />
+                  {open ? (
+                    <span className="absolute -top-2 -right-3 z-10 flex h-7 min-w-7 items-center justify-center rounded-full bg-[#e0201b] px-2 text-ui font-bold text-white shadow-md ring-2 ring-surface transition group-hover:scale-110">
+                      {open}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="text-center">
+                  <p className="font-semibold text-ink">{s.name}</p>
+                  <p className="text-2xs text-ink-3">
+                    {mine.length} {mine.length === 1 ? 'entry' : 'entries'}
+                    {open ? ` · ${open} to fix` : mine.length ? ' · all fixed' : ''}
+                  </p>
                 </div>
               </Link>
             )
           })}
           {later.map((name) => (
-            <div
-              key={name}
-              className="flex flex-col justify-between rounded-2xl bg-sunken p-5 text-ink-3"
-              aria-disabled
-            >
-              <h2 className="text-xl leading-tight font-bold">{name}</h2>
-              <span className="mt-6 self-start rounded-full bg-surface px-3 py-1 text-2xs font-semibold ring-1 ring-line">
-                Not added yet
-              </span>
+            <div key={name} className="flex flex-col items-center gap-3 p-2" aria-disabled>
+              <div
+                className="flex flex-col items-center justify-center gap-2 rounded-r-md rounded-l-sm border-2 border-dashed border-line-strong bg-sunken text-center text-ink-3"
+                style={{ width: 190, height: 190 * (297 / 210) }}
+              >
+                <BookMarked className="size-8 opacity-50" />
+                <span className="rounded-full bg-surface px-3 py-1 text-2xs font-semibold ring-1 ring-line">
+                  Not added yet
+                </span>
+              </div>
+              <p className="font-semibold text-ink-3">{name}</p>
             </div>
           ))}
         </div>
