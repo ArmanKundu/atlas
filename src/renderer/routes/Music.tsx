@@ -138,6 +138,27 @@ export function MusicRoute() {
   }, [prefs.autoVideo, prefs.source, trackKey])
   const autoId = prefs.autoVideo && found.key === trackKey && found.id ? found.id : undefined
   const [query, setQuery] = useState('')
+  const [videoMode, setVideoMode] = useState<'off' | 'auto' | 'link' | 'file'>(
+    prefs.videoId ? 'link' : prefs.autoVideo ? 'auto' : 'off',
+  )
+  const chooseVideo = (mode: 'off' | 'auto' | 'link' | 'file'): void => {
+    setVideoMode(mode)
+    if (mode !== 'file') setVideoFile(null)
+    if (mode === 'off') update({ autoVideo: false, videoId: '' })
+    if (mode === 'auto') update({ autoVideo: true, videoId: '' })
+    if (mode === 'link') update({ autoVideo: false })
+    if (mode === 'file') update({ autoVideo: false, videoId: '' })
+  }
+  const autoStatus =
+    prefs.source !== 'live'
+      ? 'Play a song in Spotify or Apple Music and its video appears here.'
+      : !playback.track
+        ? 'Waiting for a song.'
+        : autoId
+          ? 'Playing the music video found for this song.'
+          : found.key === trackKey
+            ? 'No music video found for this song.'
+            : 'Looking for the music video…'
   const control = (action: 'toggle' | 'next' | 'previous'): void => {
     const app = playback.track?.app ?? 'spotify'
     void call('music:control', { app, action }).catch(() => undefined)
@@ -180,7 +201,7 @@ export function MusicRoute() {
       <PageHeader
         eyebrow="Music"
         title="Lyrics, lit one word at a time"
-        description="Follows whatever you are playing in Spotify or Apple Music. Nothing is searched, played or sent anywhere except the song name, to find its lyrics."
+        description="Follows what you play in Spotify or Apple Music."
         actions={
           <>
             <Segmented
@@ -299,21 +320,38 @@ export function MusicRoute() {
         </div>
       </div>
 
-      <Section
-        title="Style"
-        description="The timing underneath never changes; only the way the words arrive."
-        className="mt-8"
+      <form
+        className="mt-4 flex items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (query.trim()) void call('music:search', { query }).catch(() => undefined)
+        }}
       >
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Find a song in Spotify"
+            aria-label="Find a song in Spotify"
+            className="w-full rounded-md border border-line bg-surface py-2 pr-3 pl-9 text-ui text-ink"
+          />
+        </div>
+        <Button type="submit">Open in Spotify</Button>
+      </form>
+
+      <Section title="Style" className="mt-8">
+        <div className="grid grid-cols-3 gap-3 md:grid-cols-4 xl:grid-cols-6">
           {STYLES.map((style) => {
             const selected = prefs.style === style.id
             return (
               <button
                 key={style.id}
                 type="button"
+                title={style.blurb}
                 onClick={() => update({ style: style.id })}
                 className={cn(
-                  'group overflow-hidden rounded-lg text-left ring-1 ring-inset transition-shadow',
+                  'overflow-hidden rounded-lg text-left ring-1 ring-inset transition-shadow',
                   selected ? 'ring-2 ring-accent' : 'ring-line hover:ring-line-strong',
                 )}
               >
@@ -324,35 +362,69 @@ export function MusicRoute() {
                   style={style.id}
                   className="aspect-video w-full"
                 />
-                <div className="flex items-start justify-between gap-2 bg-surface p-3">
-                  <div className="min-w-0">
-                    <p className="text-2xs text-ink-3">{style.group}</p>
-                    <p className="font-medium text-ink">{style.name}</p>
-                    <p className="mt-0.5 text-2xs text-ink-2">{style.blurb}</p>
-                  </div>
-                  {selected ? <Check className="mt-1 size-4 shrink-0 text-ink" /> : null}
-                </div>
+                <p className="flex items-center justify-between bg-surface px-2.5 py-2 text-ui font-medium text-ink">
+                  {style.name}
+                  {selected ? <Check className="size-3.5" /> : null}
+                </p>
               </button>
             )
           })}
         </div>
       </Section>
 
-      <Section title="Make it yours">
+      <Section title="Look">
         <Card>
           <div className="grid gap-5 p-5 md:grid-cols-2">
-            <label className="grid gap-1.5">
-              <span className="text-2xs text-ink-3">Size</span>
-              <input
-                type="range"
-                min={0.6}
-                max={1.6}
-                step={0.05}
-                value={prefs.size}
-                onChange={(e) => update({ size: Number(e.target.value) })}
-                aria-label="Lyric size"
+            <div className="grid gap-1.5 md:col-span-2">
+              <span className="text-2xs text-ink-3">Background</span>
+              <div className="flex flex-wrap gap-2">
+                {BACKGROUNDS.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    aria-label={b.label}
+                    title={b.label}
+                    aria-pressed={prefs.background === b.id}
+                    onClick={() => update({ background: b.id, highlight: b.highlight })}
+                    className={cn(
+                      'size-9 rounded-full ring-offset-2 ring-offset-surface',
+                      prefs.background === b.id ? 'ring-2 ring-accent' : 'ring-1 ring-line',
+                    )}
+                    style={{
+                      background:
+                        b.id === 'black'
+                          ? '#050505'
+                          : `radial-gradient(circle at 50% 50%, #050505 38%, ${b.a} 100%)`,
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+            <div className="grid gap-1.5">
+              <span className="text-2xs text-ink-3">Highlight colours</span>
+              <Segmented
+                label="Highlight colours"
+                value={prefs.colours}
+                onChange={(colours) => update({ colours })}
+                options={[
+                  { value: 'auto', label: 'Changing' },
+                  { value: 'fixed', label: 'One colour' },
+                ]}
               />
-            </label>
+            </div>
+            <div className="grid gap-1.5">
+              <span className="text-2xs text-ink-3">Pictures beside words</span>
+              <Segmented
+                label="Pictures beside words"
+                value={prefs.icons}
+                onChange={(icons) => update({ icons })}
+                options={[
+                  { value: 'emoji', label: 'Emoji' },
+                  { value: 'icons', label: 'Icons' },
+                  { value: 'off', label: 'None' },
+                ]}
+              />
+            </div>
             <label className="grid gap-1.5">
               <span className="text-2xs text-ink-3">Font</span>
               <Select
@@ -366,180 +438,102 @@ export function MusicRoute() {
                 ))}
               </Select>
             </label>
-            <div className="grid gap-1.5 md:col-span-2">
-              <span className="text-2xs text-ink-3">Background</span>
-              <div className="flex flex-wrap gap-2">
-                {BACKGROUNDS.map((b) => (
-                  <button
-                    key={b.id}
-                    type="button"
-                    aria-label={b.label}
-                    aria-pressed={prefs.background === b.id}
-                    onClick={() => update({ background: b.id, highlight: b.highlight })}
-                    className={cn(
-                      'flex h-10 w-20 items-end rounded-md p-1.5 text-2xs text-white ring-1 ring-inset',
-                      prefs.background === b.id ? 'ring-2 ring-accent' : 'ring-line',
-                    )}
-                    style={{ background: b.css }}
-                  >
-                    {b.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {(
-              [
-                ['lyric', 'Lyric text'],
-                ['highlight', 'Highlight'],
-                ['secondary', 'Secondary text'],
-              ] as const
-            ).map(([field, label]) => (
-              <label key={field} className="flex items-center justify-between gap-3">
-                <span className="text-ui text-ink">{label}</span>
-                <input
-                  type="color"
-                  value={prefs[field]}
-                  onChange={(e) => update({ [field]: e.target.value })}
-                  aria-label={label}
-                  className="h-8 w-12 cursor-pointer rounded-md border border-line bg-surface p-0.5"
-                />
-              </label>
-            ))}
-            <label className="flex items-center justify-between gap-3 md:col-span-2">
-              <span>
-                <span className="block text-ui text-ink">Keep the screen awake</span>
-                <span className="block text-2xs text-ink-3">
-                  While lyrics are showing and music is playing.
-                </span>
-              </span>
-              <Switch.Root
-                checked={prefs.keepAwake}
-                onCheckedChange={(keepAwake) => update({ keepAwake })}
-                className="relative h-6 w-10 shrink-0 rounded-full bg-line-strong transition-colors data-[state=checked]:bg-accent"
-              >
-                <Switch.Thumb className="block size-5 translate-x-0.5 rounded-full bg-white shadow transition-transform data-[state=checked]:translate-x-[18px]" />
-              </Switch.Root>
+            <label className="grid gap-1.5">
+              <span className="text-2xs text-ink-3">Size</span>
+              <input
+                type="range"
+                min={0.6}
+                max={1.6}
+                step={0.05}
+                value={prefs.size}
+                onChange={(e) => update({ size: Number(e.target.value) })}
+                aria-label="Lyric size"
+              />
             </label>
+            <details className="md:col-span-2">
+              <summary className="cursor-pointer text-2xs text-ink-3">More</summary>
+              <div className="mt-3 grid gap-4 md:grid-cols-2">
+                {(
+                  [
+                    ['lyric', 'Lyric text'],
+                    ['highlight', 'Highlight'],
+                    ['secondary', 'Secondary text'],
+                  ] as const
+                ).map(([field, label]) => (
+                  <label key={field} className="flex items-center justify-between gap-3">
+                    <span className="text-ui text-ink">{label}</span>
+                    <input
+                      type="color"
+                      value={prefs[field]}
+                      onChange={(e) => update({ [field]: e.target.value })}
+                      aria-label={label}
+                      className="h-8 w-12 cursor-pointer rounded-md border border-line bg-surface p-0.5"
+                    />
+                  </label>
+                ))}
+                <label className="flex items-center justify-between gap-3">
+                  <span className="text-ui text-ink">Keep the screen awake</span>
+                  <Switch.Root
+                    checked={prefs.keepAwake}
+                    onCheckedChange={(keepAwake) => update({ keepAwake })}
+                    className="relative h-6 w-10 shrink-0 rounded-full bg-line-strong transition-colors data-[state=checked]:bg-accent"
+                  >
+                    <Switch.Thumb className="block size-5 translate-x-0.5 rounded-full bg-white shadow transition-transform data-[state=checked]:translate-x-[18px]" />
+                  </Switch.Root>
+                </label>
+              </div>
+            </details>
           </div>
         </Card>
       </Section>
 
-      <Section
-        title="Song and picture"
-        description="Find a song in Spotify, and choose the colours, emoji and video."
-      >
+      <Section title="Video behind the words">
         <Card>
-          <div className="grid gap-5 p-5 md:grid-cols-2">
-            <form
-              className="flex items-center gap-2 md:col-span-2"
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (query.trim()) void call('music:search', { query }).catch(() => undefined)
-              }}
-            >
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" />
+          <div className="grid gap-3 p-5">
+            <Segmented
+              label="Video"
+              value={videoMode}
+              onChange={chooseVideo}
+              options={[
+                { value: 'off', label: 'Off' },
+                { value: 'auto', label: 'Find it for me' },
+                { value: 'link', label: 'YouTube link' },
+                { value: 'file', label: 'My file' },
+              ]}
+            />
+            {videoMode === 'auto' ? <p className="text-2xs text-ink-3">{autoStatus}</p> : null}
+            {videoMode === 'link' ? (
+              <input
+                value={videoText}
+                onChange={(e) => {
+                  setVideoText(e.target.value)
+                  const id = youtubeId(e.target.value)
+                  if (id || e.target.value === '') update({ videoId: id })
+                }}
+                placeholder="Paste a YouTube link"
+                aria-label="YouTube link"
+                className="rounded-md border border-line bg-surface px-3 py-2 text-ui text-ink"
+              />
+            ) : null}
+            {videoMode === 'file' ? (
+              <label className="inline-flex w-fit cursor-pointer items-center rounded-md border border-line bg-surface px-3 py-2 text-ui text-ink hover:bg-surface-2">
+                {videoFile ? 'Choose a different file' : 'Choose a video file'}
                 <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search a song or artist in Spotify"
-                  aria-label="Search in Spotify"
-                  className="w-full rounded-md border border-line bg-surface py-2 pr-3 pl-9 text-ui text-ink"
-                />
-              </div>
-              <Button type="submit">Search in Spotify</Button>
-            </form>
-            <label className="grid gap-1.5">
-              <span className="text-2xs text-ink-3">Highlight colours</span>
-              <Select
-                value={prefs.colours}
-                onChange={(e) => update({ colours: e.target.value as MusicPrefs['colours'] })}
-              >
-                <option value="auto">Change with every line</option>
-                <option value="fixed">One colour</option>
-              </Select>
-            </label>
-            <label className="grid gap-1.5">
-              <span className="text-2xs text-ink-3">Pictures beside words</span>
-              <Select
-                value={prefs.icons}
-                onChange={(e) => update({ icons: e.target.value as MusicPrefs['icons'] })}
-              >
-                <option value="emoji">Emoji</option>
-                <option value="icons">Line icons</option>
-                <option value="off">None</option>
-              </Select>
-            </label>
-            {(
-              [
-                [
-                  'autoVideo',
-                  'Play the music video behind the words',
-                  'Looks the song up on YouTube by its name. Muted, and not in time with the song.',
-                ],
-              ] as const
-            ).map(([field, label, hint]) => (
-              <label key={field} className="flex items-center justify-between gap-3">
-                <span>
-                  <span className="block text-ui text-ink">{label}</span>
-                  <span className="block text-2xs text-ink-3">{hint}</span>
-                </span>
-                <Switch.Root
-                  checked={prefs[field]}
-                  onCheckedChange={(on) => update({ [field]: on })}
-                  className="relative h-6 w-10 shrink-0 rounded-full bg-line-strong transition-colors data-[state=checked]:bg-accent"
-                >
-                  <Switch.Thumb className="block size-5 translate-x-0.5 rounded-full bg-white shadow transition-transform data-[state=checked]:translate-x-[18px]" />
-                </Switch.Root>
-              </label>
-            ))}
-            <div className="grid gap-1.5 md:col-span-2">
-              <span className="text-2xs text-ink-3">Or choose the video yourself</span>
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  value={videoText}
+                  type="file"
+                  accept="video/*"
+                  className="sr-only"
                   onChange={(e) => {
-                    setVideoText(e.target.value)
-                    const id = youtubeId(e.target.value)
-                    if (id || e.target.value === '') {
-                      setVideoFile(null)
-                      update({ videoId: id })
-                    }
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    setVideoFile((old) => {
+                      if (old) URL.revokeObjectURL(old)
+                      return URL.createObjectURL(file)
+                    })
                   }}
-                  placeholder="Paste a YouTube link"
-                  aria-label="YouTube link"
-                  className="min-w-64 flex-1 rounded-md border border-line bg-surface px-3 py-2 text-ui text-ink"
                 />
-                <label className="inline-flex cursor-pointer items-center rounded-md border border-line bg-surface px-3 py-2 text-ui text-ink hover:bg-surface-2">
-                  Pick a video file
-                  <input
-                    type="file"
-                    accept="video/*"
-                    className="sr-only"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0]
-                      if (!file) return
-                      setVideoFile((old) => {
-                        if (old) URL.revokeObjectURL(old)
-                        return URL.createObjectURL(file)
-                      })
-                    }}
-                  />
-                </label>
-                {videoFile || prefs.videoId ? (
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setVideoFile(null)
-                      setVideoText('')
-                      update({ videoId: '' })
-                    }}
-                  >
-                    Remove
-                  </Button>
-                ) : null}
-              </div>
-            </div>
+              </label>
+            ) : null}
+            <p className="text-2xs text-ink-3">The video is muted and plays behind the lyrics.</p>
           </div>
         </Card>
       </Section>

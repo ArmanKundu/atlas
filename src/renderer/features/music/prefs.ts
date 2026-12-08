@@ -11,6 +11,11 @@ export type StyleId =
   | 'poster'
   | 'fisheye'
   | 'stack'
+  | 'iris'
+  | 'warp'
+  | 'stomp'
+  | 'clippings'
+  | 'collage'
 
 export const STYLES: {
   id: StyleId
@@ -97,6 +102,41 @@ export const STYLES: {
     previewAt: 13.3,
   },
   {
+    id: 'iris',
+    group: 'Kinetic type',
+    name: 'Iris',
+    blurb: 'Words orbit the one being sung on a tilted ring.',
+    previewAt: 13.3,
+  },
+  {
+    id: 'warp',
+    group: 'Kinetic type',
+    name: 'Warp',
+    blurb: 'Big words that glitch in, with a flat colour card flashing on some.',
+    previewAt: 13.3,
+  },
+  {
+    id: 'stomp',
+    group: 'Kinetic type',
+    name: 'Stomp',
+    blurb: 'Words slam into random spots at random angles; earlier ones fade small.',
+    previewAt: 13.3,
+  },
+  {
+    id: 'clippings',
+    group: 'Kinetic type',
+    name: 'Clippings',
+    blurb: 'A pale paper page with a marker box on the sung word.',
+    previewAt: 13.3,
+  },
+  {
+    id: 'collage',
+    group: 'Kinetic type',
+    name: 'Collage',
+    blurb: 'Mixed sizes: the sung word bold, the last one small above, some giant or boxed.',
+    previewAt: 13.3,
+  },
+  {
     id: 'poster',
     group: 'Kinetic type',
     name: 'Poster',
@@ -149,40 +189,28 @@ export const FONTS: { id: FontId; label: string; stack: string }[] = [
   },
 ]
 
-export type BackgroundId = 'black' | 'ocean' | 'dusk' | 'forest' | 'ember'
+export type BackgroundId =
+  'black' | 'gold' | 'rose' | 'violet' | 'cyan' | 'lime' | 'jade' | 'ember' | 'ocean' | 'mono'
 
 export const BACKGROUNDS: {
   id: BackgroundId
   label: string
-  css: string
+  /** The two colours that glow in from the edges. */
+  a: string
+  b: string
   /** Highlight colour that suits it. */
   highlight: string
 }[] = [
-  { id: 'black', label: 'Black', css: '#050505', highlight: '#e8577b' },
-  {
-    id: 'ocean',
-    label: 'Ocean',
-    css: 'radial-gradient(90% 80% at 100% 100%, #d9843f 0%, rgba(217,132,63,0) 62%), radial-gradient(110% 100% at 0% 0%, #2a78b5 0%, #0d3358 48%, #050b15 100%)',
-    highlight: '#f0a35a',
-  },
-  {
-    id: 'dusk',
-    label: 'Dusk',
-    css: 'radial-gradient(90% 80% at 100% 100%, #e0527f 0%, rgba(224,82,127,0) 62%), radial-gradient(110% 100% at 0% 0%, #6a2a8c 0%, #2c1049 52%, #0c0616 100%)',
-    highlight: '#ff6f9e',
-  },
-  {
-    id: 'forest',
-    label: 'Forest',
-    css: 'radial-gradient(90% 80% at 100% 100%, #d8c24a 0%, rgba(216,194,74,0) 62%), radial-gradient(110% 100% at 0% 0%, #1f9a78 0%, #0c4a3e 50%, #04130f 100%)',
-    highlight: '#e9d95f',
-  },
-  {
-    id: 'ember',
-    label: 'Ember',
-    css: 'radial-gradient(90% 80% at 100% 100%, #f08b3a 0%, rgba(240,139,58,0) 62%), radial-gradient(110% 100% at 0% 0%, #b8323f 0%, #571426 52%, #14060a 100%)',
-    highlight: '#ffb067',
-  },
+  { id: 'black', label: 'Black', a: 'transparent', b: 'transparent', highlight: '#e8577b' },
+  { id: 'gold', label: 'Gold', a: '#ffb857', b: '#c69354', highlight: '#ffb857' },
+  { id: 'rose', label: 'Rose', a: '#ff54ca', b: '#8fc9c4', highlight: '#ff54ca' },
+  { id: 'violet', label: 'Violet', a: '#bf7aff', b: '#c2b57a', highlight: '#bf7aff' },
+  { id: 'cyan', label: 'Cyan', a: '#52dcff', b: '#f298cc', highlight: '#52dcff' },
+  { id: 'lime', label: 'Lime', a: '#b9f857', b: '#9b9ff2', highlight: '#b9f857' },
+  { id: 'jade', label: 'Jade', a: '#2fe3a0', b: '#e58be0', highlight: '#2fe3a0' },
+  { id: 'ember', label: 'Ember', a: '#ff6a3d', b: '#ffb067', highlight: '#ff8a5c' },
+  { id: 'ocean', label: 'Ocean', a: '#4aa8ff', b: '#d9843f', highlight: '#7fabff' },
+  { id: 'mono', label: 'Mono', a: '#d5dbe8', b: '#6b7280', highlight: '#ffffff' },
 ]
 
 export interface MusicPrefs {

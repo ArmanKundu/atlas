@@ -94,19 +94,6 @@
   gap: 0.3em;
   transition: opacity 400ms ease;
 }
-/* When a message is pushed up it smears vertically for a moment, then is sharp again. */
-.mx-msg[data-age='1'] .mx-arrive:not([data-now]) {
-  animation: mx-smear-1 520ms linear both;
-}
-.mx-msg[data-age='2'] .mx-arrive:not([data-now]) {
-  animation: mx-smear-2 520ms linear both;
-}
-.mx-msg[data-age='3'] .mx-arrive:not([data-now]) {
-  animation: mx-smear-3 520ms linear both;
-}
-.mx-msg[data-age='4'] .mx-arrive:not([data-now]) {
-  animation: mx-smear-4 520ms linear both;
-}
 .mx-defs {
   position: absolute;
   pointer-events: none;
@@ -125,7 +112,7 @@
   transform-origin: 0 100%;
 }
 .mx-arrive[data-now] {
-  animation: mx-arrive 640ms linear both;
+  animation: mx-pop 300ms var(--ease-quiet) both;
 }
 .mx-msg[data-side='me'] {
   align-items: flex-end;
@@ -178,8 +165,67 @@
   animation: mx-ring 760ms ease-out both;
 }
 .mx-newword {
-  animation: mx-word 360ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
   display: inline-block;
+}
+/* Typing is stepping on a cloud: each letter sinks under its weight, then rises with a pop. */
+.mx-step {
+  display: inline-block;
+  transform-origin: 50% 100%;
+  animation: mx-step 520ms cubic-bezier(0.3, 1.2, 0.4, 1) both;
+}
+@keyframes mx-step {
+  0% {
+    opacity: 0;
+    transform: translateY(0.1em) scale(1.25, 0.6);
+  }
+  28% {
+    opacity: 1;
+    transform: translateY(0.16em) scale(1.14, 0.78);
+  }
+  62% {
+    transform: translateY(-0.2em) scale(0.92, 1.2);
+  }
+  82% {
+    transform: translateY(0.03em) scale(1.03, 0.97);
+  }
+  100% {
+    transform: none;
+  }
+}
+/* The bubble itself sinks a little with every word, like a cushion, then springs back. */
+.mx-bubble[data-step='0'] {
+  animation: mx-cloud-a 460ms cubic-bezier(0.3, 1.3, 0.4, 1);
+}
+.mx-bubble[data-step='1'] {
+  animation: mx-cloud-b 460ms cubic-bezier(0.3, 1.3, 0.4, 1);
+}
+@keyframes mx-cloud-a {
+  0% {
+    transform: scale(1.02, 1);
+  }
+  30% {
+    transform: translateY(0.07em) scale(1.03, 0.93);
+  }
+  65% {
+    transform: translateY(-0.05em) scale(0.99, 1.05);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes mx-cloud-b {
+  0% {
+    transform: scale(1.02, 1);
+  }
+  30% {
+    transform: translateY(0.07em) scale(1.03, 0.93);
+  }
+  65% {
+    transform: translateY(-0.05em) scale(0.99, 1.05);
+  }
+  100% {
+    transform: none;
+  }
 }
 .mx-card {
   width: min(82%, 28em);
@@ -853,9 +899,7 @@
 }
 .mx-fisheye-word {
   display: block;
-  font-family:
-    'Cooper Black', 'Cooper Std Black', 'Bookman Old Style', 'Rockwell Extra Bold', Georgia, serif;
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: -0.04em;
   line-height: 1.02;
   color: color-mix(in srgb, var(--hl) 62%, var(--sec));
@@ -913,4 +957,245 @@
 .mx-stack-glyph {
   margin-left: 0.2em;
   font-size: 0.6em;
+}
+
+/* Blob vignette: a dark heart with the highlight colour bleeding in from the edges (from the references). */
+.mx-blobs {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 62% 46% at 50% 52%,
+      rgba(0, 0, 0, 0.92) 0%,
+      rgba(0, 0, 0, 0.7) 55%,
+      transparent 100%
+    ),
+    radial-gradient(ellipse 40% 34% at 18% 30%, rgba(0, 0, 0, 0.55), transparent 100%),
+    radial-gradient(ellipse 36% 30% at 84% 74%, rgba(0, 0, 0, 0.5), transparent 100%),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--hl) 55%, transparent),
+      color-mix(in srgb, var(--sec) 45%, transparent)
+    );
+  background-size:
+    130% 130%,
+    100% 100%,
+    100% 100%,
+    100% 100%;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--edge-a) 60%, transparent),
+    inset 0 0 2.4em color-mix(in srgb, var(--edge-a) 45%, transparent);
+  animation: mx-blob-drift 16s ease-in-out infinite alternate;
+  transition: background-color 600ms ease;
+}
+@keyframes mx-blob-drift {
+  from {
+    background-position:
+      0% 30%,
+      0 0,
+      0 0,
+      0 0;
+  }
+  to {
+    background-position:
+      100% 70%,
+      0 0,
+      0 0,
+      0 0;
+  }
+}
+.mx-video ~ .mx-blobs {
+  display: none;
+}
+/* Fisheye: echo copies trail up from the new word as it lands, and the baseline bows like a lens */
+.mx-fisheye-word[data-on] {
+  position: relative;
+  animation: mx-lens-land 520ms cubic-bezier(0.2, 1, 0.3, 1) both;
+}
+.mx-fisheye-echo {
+  position: absolute;
+  inset: 0;
+  color: var(--hl);
+  pointer-events: none;
+  animation: mx-echo 520ms ease-out both;
+}
+@keyframes mx-echo {
+  from {
+    opacity: 0.55;
+    transform: translateY(-0.5em) scale(1.1, 1.35);
+    filter: blur(0.04em);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(0) scale(1);
+    filter: none;
+  }
+}
+@keyframes mx-lens-land {
+  from {
+    transform: translateY(0.6em) scale(0.8, 1.25);
+    opacity: 0;
+  }
+}
+/* Stack as neon: newest heavy at the bottom in the highlight, older ones above in the secondary */
+.mx-stack-word {
+  text-shadow: 0 0 0.35em color-mix(in srgb, currentColor 35%, transparent);
+  transition:
+    font-size 300ms ease,
+    opacity 300ms ease;
+}
+
+/* Iris */
+.mx-iris {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mx-iris-ring {
+  position: absolute;
+  width: 7em;
+  height: 4.2em;
+  border: 1px solid color-mix(in srgb, var(--lyric) 40%, transparent);
+  border-radius: 50%;
+  transform: rotate(-14deg);
+  animation: mx-iris-in 500ms ease-out both;
+}
+.mx-iris-orbit {
+  position: absolute;
+  font-size: 0.5em;
+  font-weight: 800;
+  opacity: 0.75;
+  transform: rotate(-14deg) translate(calc(cos(var(--a)) * 6.2em), calc(sin(var(--a)) * 3.6em))
+    rotate(calc(var(--a) + 90deg));
+  white-space: nowrap;
+  animation: mx-iris-in 500ms ease-out both;
+}
+.mx-iris-now {
+  position: relative;
+  font-size: 1.7em;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: var(--hl);
+  animation: mx-poster-slam 380ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+@keyframes mx-iris-in {
+  from {
+    opacity: 0;
+    transform: rotate(-14deg) scale(0.7);
+  }
+}
+
+/* Warp */
+.mx-warp {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mx-warp-word {
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  color: var(--lyric);
+  transform: rotate(var(--tilt));
+  animation: mx-warp-glitch 340ms steps(6) both;
+  white-space: nowrap;
+}
+.mx-warp-word[data-card] {
+  background: var(--hl);
+  color: #0b0b0b;
+  padding: 0.55em 1.3em;
+  border-radius: 0.08em;
+}
+@keyframes mx-warp-glitch {
+  0% {
+    opacity: 0;
+    transform: translateX(-0.15em) scaleX(1.3) skewX(18deg);
+  }
+  40% {
+    opacity: 1;
+    transform: translateX(0.08em) scaleX(0.9);
+  }
+  100% {
+    transform: rotate(var(--tilt));
+  }
+}
+
+/* Stomp */
+.mx-stomp {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mx-stomp-word {
+  position: absolute;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: var(--sec);
+  transform: translate(var(--x), var(--y)) rotate(var(--tilt));
+  white-space: nowrap;
+}
+.mx-stomp-word[data-now] {
+  color: var(--hl);
+  animation: mx-stomp-hit 300ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+@keyframes mx-stomp-hit {
+  from {
+    opacity: 0;
+    transform: translate(var(--x), var(--y)) rotate(var(--tilt)) scale(1.9);
+  }
+}
+/* Clippings: paper */
+.mx-clip {
+  background: #f1eef2;
+  color: #2a2630;
+}
+.mx-clip .mx-hl-word[data-live] {
+  background: var(--hl);
+  color: #111;
+}
+
+/* Collage */
+.mx-collage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1em;
+}
+.mx-collage-prev {
+  font-size: 0.55em;
+  font-weight: 800;
+  color: var(--sec);
+  opacity: 0.85;
+}
+.mx-collage-word {
+  display: block;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: var(--hl);
+  white-space: nowrap;
+  transform: translateX(var(--shift)) rotate(var(--tilt));
+  animation: mx-collage-in 340ms cubic-bezier(0.25, 1.5, 0.4, 1) both;
+}
+.mx-collage-word[data-kind='giant'] {
+  color: var(--lyric);
+  font-weight: 900;
+}
+.mx-collage-word[data-kind='box'] {
+  background: var(--lyric);
+  color: var(--hl);
+  padding: 0.02em 0.22em;
+  border-radius: 0.08em;
+}
+.mx-collage-glyph {
+  margin-left: 0.14em;
+  font-size: 0.5em;
+}
+@keyframes mx-collage-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--shift)) translateY(0.5em) rotate(var(--tilt)) scale(0.8);
+    filter: blur(0.08em);
+  }
 }

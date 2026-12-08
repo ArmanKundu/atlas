@@ -17,6 +17,11 @@ import {
   ReelStyle,
   ScriptStyle,
   StackStyle,
+  IrisStyle,
+  WarpStyle,
+  StompStyle,
+  ClippingsStyle,
+  CollageStyle,
 } from './styles-more'
 import { GlowEdge } from './GlowEdge'
 import { pulseAt } from './pulse'
@@ -35,6 +40,11 @@ const RENDERERS: Record<StyleId, (props: StyleProps) => React.JSX.Element | null
   poster: PosterStyle,
   fisheye: FisheyeStyle,
   stack: StackStyle,
+  iris: IrisStyle,
+  warp: WarpStyle,
+  stomp: StompStyle,
+  clippings: ClippingsStyle,
+  collage: CollageStyle,
 }
 
 /**
@@ -92,6 +102,8 @@ export function Stage({
     '--hl': palette?.hl ?? prefs.highlight,
     '--sec': palette?.sec ?? prefs.secondary,
     '--font': font?.stack,
+    '--edge-a': background?.a ?? 'transparent',
+    '--edge-b': background?.b ?? 'transparent',
     fontSize: `${(height / 8.5) * prefs.size}px`,
   } as CSSProperties
 
@@ -99,8 +111,9 @@ export function Stage({
     <div ref={ref} className={`mx-stage ${className ?? ''}`} style={vars}>
       <div
         className={`mx-bg ${prefs.background === 'black' ? '' : 'mx-bg-live'}`}
-        style={{ background: background?.css }}
+        style={{ background: '#050505' }}
       />
+      {videoFile || video ? null : <div className="mx-blobs" />}
       {videoFile ? (
         <video className="mx-video" src={videoFile} autoPlay muted loop playsInline />
       ) : video ? (

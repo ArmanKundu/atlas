@@ -143,13 +143,31 @@ function Message({
         </div>
       ) : (
         <div className="mx-arrive" data-now={isNow || undefined}>
-          <div className="mx-bubble" data-tail={tail || undefined} data-now={isNow || undefined}>
-            {words.map((word, w) => (
-              <span key={w} className={isNow && w === words.length - 1 ? 'mx-newword' : undefined}>
-                {word.text}
-                {w < words.length - 1 ? ' ' : ''}
-              </span>
-            ))}
+          <div
+            className="mx-bubble"
+            data-tail={tail || undefined}
+            data-now={isNow || undefined}
+            data-step={isNow ? words.length % 2 : undefined}
+          >
+            {words.map((word, w) => {
+              const fresh = isNow && w === words.length - 1
+              return (
+                <span key={w} className={fresh ? 'mx-newword' : undefined}>
+                  {fresh
+                    ? [...word.text].map((ch, c) => (
+                        <span
+                          key={c}
+                          className="mx-step"
+                          style={{ animationDelay: `${c * 38}ms` } as CSSProperties}
+                        >
+                          {ch}
+                        </span>
+                      ))
+                    : word.text}
+                  {w < words.length - 1 ? ' ' : ''}
+                </span>
+              )
+            })}
           </div>
         </div>
       )}
