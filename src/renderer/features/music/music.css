@@ -929,7 +929,7 @@
     opacity 360ms ease,
     transform 460ms cubic-bezier(0.25, 1.1, 0.4, 1);
 }
-.mx-fisheye-word[data-on] {
+.mx-fisheye-word[data-tier='now'] {
   color: var(--hl);
   text-shadow: 0 0.03em 0 rgba(0, 0, 0, 0.22);
 }
@@ -1029,7 +1029,7 @@
   display: none;
 }
 /* Fisheye: echo copies trail up from the new word as it lands, and the baseline bows like a lens */
-.mx-fisheye-word[data-on] {
+.mx-fisheye-word[data-tier='now'] {
   position: relative;
   animation: mx-lens-land 520ms cubic-bezier(0.2, 1, 0.3, 1) both;
 }
