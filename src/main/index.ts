@@ -39,6 +39,8 @@ import { PhoneCompanion } from './companion'
 import { importPaths } from './library'
 import { FolderLinks } from './folder-links'
 import { registerFolderHandlers } from './ipc/handlers/folders'
+import { registerMusicHandlers } from './ipc/handlers/music'
+import { setKeepAwake } from './music'
 import { registerLogbookHandlers } from './ipc/handlers/logbook'
 import { BoardRunner } from './board'
 import { localModels } from './ai/local-model'
@@ -54,6 +56,8 @@ import {
 import { Updater } from './updater'
 import { createMainWindow, printRouteToPdf } from './window'
 import { ScreenBuddy } from './buddy'
+import { CaptureWindows } from './capture-windows'
+import { MusicGlow } from './music-glow'
 import { LessonThumbs } from './lesson-thumbs'
 import { OcrQueue } from './ocr'
 import { VideoExporter } from './video-export'
@@ -170,6 +174,8 @@ async function main(): Promise<void> {
       return current && typeof rel === 'string' ? join(profiles.filesDir(current.id), rel) : null
     },
   })
+  registerMusicHandlers({ registry })
+  app.on('will-quit', () => setKeepAwake(false))
   registerLogbookHandlers({
     registry,
     profiles,
@@ -200,6 +206,7 @@ async function main(): Promise<void> {
         broadcast(windows(), 'profile:changed', { activeId })
       },
       libraryChanged: (sourceId) => broadcast(windows(), 'library:changed', { sourceId }),
+      dataChanged: (keys) => broadcast(windows(), 'data:changed', { keys }),
     },
     printRoute: (hash) => printRouteToPdf({ devServerUrl, hash }),
     // `shared` is created further down; this only runs later, when an exam is exported.
@@ -223,9 +230,10 @@ async function main(): Promise<void> {
     broadcast(windows(), 'compass:changed', { at: Date.now() })
     compass.announce()
   })
-  new Reminders(profiles, log, (from, to) =>
+  const reminders = new Reminders(profiles, log, (from, to) =>
     lessonEvents(compass.lessons().lessons, from, to),
-  ).start()
+  )
+  reminders.start()
   compass.start()
   registry.handle('compass:status', () => compass.status())
   registry.handle('compass:connect', ({ baseUrl }) =>
@@ -482,7 +490,41 @@ async function main(): Promise<void> {
     app.focus({ steal: true })
     if (hash) void window.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`)
   }
-  const buddy = new ScreenBuddy({ devServerUrl, log, openMain: showMain })
+  reminders.openMain = showMain
+  const buddy = new ScreenBuddy({
+    devServerUrl,
+    log,
+    openMain: showMain,
+    extraMenu: () => capture.menuItems(),
+  })
+  // Quick capture (a global shortcut), stickies and the timer pill: small floating windows that
+  // keep working with Atlas's own window closed.
+  const capture = new CaptureWindows({
+    devServerUrl,
+    log,
+    profiles,
+    openMain: showMain,
+    setTrayTitle: (text) => buddy.setTrayTitle(text),
+  })
+  const musicGlow = new MusicGlow({ devServerUrl })
+  registry.handle('music:glow', (config) => musicGlow.set(config))
+  app.on('will-quit', () => musicGlow.close())
+  registry.handle('capture:show', () => capture.showCapture())
+  registry.handle('capture:hide', () => capture.hideCapture())
+  registry.handle('float:resize', ({ kind, width, height }) => capture.resize(kind, width, height))
+  registry.handle('capture:status', () => capture.status())
+  registry.handle('capture:setShortcut', ({ accelerator }) => ({
+    registered: capture.setShortcut(accelerator),
+  }))
+  registry.handle('capture:sticky', ({ tag, open }) =>
+    open ? capture.openSticky(tag) : capture.closeSticky(tag),
+  )
+  registry.handle('pill:set', ({ open }) => capture.setPill(open))
+  if (!testUserData) capture.start()
+  eventTaps.add((event) => {
+    if (event === 'profile:changed' && !testUserData) capture.apply()
+  })
+  app.on('will-quit', () => capture.stop())
   registry.handle('buddy:hide', () => buddy.hide())
   registry.handle('buddy:interactive', ({ on }) => buddy.setInteractive(on))
   registry.handle('buddy:focus', () => buddy.focus())

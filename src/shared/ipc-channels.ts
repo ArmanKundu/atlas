@@ -26,6 +26,8 @@ export const IPC_EVENTS = [
   'explainer:exportProgress',
   'buddy:invoked',
   'buddy:escape',
+  'data:changed',
+  'capture:shown',
 ] as const
 
 export type IpcEvent = (typeof IPC_EVENTS)[number]

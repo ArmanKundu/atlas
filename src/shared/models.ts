@@ -144,6 +144,39 @@ export const StudySessionInput = z.object({
   summary: optText(2000),
 })
 
+export const SubtaskSchema = z.object({
+  text: text(300).min(1),
+  done: z.boolean().default(false),
+})
+
+/** A quick-capture card: a rough note sorted into homework, tuition, an exam or something else. */
+export const CaptureInput = z.object({
+  /** What was typed, kept so "clean up" and "sort again" can start from the original. */
+  rawText: text(8000).default(''),
+  title: text(300).min(1),
+  bodyMd: optText(20_000),
+  /** A tag id from the student's tag list (homework, tuition, exam, other, or their own). */
+  tag: text(40).default('other'),
+  subjectId: refId,
+  /** Due date: noon of the day when `allDay`, else the exact time. */
+  dueAt: ts.nullable().default(null),
+  allDay: z.boolean().default(true),
+  done: z.boolean().default(false),
+  doneAt: ts.nullable().default(null),
+  /** On the planner: the to-do (and all-day event) made for it, so switching off removes them. */
+  onPlanner: z.boolean().default(false),
+  todoId: refId,
+  eventId: refId,
+  /** Shown on the pinned sticky for its tag. */
+  pinned: z.boolean().default(true),
+  subtasks: z.array(SubtaskSchema).max(30).default([]),
+  archived: z.boolean().default(false),
+  source: z.enum(['hotkey', 'app', 'chat', 'voice', 'photo', 'sticky']).default('app'),
+  /** True when the AI sorted it (false for the offline fallback or a hand-made card). */
+  ai: z.boolean().default(false),
+  sort: optInt,
+})
+
 export const CalendarEventInput = z.object({
   source: z
     .enum(['compass_ical', 'compass_adapter', 'manual', 'planner', 'other_ical'])
@@ -411,6 +444,7 @@ export const ENTITIES = {
   papers: { table: 'papers', input: PaperInput, create: true },
   annotations: { table: 'annotations', input: AnnotationInput, create: true },
   lessons: { table: 'lessons', input: LessonInput, create: true },
+  captures: { table: 'captures', input: CaptureInput, create: true },
 } as const
 
 export type EntityName = keyof typeof ENTITIES
@@ -436,6 +470,7 @@ export type Mistake = EntityRow<'mistakes'>
 export type Paper = EntityRow<'papers'>
 export type Annotation = EntityRow<'annotations'>
 export type LessonRow = EntityRow<'lessons'>
+export type Capture = EntityRow<'captures'>
 
 /** A source row as stored: the editable fields plus what the import pipeline recorded. */
 export type Source = EntityRow<'sources'> & {

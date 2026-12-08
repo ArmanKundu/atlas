@@ -7,6 +7,7 @@ import { Onboarding } from '@/features/session/Onboarding'
 import { ProfileGate } from '@/features/session/ProfileGate'
 import { TimerProvider } from '@/features/timer/TimerProvider'
 import { AppStateProvider, useAppState } from '@/lib/app-state'
+import { CaptureRoute } from '@/routes/Capture'
 import { DesignSystem } from '@/routes/DesignSystem'
 import { Exam } from '@/routes/Exam'
 import { Explain } from '@/routes/Explain'
@@ -14,6 +15,7 @@ import { Recorder } from '@/features/explainer/Recorder'
 import { Thumb } from '@/features/explainer/Thumb'
 import { ExamBuilder } from '@/routes/ExamBuilder'
 import { PaperWorkspace } from '@/routes/PaperWorkspace'
+import { MusicRoute } from '@/routes/Music'
 import { Planner } from '@/routes/Planner'
 import { Questions } from '@/routes/Questions'
 import { PrintExam } from '@/routes/PrintExam'
@@ -40,6 +42,10 @@ import {
 import { Viewer } from '@/routes/Viewer'
 import { AppShell } from './AppShell'
 import { BuddyApp } from '@/features/buddy/BuddyApp'
+import { CaptureApp } from '@/features/capture/CaptureApp'
+import { GlowApp } from '@/features/music/GlowApp'
+import { PillApp } from '@/features/capture/PillApp'
+import { StickyApp } from '@/features/capture/StickyApp'
 
 /** /assistant?ask=… is now the home chat, with the same question. */
 function ToHome() {
@@ -104,6 +110,8 @@ const router = createHashRouter([
       ].map((path) => ({ path, element: <Navigate to="/study" replace /> })),
       { path: 'results', element: <ResultsRoute />, handle: { crumb: 'Results' } },
       { path: 'timer', element: <TimerRoute />, handle: { crumb: 'Timer' } },
+      { path: 'music', element: <MusicRoute />, handle: { crumb: 'Music' } },
+      { path: 'capture', element: <CaptureRoute />, handle: { crumb: 'Capture' } },
       { path: 'exam-builder', element: <ExamBuilder />, handle: { crumb: 'Exam builder' } },
       { path: 'settings', element: <Settings />, handle: { crumb: 'Settings' } },
       { path: 'design', element: <DesignSystem />, handle: { crumb: 'Design system' } },
@@ -115,12 +123,28 @@ const router = createHashRouter([
 /** The screen helper's see-through window has its own tiny router (its links and Markdown need one). */
 const buddyRouter = createHashRouter([{ path: '*', element: <BuddyApp /> }])
 const isBuddy = window.location.hash.startsWith('#/buddy')
+/** Quick capture, stickies and the timer pill are small floating windows (see main/capture-windows). */
+const floatMatch = /^#\/(capture|sticky|pill|glow)(?:\/(.*))?$/.exec(window.location.hash)
+const floatKind = floatMatch?.[1] ?? null
+const floatArg = floatMatch?.[2] ? decodeURIComponent(floatMatch[2]) : ''
 
 /** Chooses what to show: the profile picker, first-run setup, or the app itself. */
 function Session() {
   const { meta } = useAppState()
   // The helper works whenever a profile is open in Atlas; it never shows the profile picker.
   if (isBuddy) return <RouterProvider router={buddyRouter} />
+  if (floatKind) {
+    // These windows only work with a profile open; they never show the profile picker.
+    if (!meta?.onboardingDone) return null
+    if (floatKind === 'glow') return <GlowApp config={floatArg} />
+    if (floatKind === 'capture') return <CaptureApp />
+    if (floatKind === 'sticky') return <StickyApp tag={floatArg || 'homework'} />
+    return (
+      <TimerProvider>
+        <PillApp />
+      </TimerProvider>
+    )
+  }
   if (!meta) return <ProfileGate />
   if (!meta.onboardingDone) return <Onboarding />
   return (

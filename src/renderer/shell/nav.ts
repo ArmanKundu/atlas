@@ -12,8 +12,10 @@ import {
   Library,
   School,
   MessageCircle,
+  Music,
   Settings,
   ShieldCheck,
+  StickyNote,
   Timer,
   TrendingUp,
   Users,
@@ -137,6 +139,12 @@ const NAV_TOOLSET: NavItem[] = [
     keywords: ['grades', 'marks', 'sac', 'scores', 'what if', 'study score', 'goal', 'tracker'],
   },
   {
+    to: '/capture',
+    label: 'Capture',
+    icon: StickyNote,
+    keywords: ['notes', 'sticky', 'stickies', 'homework', 'to do', 'todo', 'quick note'],
+  },
+  {
     to: '/tasks',
     label: 'Tasks',
     icon: ListTodo,
@@ -147,6 +155,12 @@ const NAV_TOOLSET: NavItem[] = [
     label: 'Timer',
     icon: Timer,
     keywords: ['focus', 'pomodoro', 'stopwatch', 'stats'],
+  },
+  {
+    to: '/music',
+    label: 'Music',
+    icon: Music,
+    keywords: ['lyrics', 'spotify', 'apple music', 'song', 'screensaver', 'verci', 'lumn', 'glow'],
   },
 ]
 
@@ -181,6 +195,7 @@ export const NAV_PRIMARY: NavItem[] = [
   NAV_STUDY,
   byPath('/exam'),
   byPath('/shared'),
+  byPath('/music'),
 ]
 
 /** The Study hub's groups, in order. */

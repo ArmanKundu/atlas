@@ -9,6 +9,7 @@ import {
   SOURCE_COLS_V8,
   EVENT_COLS_V9,
   CHAT_MESSAGE_COLS_V9,
+  CAPTURES_V10,
   LESSONS_V4,
   PAPERS_V3,
   QUESTION_COLS_V3,
@@ -116,6 +117,11 @@ CREATE INDEX idx_calendar_events_series_id ON calendar_events (series_id);
 ${Object.entries(CHAT_MESSAGE_COLS_V9)
   .map(([name, type]) => `ALTER TABLE chat_messages ADD COLUMN ${columnDdl(name, type)};`)
   .join('\n')}`,
+  },
+  {
+    version: 10,
+    name: 'quick capture cards',
+    sql: buildDdl({ captures: CAPTURES_V10 }),
   },
 ]
 

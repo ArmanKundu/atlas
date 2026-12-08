@@ -333,6 +333,44 @@ export function Planner() {
               )
             })}
           </div>
+          {weekEvents.some((e) => e.allDay) ? (
+            // All-day items (homework due, exams from Capture) sit above the hours, not on them.
+            <div className="grid grid-cols-[56px_repeat(7,minmax(96px,1fr))] border-b border-line">
+              <span className="pt-1.5 pr-2 text-right text-2xs text-ink-3">all day</span>
+              {days.map((day) => {
+                const from = new Date(day).setHours(0, 0, 0, 0)
+                return (
+                  <div
+                    key={day.getTime()}
+                    className="flex flex-col gap-0.5 border-l border-line p-0.5"
+                  >
+                    {weekEvents
+                      .filter((e) => e.allDay && e.startsAt >= from && e.startsAt < from + DAY)
+                      .map((event) => {
+                        const colour = colourOf(event)
+                        return (
+                          <button
+                            key={event.key}
+                            type="button"
+                            onClick={() => setSelectedKey(event.key)}
+                            style={{
+                              background: `color-mix(in srgb, ${colour} 22%, var(--atlas-surface))`,
+                              color: `color-mix(in srgb, ${colour} 70%, var(--atlas-ink))`,
+                            }}
+                            className={cn(
+                              'truncate rounded-md px-2 py-0.5 text-left text-2xs font-semibold hover:brightness-[0.97]',
+                              event.done && 'line-through opacity-55',
+                            )}
+                          >
+                            {event.title}
+                          </button>
+                        )
+                      })}
+                  </div>
+                )
+              })}
+            </div>
+          ) : null}
           <div className="grid grid-cols-[56px_repeat(7,minmax(96px,1fr))]">
             <div>
               {Array.from({ length: HOUR_END - HOUR_START }, (_, i) => (
@@ -394,7 +432,7 @@ export function Planner() {
                     </div>
                   ) : null}
                   {weekEvents
-                    .filter((e) => e.startsAt < dayEnd && e.endsAt > dayStart)
+                    .filter((e) => !e.allDay && e.startsAt < dayEnd && e.endsAt > dayStart)
                     .map((event) => {
                       const top =
                         ((Math.max(event.startsAt, dayStart) - dayStart) / 3_600_000) * HOUR_PX

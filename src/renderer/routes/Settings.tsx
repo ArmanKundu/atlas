@@ -35,6 +35,8 @@ import {
   type MascotColour,
 } from '@/mascot/options'
 
+import { CaptureSettings } from '@/features/capture/CaptureSettings'
+
 const TABS = [
   'profile',
   'subjects',
@@ -43,6 +45,7 @@ const TABS = [
   'folders',
   'phone',
   'helper',
+  'capture',
   'backups',
   'appearance',
   'about',
@@ -56,6 +59,7 @@ const TAB_LABELS: Record<Tab, string> = {
   folders: 'Linked folders',
   phone: 'Phone and iPad',
   helper: 'Screen helper',
+  capture: 'Capture and stickies',
   backups: 'Backups and export',
   appearance: 'Appearance',
   about: 'About',
@@ -756,6 +760,7 @@ export function Settings() {
           ) : null}
           {tab === 'phone' ? <PhoneTab /> : null}
           {tab === 'helper' ? <HelperSettings /> : null}
+          {tab === 'capture' ? <CaptureSettings /> : null}
           {tab === 'backups' ? <BackupsTab /> : null}
           {tab === 'appearance' ? <AppearanceTab /> : null}
           {tab === 'about' ? <AboutTab /> : null}

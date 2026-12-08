@@ -45,14 +45,16 @@ describe('buildCsp', () => {
     expect(csp).toContain("script-src 'self'")
     expect(csp).toContain("connect-src 'self'")
     expect(csp).not.toMatch(/script-src[^;]*unsafe/)
-    expect(csp).not.toMatch(/https?:|wss?:/)
+    // The one outside host is YouTube's privacy-enhanced player, for the optional music backdrop.
+    expect(csp.replace('https://www.youtube-nocookie.com', '')).not.toMatch(/https?:|wss?:/)
+    expect(csp).toContain('frame-src https://www.youtube-nocookie.com')
   })
 
   it('adds only the dev server origin in development', () => {
     const csp = buildCsp({ devServerUrl: 'http://localhost:5173/' })
     expect(csp).toContain('http://localhost:5173')
     expect(csp).toContain('ws://localhost:5173')
-    expect(csp).not.toContain('https:')
+    expect(csp.replace('https://www.youtube-nocookie.com', '')).not.toContain('https:')
   })
 })
 

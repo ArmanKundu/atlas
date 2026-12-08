@@ -1,3 +1,4 @@
+import { cleanSystemPrompt, sortSystemPrompt } from '@shared/captures'
 import { EXAM_STYLE, NOTES_STYLE, SOLUTION_STYLE } from '@shared/house-style'
 import { HOUSE_RULES } from './agents'
 
@@ -27,6 +28,8 @@ export type CompleteTask =
   | 'typeset'
   | 'library_answer'
   | 'digest'
+  | 'capture_sort'
+  | 'capture_clean'
 
 /** System prompts for one-shot jobs. Each states the exact output format the app parses. */
 export const TASK_PROMPTS: Record<CompleteTask, string> = {
@@ -222,6 +225,8 @@ One to three bullet points (mastered entries, fewer slips lately), or "Not enoug
 Three to five numbered actions, each one concrete (which entries to reattempt, which idea to relearn, which habit to change).`,
 
   title: `Write a title of at most six words for a conversation that starts with the message below. Output only the title, with no quotes and no full stop.`,
+  capture_sort: sortSystemPrompt(),
+  capture_clean: cleanSystemPrompt(),
 }
 
 /** Pulls the first JSON array or object out of model output, tolerating a code fence. */

@@ -1551,3 +1551,89 @@
     break-inside: avoid;
   }
 }
+
+/* ---------- Floating windows: quick capture, stickies, timer pill ---------- */
+
+/* These windows are see-through: on a Mac the system's frosted material shows through the glass. */
+html.atlas-float,
+html.atlas-float body,
+html.atlas-float #root {
+  background: transparent;
+  overflow: hidden;
+}
+html.atlas-float body {
+  user-select: none;
+}
+html.atlas-float input,
+html.atlas-float textarea {
+  user-select: text;
+}
+.drag {
+  -webkit-app-region: drag;
+}
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/*
+ * The glass: a light tint over the system material, a bright top edge like a lit rim, and a thin
+ * inner line. --glass is the tint strength (0 to 1); 1 is nearly solid. --tint is an optional
+ * colour (a sticky takes its tag's colour).
+ */
+.float-glass {
+  --glass: 0.4;
+  color: var(--atlas-ink);
+  border-radius: 10px;
+  background:
+    linear-gradient(
+      180deg,
+      light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.1)) 0%,
+      transparent 38%
+    ),
+    linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--tint, transparent) 16%, transparent),
+      color-mix(in srgb, var(--tint, transparent) 7%, transparent)
+    ),
+    color-mix(
+      in srgb,
+      light-dark(rgb(255 255 255), rgb(30 30 34)) calc(var(--glass) * 100%),
+      transparent
+    );
+  box-shadow:
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.2)),
+    inset 0 0 0 1px light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.1)),
+    inset 0 -1px 0 light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.3));
+}
+.float-glass ::placeholder {
+  color: color-mix(in srgb, var(--atlas-ink) 38%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .float-rise {
+    animation: float-rise 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+  }
+}
+@keyframes float-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+.sort-shimmer {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.18)),
+    transparent
+  );
+  background-size: 200% 100%;
+  animation: sort-shimmer 1.2s linear infinite;
+}
+@keyframes sort-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}

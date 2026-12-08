@@ -1244,6 +1244,44 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
   screenshot for others, an admin dashboard) is deferred. The free tier is nearly full, and the
   user wants the library private for now. Everything stays on this Mac.
 
+## D-089 Capture: a quick-note card, stickies and a floating timer that work outside Atlas (2026-12-07)
+
+Replaces macOS Stickies. Built while the user was at tuition; everything is unreleased and uncommitted.
+
+- **Capture card**: a global shortcut (default Control+Alt+N (Alt+Space was already taken on the test Mac), changeable in Settings → Capture) opens a
+  small frosted window over any app. Enter saves, Shift+Enter is a new line, ⌘↩ saves and opens
+  Atlas, Esc hides. A draft survives hiding. Atlas needs to be running (menu bar), so Settings has
+  "Start with my computer".
+- **Sorting**: the note is saved at once with an offline rule-based sort (`fallbackSort`), then a
+  small fast model refines it (Haiku, forced for the `capture_sort` / `capture_clean` tasks even if
+  the student picked another model, no student context, 45 s timeout). If the AI is signed out or
+  slow the note is still there. Tags: homework, tuition, exam, other; editable (names, colours,
+  extra tags).
+- **No auto-scheduling**: Atlas only records "homework due Saturday". It never picks study times.
+  Dates are day-first (Australian); a day with no time is stored at local noon as all-day.
+- **Planner**: per-tag "On planner" defaults (homework, exam, tuition). Each card also has a toggle
+  with undo. On = a `todos` row plus an all-day `calendarEvents` row linked by `todoId` / `eventId`;
+  off removes only those. The planner grid gained an all-day strip so these do not sit on the hours.
+- **Reminders** (main process, so they work with the window closed): evening before (18:00),
+  morning of (07:30), optional morning digest. Cards are archived instead of deleted, so removal is
+  undoable.
+- **Stickies**: per-tag frosted windows (Homework, Tuition, …) that stay on screen, remember their
+  position, and can optionally stop floating. Glass strength, tint, font and size are in settings.
+- **Timer**: state lives in settings (`timer.state`, timestamp-based) so the page, the floating pill
+  and the menu bar agree. The main process shows the countdown or elapsed time beside the menu
+  bar icon and notifies on focus completion and on first crossing the daily goal.
+- **Cross-window sync**: main broadcasts `data:changed {keys}` after db and settings writes; every
+  window turns it into the local change bus, so stickies and the pill refresh without polling.
+- **Chat**: the AI's student context now lists open and today's captured notes, so "what homework do
+  I have today?" is answered from them.
+- **Timer page (YPT-style)**: today's total against the daily goal, per-subject time, a 24 hour
+  timeline, day/week/month stats with change on the previous period, D-day countdowns from subject
+  exam dates, a note saved with each session, manual "Add time", switching subject mid-session
+  (closes the segment and carries on), a button to float the pill. Maths lives in
+  `src/shared/study-log.ts` (tested).
+- **Not verified visually**: Electron windows can't be driven from tests. See the manual checklist
+  in `docs/plan-2026-12-07-capture.md`.
+
 ## D-090 Contour booklets: four copies as tabs, flat week folders, add/update/delete by hand (2026-12-07)
 
 - **Why**: Arman gets each class booklet as four PDFs (blank, homework solutions, the tutor's
@@ -1339,3 +1377,44 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
   friend, "Report a mistake", more kinds (exam papers, other materials).
 - **Not verified in the app**: typecheck, lint and unit tests; the board functions were checked
   in the database. A friend's real run needs their signed-in app.
+
+## D-093 Music: live lyrics that follow Spotify and Apple Music (2026-12-08)
+
+- **What**: a Music place in the sidebar. It follows whatever is playing in Spotify or Apple Music
+  on a Mac and draws its lyrics full screen, lit word by word. Atlas never searches or plays songs.
+  Inspired by two paid apps (Verci, Lumn); rebuilt clean-room from their public pages, videos and
+  screenshots, nothing downloaded or decompiled. Plan and spec: `docs/plan-2026-12-08-music.md`.
+- **Now playing**: AppleScript from the main process (`src/main/music.ts`), once a second; the page
+  counts the position forward between reads and re-syncs on a jump over 0.25 s. No sign-in, no keys.
+  macOS asks once for Automation permission (`NSAppleEventsUsageDescription` added to the build).
+- **Lyrics**: LRCLIB (free, open) by title, artist, album and length, fetched in the main process
+  (the renderer CSP is unchanged), cached in memory. It only has line timing, so word timing is
+  estimated by syllable count (`src/shared/lyrics.ts`). Enhanced `.lrc` word times are read exactly.
+  No licensed word-level source, no scraping of Apple or Musixmatch.
+- **One timeline, many styles**: `parseLrc` -> lines of timed words; a style is a function of
+  (lyrics, time). Built so far: Visual (fisheye stack with word icons), Messages (bubbles, map
+  cards from a place list), Constellation, Ship. These four were checked against screenshots; the
+  rest of Verci's styles were only described, so they are not built yet.
+- **Per song nudge** resets on the next track. A built-in preview track (original words) lets every
+  style be watched with nothing playing.
+- **Not done / not verified**: the real Spotify/Music read has not been run in the app (no
+  Automation prompt tested), full screen and keep-awake were not tried by hand. Not built: Lumn's
+  edge glow and beat sync (needs a system-audio capture spike), the desktop overlay window, album
+  colour matching, more styles, lock-screen overlay (not possible from Electron).
+- **Update (same day, after trying it)**: Spotify showed "nothing playing" because the AppleScript
+  used `st` as a variable, a reserved word, so it never compiled; fixed, and a failed read now shows
+  its reason on the stage. Messages was rebuilt from the hero video (smeared streak arrival that
+  springs into a bubble with a ring, word pop, spring scroll with vertical smear, map card that
+  tilts when scrolled). The map card is now a real street map: OpenStreetMap tiles fetched in the
+  main process (`music:mapTile`, light use, generic User-Agent, cached; darkened on the page), with
+  a route, pin and a dot that travels as the line is sung. CARTO's free tiles now need a key, so
+  they are not used. Offline the card keeps a dark base with the route. Ship got a camera swing and
+  a hand-held tremble, inferred from a description since there is no Ship footage.
+- **Update 2 (Music)**: six more styles from the Verci/VoxelVerse videos and pages (Reel, Mosaic,
+  Follow Focus, Highlighter, Script, Poster), an edge glow (Lumn's idea, no audio capture: it
+  flashes on each word's start, or breathes, or holds), also as a see-through click-through window
+  over the whole screen (`src/main/music-glow.ts`, page `#/glow/...`), and an optional muted
+  backdrop: a picked video file, or a YouTube link in YouTube's privacy player. The last one is the
+  only outside host the renderer may load (`frame-src https://www.youtube-nocookie.com`, the CSP
+  test now allows exactly that). Not verified in the app: YouTube may refuse to play inside the
+  app's own origin; the glow window and the real Spotify read need a hand test.

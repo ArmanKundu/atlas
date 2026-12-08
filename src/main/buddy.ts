@@ -46,6 +46,8 @@ export class ScreenBuddy {
       devServerUrl?: string
       log: Logger
       openMain: (hash?: string) => void
+      /** More menu entries (quick capture, stickies, the timer pill) shown above "Open Atlas". */
+      extraMenu?: () => Electron.MenuItemConstructorOptions[]
     },
   ) {}
 
@@ -82,22 +84,40 @@ export class ScreenBuddy {
     this.tray.setToolTip('Atlas: ask about your screen')
     const mac = process.platform === 'darwin'
     const key = (k: BuddyShortcut) => shortcutLabel(BUDDY_SHORTCUTS[k], mac)
-    const menu = Menu.buildFromTemplate([
-      { label: `Ask about my screen    ${key('ask')}`, click: () => void this.invoke('ask') },
-      { label: `Ask out loud    ${key('voice')}`, click: () => void this.invoke('voice') },
-      { label: `Select an area    ${key('select')}`, click: () => void this.invoke('select') },
-      { label: `Explain my screen    ${key('explain')}`, click: () => void this.invoke('explain') },
-      { type: 'separator' },
-      { label: 'Open Atlas', click: () => this.deps.openMain() },
-      { label: 'Screen helper settings…', click: () => this.deps.openMain('/settings?tab=helper') },
-      { type: 'separator' },
-      { label: 'Quit Atlas', role: 'quit' },
-    ])
+    const buildMenu = (): Menu =>
+      Menu.buildFromTemplate([
+        ...(this.deps.extraMenu?.() ?? []),
+        { label: `Ask about my screen    ${key('ask')}`, click: () => void this.invoke('ask') },
+        { label: `Ask out loud    ${key('voice')}`, click: () => void this.invoke('voice') },
+        { label: `Select an area    ${key('select')}`, click: () => void this.invoke('select') },
+        {
+          label: `Explain my screen    ${key('explain')}`,
+          click: () => void this.invoke('explain'),
+        },
+        { type: 'separator' },
+        { label: 'Open Atlas', click: () => this.deps.openMain() },
+        {
+          label: 'Screen helper settings…',
+          click: () => this.deps.openMain('/settings?tab=helper'),
+        },
+        { type: 'separator' },
+        { label: 'Quit Atlas', role: 'quit' },
+      ])
     // Left click opens the panel straight away (what people expect from a menu bar buddy);
     // right click shows the menu.
     this.tray.on('click', () => void this.invoke('ask'))
-    this.tray.on('right-click', () => this.tray?.popUpContextMenu(menu))
-    if (!mac) this.tray.setContextMenu(menu)
+    // Rebuilt each time it opens, so stickies and the timer pill show their current state.
+    this.tray.on('right-click', () => this.tray?.popUpContextMenu(buildMenu()))
+    if (!mac) this.tray.setContextMenu(buildMenu())
+    if (this.trayTitle) this.tray.setTitle(this.trayTitle)
+  }
+
+  private trayTitle = ''
+
+  /** Text beside the menu bar icon (macOS), such as the running study timer. Empty clears it. */
+  setTrayTitle(text: string): void {
+    this.trayTitle = text
+    if (process.platform === 'darwin') this.tray?.setTitle(text)
   }
 
   private registerShortcuts(): void {

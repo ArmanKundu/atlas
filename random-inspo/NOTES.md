@@ -295,3 +295,29 @@ for difficulty in the HEAT colours, segmented switches for type and sitting, blu
 with counts, and a two-thumb range for "students on full marks". Results are quiet rows (reference,
 one-line snippet, flames, % full); the question opens in a dialog with the answer hidden until
 asked.
+
+## Capture, stickies and floating timer (2026-12-07)
+
+References: the status-pill image the user sent (mono tinted pill with a round icon, used for tag
+chips and due labels) and five screen clips (Stickies replacement, a floating focus-timer pill over
+other apps, the YPT study timer with per-subject timing). Taken from them: Apple-style frosted glass
+(vibrancy on macOS, acrylic on Windows), soft rim light, a pill-shaped timer with a ring, and YPT's
+per-subject stopwatch with a timeline, D-day cards and a daily-goal bar. Videos could not be viewed
+directly, so this is from the frame sheets and the user's description.
+
+## Music (2026-12-08)
+
+References: Verci (verci.xyz) and Lumn (trylumn.xyz): hero videos and screenshots only, plus
+Lyrical Studio's page for the preview-and-search flow (not used). Taken: grainy gradient
+backgrounds (blue-orange, purple-pink, green-yellow, red-orange), word-by-word highlight on a
+filled bar, three-word lens stack with an icon per word, iPhone Messages thread with grey and blue
+bubbles and map cards, stars joined by a thin line, a tilted paper label for the sung word. Seen
+in motion: Visual and Messages (Verci hero). Seen as stills: Constellation and Ship. Not seen at
+all: the other nine Verci styles and Lumn's glow ring beyond its hero video. The Music page itself
+uses the normal Atlas card and segmented styles around a black stage.
+
+### Music: Messages motion (from verci-hero.mp4)
+Bubble arrives as a horizontal smear, springs to a pill with an outline ring; newest word pops
+(small, low, blurred, to about 1.12, settle); bubble grows word by word; thread scrolls up with
+vertical blur; Maps card (real dark map, blue route, red pin, blue dot with white ring, "Maps" tag,
+place row with arrow) rises from below and tilts thin when scrolled.

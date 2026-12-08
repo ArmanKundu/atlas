@@ -169,6 +169,36 @@ export const CompassTaskSchema = z.object({
   hasResults: z.boolean(),
 })
 
+const MusicTrackSchema = z.object({
+  app: z.enum(['spotify', 'music']),
+  title: z.string(),
+  artist: z.string(),
+  album: z.string(),
+  /** Seconds. */
+  duration: z.number(),
+  /** Seconds into the song when it was read. */
+  position: z.number(),
+  playing: z.boolean(),
+})
+
+/** What the player apps report. `denied`: macOS refused Atlas permission to ask them. */
+const MusicStateSchema = z.object({
+  supported: z.boolean(),
+  denied: z.boolean(),
+  /** A short reason the read failed, for showing on screen; null when it worked. */
+  error: z.string().nullable(),
+  players: z.array(
+    z.object({
+      app: z.enum(['spotify', 'music']),
+      running: z.boolean(),
+      state: z.enum(['playing', 'paused', 'stopped']),
+    }),
+  ),
+  track: MusicTrackSchema.nullable(),
+})
+export type MusicState = z.infer<typeof MusicStateSchema>
+export type MusicTrack = z.infer<typeof MusicTrackSchema>
+
 const id = z.string().min(1).max(64)
 const entity = z.enum(ENTITY_NAMES)
 const row = z.record(z.string(), z.unknown())
@@ -472,6 +502,39 @@ export const ipcContract = {
   },
   'stats:summary': { request: none, response: StatsSchema },
 
+  // Music: what Spotify / Apple Music is playing, lyrics for it, and keeping the screen on
+  'music:nowPlaying': { request: none, response: MusicStateSchema },
+  'music:lyrics': {
+    request: z.object({
+      title: z.string().min(1).max(300),
+      artist: z.string().max(300),
+      album: z.string().max(300),
+      duration: z.number().min(0).max(36000),
+    }),
+    response: z.object({ synced: z.string().nullable(), plain: z.string().nullable() }),
+  },
+  /** One map picture (z/x/y) as a data URL, fetched here so the page needs no network access. */
+  'music:mapTile': {
+    request: z.object({
+      z: z.number().int().min(1).max(18),
+      x: z.number().int().min(0),
+      y: z.number().int().min(0),
+    }),
+    response: z.object({ url: z.string().nullable() }),
+  },
+  /** Turns the edge glow around the whole screen on or off (a see-through window over everything). */
+  'music:glow': {
+    request: z.object({
+      on: z.boolean(),
+      a: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+      b: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+      size: z.number().min(0.4).max(2.5),
+      mode: z.enum(['sync', 'idle', 'still']),
+    }),
+    response: none,
+  },
+  'music:keepAwake': { request: z.object({ on: z.boolean() }), response: none },
+
   // Library
   'library:pickAndImport': {
     request: z.object({ subjectId: id.nullable(), kind: z.enum(SOURCE_KINDS).optional() }),
@@ -537,7 +600,7 @@ export const ipcContract = {
         )
         .max(2000),
     }),
-    response: z.object({ root: z.string(), copied: z.number() }),
+    response: z.object({ root: z.string(), copied: z.number(), removed: z.number() }),
   },
   /** Writes a file into a linked folder; returns where it went. */
   'folders:saveInto': {
@@ -679,6 +742,8 @@ export const ipcContract = {
         'logbook_entry',
         'logbook_live',
         'logbook_brain',
+        'capture_sort',
+        'capture_clean',
       ]),
       prompt: z.string().min(1).max(400_000),
       subjectId: id.nullable().optional(),
@@ -756,6 +821,37 @@ export const ipcContract = {
     response: z.object({ keys: z.record(z.string(), z.string()), failed: z.array(z.string()) }),
   },
   'buddy:try': { request: z.object({ mode: BuddyInvokeSchema.shape.mode }), response: none },
+
+  // Quick capture, stickies and the timer pill: small floating windows that work over any app.
+  'capture:show': { request: none, response: none },
+  'capture:hide': { request: none, response: none },
+  /** A floating window asks to be as big as its content. */
+  'float:resize': {
+    request: z.object({
+      kind: z.enum(['card', 'pill']),
+      width: z.number().int().min(40).max(900),
+      height: z.number().int().min(24).max(900),
+    }),
+    response: none,
+  },
+  'capture:status': {
+    request: none,
+    response: z.object({
+      shortcut: z.string(),
+      registered: z.boolean(),
+      openStickies: z.array(z.string()),
+      pill: z.boolean(),
+    }),
+  },
+  'capture:setShortcut': {
+    request: z.object({ accelerator: z.string().min(1).max(60) }),
+    response: z.object({ registered: z.boolean() }),
+  },
+  'capture:sticky': {
+    request: z.object({ tag: z.string().min(1).max(40), open: z.boolean() }),
+    response: none,
+  },
+  'pill:set': { request: z.object({ open: z.boolean() }), response: none },
 
   // Exam builder
   'exam:exportPdf': {
@@ -851,6 +947,10 @@ export const ipcEvents = {
   'library:changed': z.object({ sourceId: z.string().nullable() }),
   'buddy:invoked': BuddyInvokeSchema,
   'buddy:escape': z.object({ at: z.number() }),
+  /** The capture card was opened by its shortcut: clear it and focus the box. */
+  'capture:shown': z.object({ at: z.number() }),
+  /** Rows or settings were written: every open window refreshes what shows them (stickies, pill). */
+  'data:changed': z.object({ keys: z.array(z.string().max(100)).max(20) }),
   'folders:changed': z.object({ at: z.number() }),
   'calendar:changed': z.object({ at: z.number() }),
   'compass:changed': z.object({ at: z.number() }),

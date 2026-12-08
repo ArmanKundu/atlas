@@ -43,6 +43,7 @@ mac:
   artifactName: ${productName}-${version}-mac-${arch}.${ext}
   darkModeSupport: true
   extendInfo:
+    NSAppleEventsUsageDescription: Atlas asks Spotify and Apple Music which song is playing, so it can show the lyrics.
     NSMicrophoneUsageDescription: Atlas listens when you press the microphone, to turn what you say into text on this computer.
 
 win:

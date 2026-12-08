@@ -11,6 +11,19 @@ export function changed(...keys: string[]): void {
   for (const key of keys) for (const listener of listeners.get(key) ?? []) listener()
 }
 
+/**
+ * Rows and settings written in any window reach every window, so a sticky or the timer pill
+ * refreshes when the main window changes something (and the other way round).
+ */
+export function startDataSync(): () => void {
+  return window.atlas?.on('data:changed', ({ keys }) => changed(...keys)) ?? (() => undefined)
+}
+
+/** Runs `listener` whenever one of `keys` is reported through `changed()`. */
+export function onChanged(keys: readonly string[], listener: () => void): () => void {
+  return onChange(keys, listener)
+}
+
 function onChange(keys: readonly string[], listener: () => void): () => void {
   for (const key of keys) {
     const set = listeners.get(key) ?? new Set()

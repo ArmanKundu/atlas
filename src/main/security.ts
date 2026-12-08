@@ -21,6 +21,7 @@ export function buildCsp(options: { devServerUrl?: string } = {}): string {
       `img-src 'self' data: blob:`,
       `media-src 'self' data: blob:`,
       `connect-src 'self' ${origin} ${ws}`,
+      `frame-src https://www.youtube-nocookie.com`,
       `worker-src 'self' blob:`,
       `base-uri 'none'`,
       `form-action 'none'`,
@@ -38,6 +39,8 @@ export function buildCsp(options: { devServerUrl?: string } = {}): string {
     `img-src 'self' data: blob:`,
     `media-src 'self' data: blob:`,
     `connect-src 'self'`,
+    // The optional background video: YouTube's own privacy-enhanced player, nothing else.
+    `frame-src https://www.youtube-nocookie.com`,
     `worker-src 'self' blob:`,
     `base-uri 'none'`,
     `form-action 'none'`,

@@ -61,6 +61,8 @@ export interface DataHandlerDeps {
   emit: {
     profileChanged: (activeId: string | null) => void
     libraryChanged: (sourceId: string | null) => void
+    /** Rows or settings were written; every open window refreshes what shows them. */
+    dataChanged: (keys: string[]) => void
   }
   /** Opens a hidden copy of the app at `hash` and prints it to PDF. */
   printRoute: (hash: string) => Promise<Buffer>
@@ -210,7 +212,9 @@ export function registerDataHandlers(deps: DataHandlerDeps): void {
         'bad_request',
         'Some of those details are not valid. Check them and try again.',
       )
-    return db().insert(definition.table, parsed.data as Row)
+    const created = db().insert(definition.table, parsed.data as Row)
+    emit.dataChanged([entity])
+    return created
   })
 
   registry.handle('db:update', ({ entity, id, patch }) => {
@@ -227,15 +231,20 @@ export function registerDataHandlers(deps: DataHandlerDeps): void {
     )
     const row = db().update(definition.table, id, sent)
     if (!row) throw new AtlasError('not_found', 'That item no longer exists.')
+    emit.dataChanged([entity])
     return row
   })
 
   registry.handle('db:remove', ({ entity, id }) => {
     db().remove(spec(entity).table, id)
+    emit.dataChanged([entity])
   })
 
   registry.handle('settings:get', ({ key }) => db().getSetting<unknown>(key, null))
-  registry.handle('settings:set', ({ key, value }) => db().setSetting(key, value))
+  registry.handle('settings:set', ({ key, value }) => {
+    db().setSetting(key, value)
+    emit.dataChanged([`setting:${key}`])
+  })
   registry.handle('stats:summary', () => computeStats(db()))
 
   /* ---------- Library ---------- */

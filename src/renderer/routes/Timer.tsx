@@ -1,15 +1,18 @@
 import { useMemo } from 'react'
-import { Pause, Play, Square, Trash2 } from 'lucide-react'
-import { IconButton, Button } from '@/design/Button'
-import { Select, SubjectDot } from '@/design/Form'
+import { Pause, Play, PictureInPicture2, Square } from 'lucide-react'
+import { Button } from '@/design/Button'
+import { Select } from '@/design/Form'
 import { Card, Page, PageHeader, Section } from '@/design/Page'
 import { Segmented } from '@/design/Segmented'
 import { formatClock, formatDuration, useTimer } from '@/features/timer/TimerProvider'
 import { db, useLive } from '@/lib/api'
-import { useSubjects } from '@/lib/app-state'
+import { useAppState, useSubjects } from '@/lib/app-state'
 import { cn } from '@/lib/cn'
 import { call } from '@/lib/ipc'
 import { Buddy } from '@/mascot/Buddy'
+import { useNow } from '@/lib/now'
+import { Input } from '@/design/Form'
+import { AddTime, DDays, RangeStats, SessionRow, TodayPanel } from '@/features/timer/StudyLog'
 
 function dayKey(date: Date): string {
   const p = (n: number): string => String(n).padStart(2, '0')
@@ -70,14 +73,23 @@ export function TimerRoute() {
   const subjects = useSubjects()
   const stats = useLive(['stats', 'studySessions'], () => call('stats:summary'))
   const sessions = useLive(['studySessions'], () =>
-    db.list('studySessions', { orderBy: 'startedAt', desc: true, limit: 12 }),
+    db.list('studySessions', { orderBy: 'startedAt', desc: true, limit: 2000 }),
+  )
+  const { meta } = useAppState()
+  const now = useNow(30_000)
+  const log = useMemo(() => sessions.data ?? [], [sessions.data])
+  const dates = useMemo(
+    () =>
+      subjects.flatMap((s) =>
+        s.examDates.map((d) => ({ label: `${s.name} ${d.label}`, date: d.date })),
+      ),
+    [subjects],
   )
 
   const remaining =
     timer.mode === 'focus' ? Math.max(0, timer.target - timer.elapsed) : timer.elapsed
   const over = timer.mode === 'focus' && timer.elapsed >= timer.target
   const progress = timer.mode === 'focus' ? Math.min(1, timer.elapsed / timer.target) : 0
-  const weekMax = Math.max(1, ...Object.values(stats.data?.weekBySubject ?? {}))
 
   return (
     <Page>
@@ -179,6 +191,22 @@ export function TimerRoute() {
               </Button>
             ) : null}
           </div>
+          <Input
+            aria-label="What are you studying"
+            placeholder="What are you studying? (saved with the session)"
+            value={timer.note}
+            maxLength={200}
+            onChange={(e) => timer.setNote(e.target.value)}
+            className="mt-4 w-full max-w-[420px] text-center"
+          />
+          <Button
+            variant="ghost"
+            className="mt-3"
+            icon={<PictureInPicture2 className="size-3.5" aria-hidden />}
+            onClick={() => void call('pill:set', { open: true })}
+          >
+            Float over other apps
+          </Button>
         </Card>
         <Card className="flex flex-col items-center justify-center gap-4 p-6 text-center">
           <Buddy size={96} mood={timer.running ? 'thinking' : over ? 'celebrating' : 'idle'} />
@@ -197,40 +225,16 @@ export function TimerRoute() {
         </Card>
       </div>
 
-      <Section title="This week by subject">
-        <Card className="flex flex-col gap-3 p-5">
-          {Object.keys(stats.data?.weekBySubject ?? {}).length === 0 ? (
-            <p className="text-ink-3">
-              No sessions this week yet. Start the timer to fill this in.
-            </p>
-          ) : null}
-          {Object.entries(stats.data?.weekBySubject ?? {}).map(([id, seconds]) => {
-            const subject = subjects.find((s) => s.id === id)
-            return (
-              <div key={id} className="flex items-center gap-3">
-                <span className="flex w-44 shrink-0 items-center gap-2 truncate">
-                  <SubjectDot colour={subject?.colour ?? ''} />
-                  {subject?.name ?? 'No subject'}
-                </span>
-                <span className="h-2 flex-1 overflow-hidden rounded-full bg-hover">
-                  <span
-                    className="block h-full rounded-full"
-                    style={{
-                      width: `${(seconds / weekMax) * 100}%`,
-                      background: subject
-                        ? `var(--atlas-subject-${subject.colour})`
-                        : 'var(--atlas-ink-3)',
-                    }}
-                  />
-                </span>
-                <span className="w-20 shrink-0 text-right text-ink-2 tabular-nums">
-                  {formatDuration(seconds)}
-                </span>
-              </div>
-            )
-          })}
-        </Card>
-      </Section>
+      <DDays items={dates} now={now} />
+      <TodayPanel
+        sessions={log}
+        subjects={subjects}
+        liveSeconds={timer.active ? timer.elapsed : 0}
+        liveSubject={timer.subjectId}
+        goalMinutes={meta?.studyGoals.dailyMinutes ?? 0}
+        now={now}
+      />
+      <RangeStats sessions={log} subjects={subjects} now={now} />
 
       <Section title="The last year">
         <Card className="p-5">
@@ -239,41 +243,21 @@ export function TimerRoute() {
       </Section>
 
       <Section title="Recent sessions">
+        <div className="mb-3">
+          <AddTime subjects={subjects} subjectId={timer.subjectId} />
+        </div>
         <Card>
-          {(sessions.data ?? []).length === 0 ? (
+          {log.length === 0 ? (
             <p className="px-4 py-5 text-ink-3">Finished sessions are listed here.</p>
           ) : null}
-          {sessions.data?.map((session) => {
-            const subject = subjects.find((s) => s.id === session.subjectId)
-            return (
-              <div
-                key={session.id}
-                className="flex items-center gap-3 border-b border-line px-4 py-2.5 last:border-b-0"
-              >
-                <SubjectDot colour={subject?.colour ?? ''} />
-                <span className="min-w-0 flex-1 truncate">{subject?.name ?? 'No subject'}</span>
-                <span className="text-ink-3">
-                  {new Date(session.startedAt).toLocaleString(undefined, {
-                    weekday: 'short',
-                    day: 'numeric',
-                    month: 'short',
-                    hour: 'numeric',
-                    minute: '2-digit',
-                  })}
-                </span>
-                <span className="w-20 text-right font-medium tabular-nums">
-                  {formatDuration(session.seconds)}
-                </span>
-                <IconButton
-                  label="Delete session"
-                  size="sm"
-                  onClick={() => void db.remove('studySessions', session.id)}
-                >
-                  <Trash2 className="size-3.5" aria-hidden />
-                </IconButton>
-              </div>
-            )
-          })}
+          {(sessions.data ?? []).slice(0, 15).map((session) => (
+            <SessionRow
+              key={session.id}
+              session={session}
+              subjects={subjects}
+              summary={session.summary}
+            />
+          ))}
         </Card>
       </Section>
     </Page>

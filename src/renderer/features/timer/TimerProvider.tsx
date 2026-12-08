@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useToast } from '@/design/Toast'
-import { changed, db } from '@/lib/api'
+import { changed, db, onChanged } from '@/lib/api'
 import { useAppState } from '@/lib/app-state'
 import { call } from '@/lib/ipc'
 
@@ -24,6 +24,8 @@ interface Saved {
   banked: number
   /** When the whole session began (first start). */
   startedAt: number | null
+  /** What is being studied, saved with the session. */
+  note: string
 }
 
 interface TimerState extends Saved {
@@ -38,7 +40,12 @@ interface TimerState extends Saved {
   /** Ends the session and logs it. Sessions under a minute are not logged. */
   stop: () => Promise<void>
   setMode: (mode: TimerMode) => void
+  /**
+   * Picks the subject. While timing, a change closes the session so far (under a minute is
+   * carried over instead) and carries on timing the new subject, like YPT.
+   */
   setSubject: (subjectId: string | null) => void
+  setNote: (note: string) => void
 }
 
 const IDLE: Saved = {
@@ -47,6 +54,7 @@ const IDLE: Saved = {
   runningSince: null,
   banked: 0,
   startedAt: null,
+  note: '',
 }
 const TimerContext = createContext<TimerState | null>(null)
 
@@ -62,10 +70,16 @@ export function TimerProvider({ children }: { children: ReactNode }) {
   const announced = useRef(false)
   const target = (meta?.studyGoals.focusMinutes ?? 25) * 60
 
+  // The timer is shared by every window (the page, the floating pill): a change in one reaches
+  // the others, because each reads the same saved state.
   useEffect(() => {
-    void call('settings:get', { key: 'timer.state' }).then((value) => {
-      if (value && typeof value === 'object') setSaved({ ...IDLE, ...(value as Partial<Saved>) })
-    })
+    const load = (): void => {
+      void call('settings:get', { key: 'timer.state' }).then((value) => {
+        if (value && typeof value === 'object') setSaved({ ...IDLE, ...(value as Partial<Saved>) })
+      })
+    }
+    load()
+    return onChanged(['setting:timer.state'], load)
   }, [])
 
   const update = useCallback((next: Saved) => {
@@ -109,6 +123,24 @@ export function TimerProvider({ children }: { children: ReactNode }) {
         banked: saved.banked + Math.floor((Date.now() - saved.runningSince) / 1000),
       })
     }
+    const log = async (
+      seconds: number,
+      startedAt: number,
+      subjectId: string | null,
+      mode: TimerMode,
+      note: string,
+    ): Promise<void> => {
+      await db.create('studySessions', {
+        subjectId,
+        startedAt,
+        endedAt: Date.now(),
+        seconds,
+        mode,
+        source: 'timer',
+        summary: note.trim() || null,
+      })
+      changed('stats')
+    }
     const stop = async (): Promise<void> => {
       const seconds =
         saved.banked +
@@ -124,19 +156,34 @@ export function TimerProvider({ children }: { children: ReactNode }) {
           })
         return
       }
-      await db.create('studySessions', {
-        subjectId: saved.subjectId,
-        startedAt,
-        endedAt: Date.now(),
-        seconds,
-        mode: saved.mode,
-        source: 'timer',
-      })
-      changed('stats')
+      await log(seconds, startedAt, saved.subjectId, saved.mode, saved.note)
       toast({
         title: 'Session logged',
         description: `${Math.round(seconds / 60)} minutes added to today.`,
       })
+    }
+    const setSubject = (subjectId: string | null): void => {
+      if (subjectId === saved.subjectId) return
+      const active = saved.runningSince !== null || saved.banked > 0
+      const seconds =
+        saved.banked +
+        (saved.runningSince ? Math.floor((Date.now() - saved.runningSince) / 1000) : 0)
+      // Nothing running, or too short to be a session of its own: just change the subject.
+      if (!active || seconds < 60) {
+        update({ ...saved, subjectId })
+        return
+      }
+      // Close the session so far for the old subject and carry on, timing the new one.
+      const startedAt = saved.startedAt ?? Date.now() - seconds * 1000
+      const wasRunning = saved.runningSince !== null
+      update({
+        ...IDLE,
+        mode: saved.mode,
+        subjectId,
+        runningSince: wasRunning ? Date.now() : null,
+        startedAt: Date.now(),
+      })
+      void log(seconds, startedAt, saved.subjectId, saved.mode, saved.note)
     }
     return {
       ...saved,
@@ -148,7 +195,8 @@ export function TimerProvider({ children }: { children: ReactNode }) {
       pause,
       stop,
       setMode: (mode) => update({ ...saved, mode }),
-      setSubject: (subjectId) => update({ ...saved, subjectId }),
+      setSubject,
+      setNote: (note) => update({ ...saved, note }),
     }
   }, [saved, elapsed, target, running, update, toast])
 

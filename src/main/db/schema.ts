@@ -450,6 +450,36 @@ export const CHAT_MESSAGE_COLS_V9 = {
 } as const satisfies Record<string, ColumnType>
 
 /**
+ * v10: quick capture. A rough note sorted into a card (homework, tuition, exam, other) with a
+ * due date, optional subtasks, and links to the planner to-do and all-day event it created.
+ */
+export const CAPTURES_V10: TableDef = {
+  soft: true,
+  indexes: [['tag'], ['due_at']],
+  fts: ['title', 'body_md'],
+  cols: {
+    raw_text: 'text!',
+    title: 'text!',
+    body_md: 'text',
+    tag: 'text!',
+    subject_id: 'text',
+    due_at: 'int',
+    all_day: 'bool',
+    done: 'bool',
+    done_at: 'int',
+    on_planner: 'bool',
+    todo_id: 'text',
+    event_id: 'text',
+    pinned: 'bool',
+    subtasks: 'json[]',
+    archived: 'bool',
+    source: 'text!',
+    ai: 'bool',
+    sort: 'int',
+  },
+}
+
+/**
  * The current shape of every table: v1 plus later migrations.
  * v2 adds `questions.regions`, the boxes drawn around a question on its source's pages.
  * v3 adds `papers` and more question fields for the paper workspace.
@@ -459,6 +489,7 @@ export const CHAT_MESSAGE_COLS_V9 = {
  * v7 adds `annotations.width`.
  * v8 adds the linked-folder columns to `sources`.
  * v9 adds repeats to `calendar_events` and attachments to `chat_messages`.
+ * v10 adds `captures`, the quick-capture cards.
  */
 export const TABLES: Record<string, TableDef> = {
   ...SCHEMA_V1,
@@ -494,6 +525,7 @@ export const TABLES: Record<string, TableDef> = {
   },
   papers: PAPERS_V3,
   lessons: LESSONS_V4,
+  captures: CAPTURES_V10,
 }
 export type TableName = keyof typeof SCHEMA_V1
 

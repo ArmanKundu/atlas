@@ -159,6 +159,12 @@ export interface AiServiceDeps {
  * about a second sooner than the CLI's default. Marking, explainers and notes keep the default.
  */
 function fastDefault(provider: ProviderId, task: string): string | null {
+  // Sorting a quick note is a small job that should feel instant: the smallest, fastest model.
+  if (
+    (task === 'capture_sort' || task === 'capture_clean') &&
+    (provider === 'claude-code' || provider === 'anthropic-api')
+  )
+    return 'claude-haiku-5-5'
   // Exams are written in parallel pieces: the faster model keeps a paper to a couple of minutes.
   // A model the student picked in Settings still wins.
   return provider === 'claude-code' &&
@@ -343,6 +349,10 @@ export class AiService {
           provider === input.preferred && input.model
             ? input.model
             : ((light ? quickModel(provider) : null) ??
+              // Capture sorting is always the smallest model, whatever was picked for chat.
+              (input.task === 'capture_sort' || input.task === 'capture_clean'
+                ? fastDefault(provider, input.task)
+                : null) ??
               models[provider] ??
               fastDefault(provider, input.task))
         const model = await resolveModel(provider, chosen, ctx)
@@ -522,6 +532,39 @@ export class AiService {
     }))
   }
 
+  /**
+   * The student's quick-capture notes (homework, tuition, exams), so "what homework do I have
+   * today?" or "what did I send you today?" can be answered from what they actually wrote.
+   */
+  private captureContext(): string {
+    try {
+      const now = Date.now()
+      const startOfToday = new Date(now).setHours(0, 0, 0, 0)
+      const rows = this.db().all(
+        'SELECT title, tag, due_at, all_day, done, created_at FROM captures WHERE deleted_at IS NULL AND archived = 0 ORDER BY created_at DESC LIMIT 60',
+      )
+      if (rows.length === 0) return ''
+      const day = (t: number): string =>
+        new Date(t).toLocaleDateString(undefined, {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+        })
+      const line = (r: Record<string, unknown>): string =>
+        `- [${String(r['tag'])}] ${String(r['title'])}${r['due_at'] ? ` (due ${day(Number(r['due_at']))})` : ''}${r['done'] ? ' (done)' : ''}`
+      const open = rows.filter((r) => !r['done'])
+      const today = rows.filter((r) => Number(r['created_at']) >= startOfToday)
+      const out = [
+        'Notes the student captured (their quick-capture list). Atlas does not schedule study times; it only records what is due.',
+      ]
+      if (open.length) out.push('Still to do:', ...open.slice(0, 30).map(line))
+      if (today.length) out.push('Added today:', ...today.slice(0, 20).map(line))
+      return out.join('\n')
+    } catch {
+      return ''
+    }
+  }
+
   private studentContext(subjectId: string | null, withSchool = false): string {
     const db = this.db()
     const meta = db.one("SELECT name, year_level, study_system FROM profile_meta WHERE id = 'me'")
@@ -538,6 +581,10 @@ export class AiService {
       `Today is ${new Date().toDateString()}.`,
     ]
     if (memories.length) lines.push('What you know about this student:', ...memories)
+    if (withSchool) {
+      const notes = this.captureContext()
+      if (notes) lines.push('', notes)
+    }
     try {
       const school = withSchool ? (this.schoolContext?.() ?? '') : ''
       if (school) lines.push('', school)
@@ -717,27 +764,39 @@ export class AiService {
     subjectId: string | null,
     files: string[] = [],
   ): Promise<{ text: string; provider: string; model: string | null }> {
-    const system =
-      task === 'title'
-        ? TASK_PROMPTS.title
-        : `${TASK_PROMPTS[task]}\n\n${this.studentContext(subjectId)}`
+    // Titles and capture sorting are small, fast jobs: no student context, so they stay quick.
+    const small = task === 'title' || task === 'capture_sort' || task === 'capture_clean'
+    const system = small
+      ? TASK_PROMPTS[task]
+      : `${TASK_PROMPTS[task]}\n\n${this.studentContext(subjectId)}`
     try {
       return await this.run({
         task,
         system,
         messages: [{ role: 'user', content: prompt }],
         signal: AbortSignal.timeout(
-          task === 'exam' ||
-            task === 'mark_paper' ||
-            task === 'transcribe_answers' ||
-            task === 'logbook_entry'
-            ? 360_000
-            : task === 'exam_outline'
-              ? 120_000
-              : 180_000,
+          task === 'capture_sort' || task === 'capture_clean'
+            ? 45_000
+            : task === 'exam' ||
+                task === 'mark_paper' ||
+                task === 'transcribe_answers' ||
+                task === 'logbook_entry'
+              ? 360_000
+              : task === 'exam_outline'
+                ? 120_000
+                : 180_000,
         ),
         onText: () => undefined,
-        maxTokens: task === 'title' ? 200 : task === 'logbook_live' ? 600 : undefined,
+        maxTokens:
+          task === 'title'
+            ? 200
+            : task === 'logbook_live'
+              ? 600
+              : task === 'capture_sort'
+                ? 900
+                : task === 'capture_clean'
+                  ? 1500
+                  : undefined,
         files: files.length ? files : undefined,
         prefer: files.length ? (id) => files.every((f) => canSeeFiles(id, f)) : undefined,
       })
