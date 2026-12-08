@@ -51,22 +51,35 @@ returns boolean language sql immutable set search_path = '' as $$
   select case k when 'explain' then q.qtype = 'mc' else true end
 $$;
 
--- Every open campaign with its progress.
+-- Every open campaign with its progress. Access is checked once and only a few narrow columns
+-- are read (whole rows made this time out for signed-in users).
 create or replace function public.board_overview()
 returns table (id uuid, kind text, subject text, year_from int, year_to int, note text,
   open boolean, sort int, total int, pending int, exams int, exams_left int, claimed int)
 language sql stable security definer set search_path = '' as $$
+  with ok as (select public.has_access() as yes, public.is_admin() as admin),
+  q as (
+    select q.subject, q.year, q.doc_id,
+      q.stem_md is null as need_t,
+      q.qtype = 'mc' as is_mc,
+      (q.qtype = 'mc' and q.stem_md is not null and q.answer is not null and q.options_md is null) as need_e
+    from public.vcaa_questions q
+  ),
+  live as (
+    select d.subject, d.year, b.kind
+    from public.board_claims b join public.vcaa_documents d on d.id = b.doc_id
+    where b.claimed_at > now() - interval '45 minutes'
+  )
   select c.id, c.kind, c.subject, c.year_from, c.year_to, c.note, c.open, c.sort,
-    count(q.id) filter (where public.board_counts(q, c.kind))::int,
-    count(q.id) filter (where public.board_pending(q, c.kind))::int,
-    count(distinct q.doc_id) filter (where public.board_counts(q, c.kind))::int,
-    count(distinct q.doc_id) filter (where public.board_pending(q, c.kind))::int,
-    (select count(*) from public.board_claims b join public.vcaa_documents d on d.id = b.doc_id
-      where b.kind = c.kind and d.subject = c.subject and d.year between c.year_from and c.year_to
-      and b.claimed_at > now() - interval '45 minutes')::int
-  from public.board_campaigns c
-  left join public.vcaa_questions q on q.subject = c.subject and q.year between c.year_from and c.year_to
-  where public.has_access() and (c.open or public.is_admin())
+    count(q.doc_id) filter (where c.kind = 'transcribe' or q.is_mc)::int,
+    count(q.doc_id) filter (where case c.kind when 'transcribe' then q.need_t else q.need_e end)::int,
+    count(distinct q.doc_id) filter (where c.kind = 'transcribe' or q.is_mc)::int,
+    count(distinct q.doc_id) filter (where case c.kind when 'transcribe' then q.need_t else q.need_e end)::int,
+    (select count(*) from live l where l.kind = c.kind and l.subject = c.subject
+      and l.year between c.year_from and c.year_to)::int
+  from ok, public.board_campaigns c
+  left join q on q.subject = c.subject and q.year between c.year_from and c.year_to
+  where ok.yes and (c.open or ok.admin)
   group by c.id
   order by c.sort, c.kind desc, c.subject
 $$;
@@ -76,16 +89,21 @@ create or replace function public.board_exams(p_campaign uuid)
 returns table (doc_id uuid, year int, sitting text, exam_no int, title text, total int,
   pending int, claimed boolean)
 language sql stable security definer set search_path = '' as $$
-  select d.id, d.year, d.sitting, d.exam_no, d.title,
-    count(q.id) filter (where public.board_counts(q, c.kind))::int,
-    count(q.id) filter (where public.board_pending(q, c.kind))::int,
-    exists (select 1 from public.board_claims b where b.doc_id = d.id and b.kind = c.kind
+  with ok as (select public.has_access() as yes),
+  c as (select * from public.board_campaigns where id = p_campaign),
+  q as (
+    select q.doc_id,
+      count(*) filter (where c.kind = 'transcribe' or q.qtype = 'mc') as total,
+      count(*) filter (where case c.kind when 'transcribe' then q.stem_md is null
+        else q.qtype = 'mc' and q.stem_md is not null and q.answer is not null and q.options_md is null end) as pending
+    from c join public.vcaa_questions q on q.subject = c.subject and q.year between c.year_from and c.year_to
+    group by q.doc_id
+  )
+  select d.id, d.year, d.sitting, d.exam_no, d.title, q.total::int, q.pending::int,
+    exists (select 1 from public.board_claims b, c where b.doc_id = d.id and b.kind = c.kind
       and b.claimed_at > now() - interval '45 minutes')
-  from public.board_campaigns c
-  join public.vcaa_questions q on q.subject = c.subject and q.year between c.year_from and c.year_to
-  join public.vcaa_documents d on d.id = q.doc_id
-  where c.id = p_campaign and public.has_access()
-  group by d.id, c.kind
+  from ok, q join public.vcaa_documents d on d.id = q.doc_id
+  where ok.yes and q.total > 0
   order by d.year desc, d.sitting, d.exam_no nulls last
 $$;
 
