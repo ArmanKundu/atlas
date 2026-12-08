@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { powerSaveBlocker } from 'electron'
+import { powerSaveBlocker, shell } from 'electron'
 import type { MusicState, MusicTrack } from '@shared/ipc'
 
 /**
@@ -187,6 +187,59 @@ export async function findLyrics(query: {
   }
   if (result !== miss) cache.set(key, result)
   return result
+}
+
+/* ---------- Play, pause, skip; open Spotify's own search ---------- */
+
+const APP_NAMES = { spotify: 'Spotify', music: 'Music' } as const
+const VERBS = { toggle: 'playpause', next: 'next track', previous: 'previous track' } as const
+
+/** Sends one transport command to a player, only if it is running. Fixed text, no user input. */
+export function controlPlayer(
+  app: keyof typeof APP_NAMES,
+  action: keyof typeof VERBS,
+): Promise<void> {
+  if (process.platform !== 'darwin') return Promise.resolve()
+  const name = APP_NAMES[app]
+  const script = `if application "${name}" is running then tell application "${name}" to ${VERBS[action]}`
+  return new Promise((resolve) => {
+    execFile('osascript', ['-e', script], { timeout: 8000 }, () => resolve())
+  })
+}
+
+/** Opens Spotify's search for a phrase (the app does the searching and playing). */
+export async function searchInSpotify(query: string): Promise<void> {
+  await shell.openExternal(`spotify:search:${encodeURIComponent(query)}`)
+}
+
+const videos = new Map<string, string | null>()
+
+/**
+ * Finds the music video for a song: the first result of an ordinary YouTube search. Only the
+ * title and artist are sent. Best effort: null when offline or when YouTube changes its page.
+ */
+export async function findMusicVideo(title: string, artist: string): Promise<string | null> {
+  const key = `${title}|${artist}`.toLowerCase()
+  if (videos.has(key)) return videos.get(key) ?? null
+  let id: string | null = null
+  try {
+    const query = encodeURIComponent(`${artist} ${title} official music video`)
+    const response = await fetch(
+      `https://www.youtube.com/results?search_query=${query}&sp=EgIQAQ%253D%253D`,
+      {
+        headers: { ...HEADERS, 'Accept-Language': 'en' },
+        signal: AbortSignal.timeout(8000),
+      },
+    )
+    if (response.ok) {
+      const match = /"videoId":"([\w-]{11})"/.exec(await response.text())
+      id = match?.[1] ?? null
+    }
+  } catch {
+    return null
+  }
+  videos.set(key, id)
+  return id
 }
 
 /* ---------- Map pictures for the Messages style's map card ---------- */

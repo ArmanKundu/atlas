@@ -9,6 +9,8 @@ export type StyleId =
   | 'highlighter'
   | 'script'
   | 'poster'
+  | 'fisheye'
+  | 'stack'
 
 export const STYLES: {
   id: StyleId
@@ -81,6 +83,20 @@ export const STYLES: {
     previewAt: 13.3,
   },
   {
+    id: 'fisheye',
+    group: 'Motion scenes',
+    name: 'Fisheye Visual',
+    blurb: 'A glass lens: the middle word huge and heavy, the others curling away.',
+    previewAt: 22.4,
+  },
+  {
+    id: 'stack',
+    group: 'Kinetic type',
+    name: 'Stack',
+    blurb: 'Words stacked in changing colours over a giant ghost word.',
+    previewAt: 13.3,
+  },
+  {
     id: 'poster',
     group: 'Kinetic type',
     name: 'Poster',
@@ -89,7 +105,8 @@ export const STYLES: {
   },
 ]
 
-export type FontId = 'sf' | 'rounded' | 'serif' | 'helvetica' | 'avenir' | 'futura' | 'didot'
+export type FontId =
+  'sf' | 'rounded' | 'serif' | 'helvetica' | 'avenir' | 'futura' | 'didot' | 'cooper' | 'black'
 
 export const FONTS: { id: FontId; label: string; stack: string }[] = [
   {
@@ -114,6 +131,17 @@ export const FONTS: { id: FontId; label: string; stack: string }[] = [
   },
   { id: 'avenir', label: 'Avenir Next', stack: '"Avenir Next", Avenir, "Segoe UI", sans-serif' },
   { id: 'futura', label: 'Futura', stack: 'Futura, "Century Gothic", "Trebuchet MS", sans-serif' },
+  {
+    id: 'cooper',
+    label: 'Cooper',
+    stack:
+      '"Cooper Black", "Cooper Std Black", "Bookman Old Style", "Rockwell Extra Bold", Georgia, serif',
+  },
+  {
+    id: 'black',
+    label: 'Arial Black',
+    stack: '"Arial Black", "Helvetica Neue", Impact, sans-serif',
+  },
   {
     id: 'didot',
     label: 'Didot',
@@ -181,7 +209,25 @@ export interface MusicPrefs {
   glowMode: 'sync' | 'idle' | 'still'
   /** A YouTube video id played muted behind the lyrics, or empty. */
   videoId: string
+  /** Look up the music video of the song that is playing and play it behind the words. */
+  autoVideo: boolean
+  /** The highlight and secondary colours change with every line. */
+  colours: 'auto' | 'fixed'
+  /** Line icons, emoji, or nothing beside words that have a picture. */
+  icons: 'icons' | 'emoji' | 'off'
 }
+
+/** Highlight and secondary colour pairs that the lines walk through in turn. */
+export const PALETTE: { hl: string; sec: string }[] = [
+  { hl: '#ff6f9e', sec: '#ffd1e0' },
+  { hl: '#f0a35a', sec: '#ffe0b8' },
+  { hl: '#e9d95f', sec: '#fff5b0' },
+  { hl: '#6ee7b7', sec: '#c9fbe6' },
+  { hl: '#7dd3fc', sec: '#d4efff' },
+  { hl: '#c4a1ff', sec: '#e6d8ff' },
+  { hl: '#ff8a5b', sec: '#ffd2bf' },
+  { hl: '#a3e635', sec: '#e2fbb0' },
+]
 
 /** The 11-character id in a YouTube link (or the id itself); empty when it is not one. */
 export function youtubeId(input: string): string {
@@ -219,6 +265,9 @@ export const DEFAULT_PREFS: MusicPrefs = {
   glowSize: 1,
   glowMode: 'sync',
   videoId: '',
+  autoVideo: false,
+  colours: 'auto',
+  icons: 'emoji',
 }
 
 const COLOUR = /^#[0-9a-fA-F]{6}$/
@@ -260,5 +309,8 @@ export function mergePrefs(stored: unknown): MusicPrefs {
     glowSize: typeof s['glowSize'] === 'number' ? Math.min(2.5, Math.max(0.4, s['glowSize'])) : 1,
     glowMode: pick(s['glowMode'], ['sync', 'idle', 'still'], DEFAULT_PREFS.glowMode),
     videoId: typeof s['videoId'] === 'string' ? youtubeId(s['videoId']) : '',
+    autoVideo: s['autoVideo'] === true,
+    colours: pick(s['colours'], ['auto', 'fixed'], DEFAULT_PREFS.colours),
+    icons: pick(s['icons'], ['icons', 'emoji', 'off'], DEFAULT_PREFS.icons),
   }
 }

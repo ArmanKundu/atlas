@@ -1,7 +1,8 @@
 import { useMemo, type CSSProperties } from 'react'
-import { iconFor } from '@shared/lyrics'
+import { PALETTE } from './prefs'
 import type { StyleProps } from './styles'
-import { WordIcon } from './WordIcon'
+import { hasGlyph } from './glyph'
+import { Glyph } from './WordIcon'
 
 /** A small repeatable random number generator, so a word always lays out the same way. */
 function rng(seed: number): () => number {
@@ -47,14 +48,14 @@ export function ReelStyle({ lyrics, t, pos }: StyleProps) {
 /* ------------------------------------------------------------------ Mosaic */
 
 /** One huge word, every letter tipped and shifted, bleeding off the edges, with its picture. */
-export function MosaicStyle({ lyrics, t, pos }: StyleProps) {
+export function MosaicStyle({ lyrics, t, pos, icons }: StyleProps) {
   if (!inLine(lyrics, t, pos.line, 0.8)) return null
   const word = lyrics.lines[pos.line]?.words[Math.max(pos.word, 0)]
   if (!word) return null
   const letters = [...word.text.replace(/[^\p{L}\p{N}'’!?]/gu, '')]
   const r = rng(hash(word.text) + pos.line)
   const size = Math.min(4.4, 15 / Math.max(letters.length, 2.4))
-  const icon = iconFor(word.text)
+  const icon = hasGlyph(word.text, icons)
   return (
     <div className="mx-fill mx-mosaic" key={`${pos.line}-${pos.word}`}>
       <div className="mx-mosaic-word" style={{ fontSize: `${size}em` }}>
@@ -75,7 +76,7 @@ export function MosaicStyle({ lyrics, t, pos }: StyleProps) {
       </div>
       {icon ? (
         <span className="mx-mosaic-icon">
-          <WordIcon name={icon} />
+          <Glyph word={word.text} mode={icons} />
         </span>
       ) : null}
     </div>
@@ -184,6 +185,96 @@ export function PosterStyle({ lyrics, t, pos }: StyleProps) {
       >
         {word.text}
       </span>
+    </div>
+  )
+}
+
+/* ----------------------------------------------------------------- Fisheye */
+
+/**
+ * The words sung so far pile up above the one being sung, each smaller and tipped back as if
+ * seen through a lens; the current word sits large and heavy at the bottom.
+ */
+export function FisheyeStyle({ lyrics, t, pos, icons }: StyleProps) {
+  if (!inLine(lyrics, t, pos.line, 1)) return null
+  const line = lyrics.lines[pos.line]
+  if (!line) return null
+  const at = Math.max(pos.word, 0)
+  const from = Math.max(0, at - 2)
+  const shown = line.words.slice(from, at + 1)
+  return (
+    <div className="mx-fill mx-fisheye" key={pos.line}>
+      <div className="mx-fisheye-lens">
+        {shown.map((word, k) => {
+          const index = from + k
+          const back = at - index
+          return (
+            <span
+              key={index}
+              className="mx-fisheye-word"
+              data-on={back === 0 || undefined}
+              style={
+                {
+                  fontSize: `${[3.1, 1.3, 0.72][back] ?? 0.5}em`,
+                  opacity: [1, 0.72, 0.42][back] ?? 0.3,
+                  transform: `rotateX(${back * 22}deg) scaleX(${1 - back * 0.12})`,
+                } as CSSProperties
+              }
+            >
+              {word.text}
+              {back === 0 && hasGlyph(word.text, icons) ? (
+                <span className="mx-fisheye-glyph">
+                  <Glyph word={word.text} mode={icons} />
+                </span>
+              ) : null}
+            </span>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------- Stack */
+
+/** Words stacked in a different colour each, with the word being sung as a giant ghost behind. */
+export function StackStyle({ lyrics, t, pos, icons }: StyleProps) {
+  if (!inLine(lyrics, t, pos.line, 1)) return null
+  const line = lyrics.lines[pos.line]
+  const at = Math.max(pos.word, 0)
+  const word = line?.words[at]
+  if (!line || !word) return null
+  const start = Math.max(0, at - 3)
+  const stacked = line.words.slice(start, at + 1)
+  return (
+    <div className="mx-fill mx-stack" key={pos.line}>
+      <span className="mx-stack-ghost" key={`g${at}`}>
+        {word.text.replace(/[^\p{L}\p{N}'’]/gu, '')}
+      </span>
+      <div className="mx-stack-col">
+        {stacked.map((w, k) => {
+          const index = start + k
+          const now = index === at
+          return (
+            <span
+              key={index}
+              className="mx-stack-word"
+              data-now={now || undefined}
+              style={{
+                color: PALETTE[(index + 3) % PALETTE.length]?.hl,
+                fontSize: now ? '1.25em' : '1em',
+              }}
+            >
+              {w.text}
+              {now && hasGlyph(w.text, icons) ? (
+                <span className="mx-stack-glyph">
+                  <Glyph word={w.text} mode={icons} />
+                </span>
+              ) : null}
+            </span>
+          )
+        })}
+      </div>
     </div>
   )
 }

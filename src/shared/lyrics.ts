@@ -252,6 +252,99 @@ export function iconFor(word: string): IconKey | null {
   return WORD_TO_ICON.get(clean) ?? null
 }
 
+/* ---------- Emoji for lyric words ---------- */
+
+const EMOJI_WORDS: Record<string, string[]> = {
+  '🔥': ['fire', 'fires', 'burn', 'burning', 'flame', 'flames', 'hot', 'lit', 'smoke'],
+  '❤️': ['heart', 'hearts', 'love', 'loved', 'loving', 'lover', 'baby', 'darling'],
+  '💔': ['heartbreak', 'broken', 'goodbye', 'cry', 'crying', 'hurt', 'hurts', 'pain'],
+  '😭': ['tears', 'cried', 'sad'],
+  '🌙': ['moon', 'moonlight', 'midnight', 'night', 'nights', 'tonight'],
+  '☀️': ['sun', 'sunshine', 'sunrise', 'sunset', 'summer', 'morning', 'day'],
+  '⭐': ['star', 'stars', 'starlight', 'shine', 'shining'],
+  '🌧️': ['rain', 'raining', 'storm', 'drown', 'drowning'],
+  '🌊': ['water', 'ocean', 'sea', 'wave', 'waves', 'tide', 'swim', 'river'],
+  '💨': ['wind', 'breeze', 'blow', 'blowing', 'breath', 'fast'],
+  '☁️': ['cloud', 'clouds', 'fog', 'heaven'],
+  '❄️': ['snow', 'winter', 'cold', 'ice', 'freeze', 'frozen'],
+  '🎵': ['song', 'songs', 'sing', 'singing', 'music', 'melody', 'radio', 'beat', 'tune'],
+  '🎤': ['mic', 'microphone', 'rap', 'rapper', 'verse'],
+  '👀': ['eye', 'eyes', 'see', 'seen', 'look', 'looking', 'watch', 'watching'],
+  '🏠': ['home', 'house', 'door', 'room'],
+  '🚗': ['car', 'cars', 'drive', 'driving', 'drove', 'ride', 'riding', 'whip'],
+  '📞': ['phone', 'call', 'calling', 'number'],
+  '💰': ['money', 'cash', 'dollar', 'dollars', 'rich', 'paid', 'coin', 'coins', 'bands'],
+  '👑': ['king', 'queen', 'crown', 'royal', 'majesty', 'boss'],
+  '⚡': ['lightning', 'thunder', 'electric', 'spark', 'power'],
+  '🌹': ['rose', 'roses', 'flower', 'flowers', 'garden', 'bloom'],
+  '🌳': ['tree', 'trees', 'forest', 'leaves', 'woods'],
+  '🔑': ['key', 'keys', 'unlock'],
+  '✈️': ['plane', 'fly', 'flying', 'flew', 'wings', 'airport', 'flight'],
+  '😊': ['smile', 'smiling', 'happy', 'joy'],
+  '😂': ['laugh', 'laughing', 'funny'],
+  '💀': ['dead', 'death', 'die', 'dying', 'grave', 'kill'],
+  '🔒': ['lock', 'locked', 'trapped', 'cage'],
+  '🔔': ['bell', 'bells', 'ring', 'ringing'],
+  '📸': ['camera', 'picture', 'pictures', 'photo', 'flash'],
+  '💃': ['dance', 'dancing', 'danced', 'floor', 'club', 'party', 'move'],
+  '🛣️': ['road', 'roads', 'street', 'streets', 'highway'],
+  '🏙️': ['city', 'town', 'downtown'],
+  '💎': ['diamond', 'diamonds', 'jewel', 'gem', 'ice'],
+  '👻': ['ghost', 'ghosts', 'haunt', 'haunted'],
+  '☕': ['coffee', 'tea', 'cup'],
+  '🍷': ['drink', 'drinks', 'wine', 'champagne', 'bottle', 'bottles', 'drunk'],
+  '🔫': ['gun', 'guns', 'shoot', 'shot', 'trigger'],
+  '👊': ['fight', 'fighting', 'punch', 'war'],
+  '🙏': ['pray', 'prayer', 'god', 'lord', 'bless'],
+  '👣': ['walk', 'walking', 'walked', 'step', 'steps', 'footsteps'],
+  '🏃': ['run', 'running', 'ran', 'runs', 'chase'],
+  '🌍': ['world', 'earth', 'planet'],
+  '🌅': ['dawn', 'horizon'],
+  '🎉': ['celebrate', 'celebration', 'birthday', 'tonight’s'],
+  '💋': ['kiss', 'kisses', 'lips'],
+  '🧠': ['mind', 'think', 'thinking', 'thought', 'brain', 'head'],
+  '✋': ['hand', 'hands', 'touch', 'hold', 'holding'],
+  '🦋': ['butterfly', 'butterflies'],
+  '🐍': ['snake', 'snakes'],
+  '🐺': ['wolf', 'wolves'],
+  '🎸': ['guitar'],
+  '🥀': ['wilt', 'withered', 'fade', 'faded', 'fading'],
+  '🌈': ['rainbow', 'colors', 'colours'],
+  '🪞': ['mirror'],
+  '🕯️': ['candle', 'candles'],
+  '💫': ['dream', 'dreams', 'dreaming', 'dizzy'],
+  '🏆': ['win', 'winning', 'won', 'champion', 'victory'],
+  '🕰️': [
+    'clock',
+    'clocks',
+    'time',
+    'hour',
+    'hours',
+    'minute',
+    'minutes',
+    'late',
+    'wait',
+    'waiting',
+    'forever',
+  ],
+}
+
+const WORD_TO_EMOJI: Map<string, string> = (() => {
+  const map = new Map<string, string>()
+  for (const [emoji, words] of Object.entries(EMOJI_WORDS))
+    for (const word of words) if (!map.has(word)) map.set(word, emoji)
+  return map
+})()
+
+/** An emoji for a lyric word, or null. Whole words only, ignoring punctuation. */
+export function emojiFor(word: string): string | null {
+  const clean = word
+    .toLowerCase()
+    .replace(/^[^a-z0-9’']+|[^a-z0-9’']+$/g, '')
+    .replace(/'s$/, '')
+  return WORD_TO_EMOJI.get(clean) ?? null
+}
+
 /* ---------- Places named in a lyric ---------- */
 
 const PLACES: [string, string, number, number][] = [
@@ -294,6 +387,37 @@ const PLACES: [string, string, number, number][] = [
   ['cairo', 'Cairo, Egypt', 30.0444, 31.2357],
   ['mumbai', 'Mumbai, India', 19.076, 72.8777],
   ['delhi', 'Delhi, India', 28.6139, 77.209],
+  ['new orleans', 'French Quarter, New Orleans', 29.9584, -90.0644],
+  ['nashville', 'Broadway, Nashville', 36.1612, -86.7785],
+  ['atlanta', 'Midtown, Atlanta', 33.7814, -84.3833],
+  ['houston', 'Downtown Houston', 29.7604, -95.3698],
+  ['detroit', 'Downtown Detroit', 42.3314, -83.0458],
+  ['toronto', 'Downtown Toronto', 43.6426, -79.3871],
+  ['vancouver', 'Gastown, Vancouver', 49.2844, -123.1089],
+  ['havana', 'Old Havana, Cuba', 23.1383, -82.3586],
+  ['lisbon', 'Alfama, Lisbon', 38.711, -9.1303],
+  ['prague', 'Old Town, Prague', 50.0875, 14.4213],
+  ['vienna', 'Innere Stadt, Vienna', 48.2082, 16.3738],
+  ['istanbul', 'Sultanahmet, Istanbul', 41.0054, 28.9768],
+  ['moscow', 'Red Square, Moscow', 55.7539, 37.6208],
+  ['beijing', 'Forbidden City, Beijing', 39.9163, 116.3972],
+  ['shanghai', 'The Bund, Shanghai', 31.24, 121.49],
+  ['osaka', 'Dotonbori, Osaka', 34.6687, 135.5013],
+  ['jakarta', 'Central Jakarta', -6.1754, 106.8272],
+  ['lagos', 'Victoria Island, Lagos', 6.4281, 3.4219],
+  ['nairobi', 'Nairobi, Kenya', -1.2864, 36.8172],
+  ['cape town', 'Table Mountain, Cape Town', -33.9628, 18.4098],
+  ['dublin', 'Temple Bar, Dublin', 53.3454, -6.2646],
+  ['edinburgh', 'Royal Mile, Edinburgh', 55.9503, -3.1883],
+  ['stockholm', 'Gamla Stan, Stockholm', 59.3251, 18.0711],
+  ['santorini', 'Oia, Santorini', 36.4618, 25.3753],
+  ['monaco', 'Monte Carlo, Monaco', 43.7384, 7.4246],
+  ['compton', 'Compton, California', 33.8958, -118.2201],
+  ['harlem', 'Harlem, New York', 40.8116, -73.9465],
+  ['queens', 'Queens, New York', 40.7282, -73.7949],
+  ['bronx', 'The Bronx, New York', 40.8448, -73.8648],
+  ['memphis', 'Beale Street, Memphis', 35.1397, -90.0526],
+  ['orlando', 'Orlando, Florida', 28.5383, -81.3792],
 ]
 
 /** A place named in the line, as a label for a map card, or null. */

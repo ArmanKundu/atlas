@@ -35,7 +35,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react'
-import type { IconKey } from '@shared/lyrics'
+import { emojiFor, iconFor, type IconKey } from '@shared/lyrics'
 
 const ICONS: Record<IconKey, LucideIcon> = {
   hourglass: Hourglass,
@@ -78,4 +78,15 @@ const ICONS: Record<IconKey, LucideIcon> = {
 export function WordIcon({ name }: { name: IconKey }) {
   const Icon = ICONS[name]
   return <Icon aria-hidden strokeWidth={2.4} style={{ width: '0.62em', height: '0.62em' }} />
+}
+
+/** The picture for a word in the chosen mode: a line icon, an emoji, or nothing. */
+export function Glyph({ word, mode }: { word: string; mode: 'icons' | 'emoji' | 'off' }) {
+  if (mode === 'off') return null
+  if (mode === 'emoji') {
+    const emoji = emojiFor(word)
+    return emoji ? <span className="mx-emoji">{emoji}</span> : null
+  }
+  const icon = iconFor(word)
+  return icon ? <WordIcon name={icon} /> : null
 }

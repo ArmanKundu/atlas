@@ -1418,3 +1418,9 @@ Replaces macOS Stickies. Built while the user was at tuition; everything is unre
   only outside host the renderer may load (`frame-src https://www.youtube-nocookie.com`, the CSP
   test now allows exactly that). Not verified in the app: YouTube may refuse to play inside the
   app's own origin; the glow window and the real Spotify read need a hand test.
+- **Update 3 (Music)**: the first glow ring was dropped from the page (code left, switched off) and
+  the random tremble removed after testing; the Messages blur was a stuck filter, now a short
+  timed smear. Added Fisheye Visual and Stack, per-line colour changes, emoji beside words, play,
+  pause and skip (AppleScript to the playing app), a button that opens Spotify's own search (Atlas
+  cannot search or play Spotify songs without a Spotify developer key), and an optional automatic
+  music-video backdrop found by a plain YouTube search of the song name (best effort; unsynced).

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { positionAt, type Lyrics } from '@shared/lyrics'
-import { BACKGROUNDS, FONTS, type MusicPrefs, type StyleId } from './prefs'
+import { BACKGROUNDS, FONTS, PALETTE, type MusicPrefs, type StyleId } from './prefs'
 import {
   ConstellationStyle,
   MessagesStyle,
@@ -9,12 +9,14 @@ import {
   type StyleProps,
 } from './styles'
 import {
+  FisheyeStyle,
   FocusStyle,
   HighlighterStyle,
   MosaicStyle,
   PosterStyle,
   ReelStyle,
   ScriptStyle,
+  StackStyle,
 } from './styles-more'
 import { GlowEdge } from './GlowEdge'
 import { pulseAt } from './pulse'
@@ -31,6 +33,8 @@ const RENDERERS: Record<StyleId, (props: StyleProps) => React.JSX.Element | null
   highlighter: HighlighterStyle,
   script: ScriptStyle,
   poster: PosterStyle,
+  fisheye: FisheyeStyle,
+  stack: StackStyle,
 }
 
 /**
@@ -46,6 +50,7 @@ export function Stage({
   message,
   title,
   videoFile,
+  videoId,
 }: {
   lyrics: Lyrics | null
   t: number
@@ -58,6 +63,8 @@ export function Stage({
   title?: { title: string; artist: string } | null
   /** A video file the student picked this session, played muted behind the lyrics. */
   videoFile?: string | null
+  /** A YouTube video id to play behind the words (found for the song, or pasted). */
+  videoId?: string
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState(480)
@@ -75,30 +82,38 @@ export function Stage({
   const font = FONTS.find((f) => f.id === prefs.font) ?? FONTS[0]
   const pos = useMemo(() => (lyrics ? positionAt(lyrics, t) : { line: -1, word: -1 }), [lyrics, t])
   const Render = RENDERERS[style]
+  const palette =
+    prefs.colours === 'auto'
+      ? PALETTE[(Math.max(pos.line, 0) + PALETTE.length * 4) % PALETTE.length]
+      : null
+  const video = videoId ?? prefs.videoId
   const vars = {
     '--lyric': prefs.lyric,
-    '--hl': prefs.highlight,
-    '--sec': prefs.secondary,
+    '--hl': palette?.hl ?? prefs.highlight,
+    '--sec': palette?.sec ?? prefs.secondary,
     '--font': font?.stack,
     fontSize: `${(height / 8.5) * prefs.size}px`,
   } as CSSProperties
 
   return (
     <div ref={ref} className={`mx-stage ${className ?? ''}`} style={vars}>
-      <div className="mx-bg" style={{ background: background?.css }} />
+      <div
+        className={`mx-bg ${prefs.background === 'black' ? '' : 'mx-bg-live'}`}
+        style={{ background: background?.css }}
+      />
       {videoFile ? (
         <video className="mx-video" src={videoFile} autoPlay muted loop playsInline />
-      ) : prefs.videoId ? (
+      ) : video ? (
         <iframe
           className="mx-video mx-video-frame"
           title="Background video"
-          src={`https://www.youtube-nocookie.com/embed/${prefs.videoId}?autoplay=1&mute=1&controls=0&loop=1&playlist=${prefs.videoId}&modestbranding=1&playsinline=1&disablekb=1&rel=0`}
+          src={`https://www.youtube-nocookie.com/embed/${video}?autoplay=1&mute=1&controls=0&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&disablekb=1&rel=0&cc_load_policy=0`}
           allow="autoplay; encrypted-media"
           referrerPolicy="strict-origin-when-cross-origin"
           tabIndex={-1}
         />
       ) : null}
-      {videoFile || prefs.videoId ? <div className="mx-video-dim" /> : null}
+      {videoFile || video ? <div className="mx-video-dim" /> : null}
       <div className="mx-grain" />
       {prefs.edgeGlow ? (
         <GlowEdge
@@ -143,7 +158,7 @@ export function Stage({
             </div>
           ) : null}
           <div className={style === 'visual' || style === 'ship' ? 'mx-center' : 'contents'}>
-            <Render lyrics={lyrics} t={t} pos={pos} />
+            <Render lyrics={lyrics} t={t} pos={pos} icons={prefs.icons} />
           </div>
         </>
       ) : null}

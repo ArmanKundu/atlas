@@ -134,3 +134,12 @@ describe('iconFor and placeIn', () => {
     expect(placeIn('promise a prairie')).toBeNull()
   })
 })
+
+describe('emojiFor', () => {
+  it('finds an emoji for known words and ignores punctuation', async () => {
+    const { emojiFor } = await import('../../src/shared/lyrics')
+    expect(emojiFor('Fire,')).toBe('🔥')
+    expect(emojiFor('Love')).toBe('❤️')
+    expect(emojiFor('the')).toBeNull()
+  })
+})

@@ -1,15 +1,18 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { motion } from 'framer-motion'
 import { Map as MapIcon, Navigation } from 'lucide-react'
-import { iconFor, placeInfo, type Lyrics, type PlaceInfo, type Position } from '@shared/lyrics'
+import { placeInfo, type Lyrics, type PlaceInfo, type Position } from '@shared/lyrics'
 import { RealMap } from './RealMap'
-import { WordIcon } from './WordIcon'
+import { hasGlyph, type IconMode } from './glyph'
+import { Glyph } from './WordIcon'
 
 export interface StyleProps {
   lyrics: Lyrics
   /** Song time, seconds. */
   t: number
   pos: Position
+  /** Whether words get a line icon, an emoji, or nothing. */
+  icons: IconMode
 }
 
 const STAMP = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
@@ -39,7 +42,7 @@ const lingering = (lyrics: Lyrics, i: number, t: number, grace: number): boolean
  * Three words at a time, stacked and bulging toward the middle like a lens. The word being sung
  * sits on a filled bar; words with a picture get an icon.
  */
-export function VisualStyle({ lyrics, t, pos }: StyleProps) {
+export function VisualStyle({ lyrics, t, pos, icons }: StyleProps) {
   if (!lingering(lyrics, pos.line, t, 0.9)) return null
   const line = lyrics.lines[pos.line]
   if (!line) return null
@@ -53,7 +56,7 @@ export function VisualStyle({ lyrics, t, pos }: StyleProps) {
       {rows.map((word, r) => {
         const index = page * 3 + r
         const state = index === pos.word ? 'on' : index < pos.word ? 'sung' : 'next'
-        const icon = iconFor(word.text)
+        const icon = hasGlyph(word.text, icons)
         return (
           <div
             key={index}
@@ -69,7 +72,7 @@ export function VisualStyle({ lyrics, t, pos }: StyleProps) {
             <span className="mx-visual-word">{word.text}</span>
             {icon ? (
               <span className="mx-visual-icon">
-                <WordIcon name={icon} />
+                <Glyph word={word.text} mode={icons} />
               </span>
             ) : null}
           </div>

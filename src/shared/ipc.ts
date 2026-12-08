@@ -533,6 +533,24 @@ export const ipcContract = {
     }),
     response: none,
   },
+  /** Pause, play, skip or go back in the player that is playing. */
+  'music:control': {
+    request: z.object({
+      app: z.enum(['spotify', 'music']),
+      action: z.enum(['toggle', 'next', 'previous']),
+    }),
+    response: none,
+  },
+  /** Opens the search page in the Spotify app. Atlas itself never searches or plays. */
+  'music:search': {
+    request: z.object({ query: z.string().trim().min(1).max(200) }),
+    response: none,
+  },
+  /** The YouTube id of the music video for a song, found by a plain search; null if none. */
+  'music:video': {
+    request: z.object({ title: z.string().max(300), artist: z.string().max(300) }),
+    response: z.object({ id: z.string().nullable() }),
+  },
   'music:keepAwake': { request: z.object({ on: z.boolean() }), response: none },
 
   // Library

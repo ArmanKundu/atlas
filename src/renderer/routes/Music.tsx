@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Check, Maximize2, Minus, Plus, RotateCcw } from 'lucide-react'
+import {
+  Check,
+  Maximize2,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Search,
+  SkipBack,
+  SkipForward,
+} from 'lucide-react'
 import { Switch } from 'radix-ui'
 import { Button } from '@/design/Button'
 import { Select } from '@/design/Form'
@@ -98,16 +109,39 @@ export function MusicRoute() {
     }
   }, [wantAwake])
 
-  // The glow round the whole screen lives in its own window; keep it in step with the settings.
+  // The screen glow is switched off for now (it did not look right); make sure no window is left.
   useEffect(() => {
     void call('music:glow', {
-      on: prefs.desktopGlow,
-      a: prefs.glowA,
-      b: prefs.glowB,
-      size: prefs.glowSize,
-      mode: prefs.glowMode,
+      on: false,
+      a: '#a855f7',
+      b: '#22d3ee',
+      size: 1,
+      mode: 'still',
     }).catch(() => undefined)
-  }, [prefs.desktopGlow, prefs.glowA, prefs.glowB, prefs.glowSize, prefs.glowMode])
+  }, [])
+
+  // Find the song's music video when asked to, to play muted behind the words.
+  const trackKey = playback.track ? `${playback.track.title}|${playback.track.artist}` : ''
+  const [found, setFound] = useState<{ key: string; id: string | null }>({ key: '', id: null })
+  useEffect(() => {
+    if (!prefs.autoVideo || !playback.track || prefs.source !== 'live') return
+    let live = true
+    const { title, artist } = playback.track
+    void call('music:video', { title, artist })
+      .then((r) => live && setFound({ key: `${title}|${artist}`, id: r.id }))
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+    // Only a new song should look again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefs.autoVideo, prefs.source, trackKey])
+  const autoId = prefs.autoVideo && found.key === trackKey && found.id ? found.id : undefined
+  const [query, setQuery] = useState('')
+  const control = (action: 'toggle' | 'next' | 'previous'): void => {
+    const app = playback.track?.app ?? 'spotify'
+    void call('music:control', { app, action }).catch(() => undefined)
+  }
 
   useEffect(() => {
     const onChange = (): void => setFullscreen(document.fullscreenElement === stageBox.current)
@@ -172,6 +206,7 @@ export function MusicRoute() {
       >
         <Stage
           videoFile={videoFile}
+          videoId={autoId}
           lyrics={playback.lyrics}
           t={t}
           prefs={prefs}
@@ -215,6 +250,26 @@ export function MusicRoute() {
               })}
             </div>
           ) : null}
+        </div>
+        <div className="flex items-center gap-1">
+          <Button
+            size="sm"
+            aria-label="Previous song"
+            icon={<SkipBack className="size-3.5" />}
+            onClick={() => control('previous')}
+          />
+          <Button
+            size="sm"
+            aria-label="Play or pause"
+            icon={playback.playing ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
+            onClick={() => control('toggle')}
+          />
+          <Button
+            size="sm"
+            aria-label="Next song"
+            icon={<SkipForward className="size-3.5" />}
+            onClick={() => control('next')}
+          />
         </div>
         <div className="flex items-center gap-2">
           <span className="text-2xs text-ink-3">Lyrics early or late?</span>
@@ -370,22 +425,57 @@ export function MusicRoute() {
       </Section>
 
       <Section
-        title="Glow and video"
-        description="Light round the edge, and a moving picture behind the words."
+        title="Song and picture"
+        description="Find a song in Spotify, and choose the colours, emoji and video."
       >
         <Card>
           <div className="grid gap-5 p-5 md:grid-cols-2">
+            <form
+              className="flex items-center gap-2 md:col-span-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (query.trim()) void call('music:search', { query }).catch(() => undefined)
+              }}
+            >
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search a song or artist in Spotify"
+                  aria-label="Search in Spotify"
+                  className="w-full rounded-md border border-line bg-surface py-2 pr-3 pl-9 text-ui text-ink"
+                />
+              </div>
+              <Button type="submit">Search in Spotify</Button>
+            </form>
+            <label className="grid gap-1.5">
+              <span className="text-2xs text-ink-3">Highlight colours</span>
+              <Select
+                value={prefs.colours}
+                onChange={(e) => update({ colours: e.target.value as MusicPrefs['colours'] })}
+              >
+                <option value="auto">Change with every line</option>
+                <option value="fixed">One colour</option>
+              </Select>
+            </label>
+            <label className="grid gap-1.5">
+              <span className="text-2xs text-ink-3">Pictures beside words</span>
+              <Select
+                value={prefs.icons}
+                onChange={(e) => update({ icons: e.target.value as MusicPrefs['icons'] })}
+              >
+                <option value="emoji">Emoji</option>
+                <option value="icons">Line icons</option>
+                <option value="off">None</option>
+              </Select>
+            </label>
             {(
               [
                 [
-                  'edgeGlow',
-                  'Edge glow on the lyric picture',
-                  'A coloured light running round it.',
-                ],
-                [
-                  'desktopGlow',
-                  'Glow round the whole screen',
-                  'Over every app, clicks pass through. Stays on while Atlas is open.',
+                  'autoVideo',
+                  'Play the music video behind the words',
+                  'Looks the song up on YouTube by its name. Muted, and not in time with the song.',
                 ],
               ] as const
             ).map(([field, label, hint]) => (
@@ -403,48 +493,8 @@ export function MusicRoute() {
                 </Switch.Root>
               </label>
             ))}
-            <label className="grid gap-1.5">
-              <span className="text-2xs text-ink-3">Glow moves</span>
-              <Select
-                value={prefs.glowMode}
-                onChange={(e) => update({ glowMode: e.target.value as MusicPrefs['glowMode'] })}
-              >
-                <option value="sync">With the words</option>
-                <option value="idle">Breathing</option>
-                <option value="still">Still</option>
-              </Select>
-            </label>
-            <label className="grid gap-1.5">
-              <span className="text-2xs text-ink-3">Glow width</span>
-              <input
-                type="range"
-                min={0.4}
-                max={2.5}
-                step={0.1}
-                value={prefs.glowSize}
-                onChange={(e) => update({ glowSize: Number(e.target.value) })}
-                aria-label="Glow width"
-              />
-            </label>
-            {(
-              [
-                ['glowA', 'Glow colour one'],
-                ['glowB', 'Glow colour two'],
-              ] as const
-            ).map(([field, label]) => (
-              <label key={field} className="flex items-center justify-between gap-3">
-                <span className="text-ui text-ink">{label}</span>
-                <input
-                  type="color"
-                  value={prefs[field]}
-                  onChange={(e) => update({ [field]: e.target.value })}
-                  aria-label={label}
-                  className="h-8 w-12 cursor-pointer rounded-md border border-line bg-surface p-0.5"
-                />
-              </label>
-            ))}
             <div className="grid gap-1.5 md:col-span-2">
-              <span className="text-2xs text-ink-3">Background video</span>
+              <span className="text-2xs text-ink-3">Or choose the video yourself</span>
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   value={videoText}
@@ -456,7 +506,7 @@ export function MusicRoute() {
                       update({ videoId: id })
                     }
                   }}
-                  placeholder="Paste a YouTube link (a music video, a loop…)"
+                  placeholder="Paste a YouTube link"
                   aria-label="YouTube link"
                   className="min-w-64 flex-1 rounded-md border border-line bg-surface px-3 py-2 text-ui text-ink"
                 />
@@ -489,9 +539,6 @@ export function MusicRoute() {
                   </Button>
                 ) : null}
               </div>
-              <p className="text-2xs text-ink-3">
-                Plays muted behind the words. A picked file is only kept until you leave this page.
-              </p>
             </div>
           </div>
         </Card>

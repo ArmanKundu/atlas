@@ -624,6 +624,17 @@ function lockDownSession(): void {
       isAppUrl(details.requestingUrl ?? '', devServerUrl),
   )
 
+  // YouTube's player refuses a page with no web address of its own (error 153), so its requests
+  // carry its own address as the referrer. Only that one host gets this.
+  defaultSession.webRequest.onBeforeSendHeaders(
+    { urls: ['https://www.youtube-nocookie.com/*'] },
+    (details, callback) => {
+      callback({
+        requestHeaders: { ...details.requestHeaders, Referer: 'https://www.youtube-nocookie.com/' },
+      })
+    },
+  )
+
   if (!devServerUrl) return
   const csp = buildCsp({ devServerUrl })
   defaultSession.webRequest.onHeadersReceived((details, callback) => {
