@@ -1426,6 +1426,7 @@ Replaces macOS Stickies. Built while the user was at tuition; everything is unre
   music-video backdrop found by a plain YouTube search of the song name (best effort; unsynced).
 
 ### D-093 Update 4: styles audited against the VoxelVerse colour clips
+
 - Studied all 12 style clips (and the three the user attached) as contact sheets. Common look: dark blob centre, colour glowing in from the edges, heavy grain; now the shared Music backdrop, with ten background presets that set the edge colours.
 - Kept the styles that read well and removed Rush, Torque, Flex, Recoil and Typeset (too small or too close to Highlighter). Added Iris, Warp, Stomp, Clippings and Collage; Fisheye now bows its letters like a lens and Stack is neon.
 - Messages: older bubbles no longer smear; typing sinks and pops each letter like stepping on a cloud.
