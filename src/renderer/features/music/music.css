@@ -888,7 +888,26 @@
 .mx-poster {
   transition: background 400ms ease;
 }
-/* Fisheye */
+/* Fisheye: three tiers like the reference, the last word above, this one centred, the next tipped back below */
+.mx-fisheye-word[data-tier='prev'] {
+  font-size: 0.8em;
+  opacity: 0.75;
+  transform: rotateX(28deg);
+  transform-origin: 50% 100%;
+}
+.mx-fisheye-word[data-tier='now'] {
+  font-size: 3em;
+  opacity: 1;
+  transform: none;
+}
+.mx-fisheye-word[data-tier='next'] {
+  font-size: 0.9em;
+  opacity: 0.4;
+  transform: rotateX(-40deg) scaleY(0.9);
+  transform-origin: 50% 0;
+  mask-image: linear-gradient(to bottom, #000, transparent);
+}
+/* Fisheye (old) */
 .mx-fisheye-lens {
   display: flex;
   flex-direction: column;

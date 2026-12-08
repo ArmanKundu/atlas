@@ -199,41 +199,29 @@ export function FisheyeStyle({ lyrics, t, pos, icons }: StyleProps) {
   const line = lyrics.lines[pos.line]
   if (!line) return null
   const at = Math.max(pos.word, 0)
-  const from = Math.max(0, at - 2)
-  const shown = line.words.slice(from, at + 1)
+  const tiers = [
+    { word: line.words[at - 1], tier: 'prev' },
+    { word: line.words[at], tier: 'now' },
+    { word: line.words[at + 1], tier: 'next' },
+  ]
   return (
     <div className="mx-fill mx-fisheye" key={pos.line}>
       <div className="mx-fisheye-lens">
-        {shown.map((word, k) => {
-          const index = from + k
-          const back = at - index
-          return (
-            <span
-              key={index}
-              className="mx-fisheye-word"
-              data-on={back === 0 || undefined}
-              style={
-                {
-                  fontSize: `${[3.1, 1.3, 0.72][back] ?? 0.5}em`,
-                  opacity: [1, 0.72, 0.42][back] ?? 0.3,
-                  transform: `rotateX(${back * 22}deg) scaleX(${1 - back * 0.12})`,
-                } as CSSProperties
-              }
-            >
-              {back === 0 ? (
-                <span className="mx-fisheye-echo" aria-hidden>
-                  {word.text}
-                </span>
-              ) : null}
-              {back === 0 ? <Bowed text={word.text} /> : word.text}
-              {back === 0 && hasGlyph(word.text, icons) ? (
-                <span className="mx-fisheye-glyph">
-                  <Glyph word={word.text} mode={icons} />
-                </span>
-              ) : null}
-            </span>
-          )
-        })}
+        {tiers.map(({ word, tier }) => (
+          <span key={`${at}-${tier}`} className="mx-fisheye-word" data-tier={tier}>
+            {tier === 'now' && word ? (
+              <span className="mx-fisheye-echo" aria-hidden>
+                {word.text}
+              </span>
+            ) : null}
+            {word ? tier === 'now' ? <Bowed text={word.text} /> : word.text : '\u00a0'}
+            {tier === 'now' && word && hasGlyph(word.text, icons) ? (
+              <span className="mx-fisheye-glyph">
+                <Glyph word={word.text} mode={icons} />
+              </span>
+            ) : null}
+          </span>
+        ))}
       </div>
     </div>
   )
