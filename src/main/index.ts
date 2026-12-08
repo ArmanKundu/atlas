@@ -40,6 +40,7 @@ import { importPaths } from './library'
 import { FolderLinks } from './folder-links'
 import { registerFolderHandlers } from './ipc/handlers/folders'
 import { registerLogbookHandlers } from './ipc/handlers/logbook'
+import { BoardRunner } from './board'
 import { localModels } from './ai/local-model'
 import {
   allowScreenRecording,
@@ -359,6 +360,23 @@ async function main(): Promise<void> {
   registry.handle('vcaa:addTopics', ({ subjectId }) => shared.addCourseTopics(subjectId))
   registry.handle('shared:capacity', () => shared.capacity())
   registry.handle('shared:recheckAccess', () => shared.recheckAccess())
+  const board = new BoardRunner({
+    client: () => shared.boardClient(),
+    isAdmin: async () => (await shared.status()).isAdmin,
+    dataDir: () => app.getPath('userData'),
+    log,
+    onChange: () => undefined,
+  })
+  void board.restore()
+  app.on('will-quit', () => void board.stop(true))
+  registry.handle('board:overview', () => board.overview())
+  registry.handle('board:exams', ({ campaignId }) => board.exams(campaignId))
+  registry.handle('board:status', () => board.status())
+  registry.handle('board:start', ({ jobs }) => board.start(jobs))
+  registry.handle('board:resume', () => board.resume())
+  registry.handle('board:stop', ({ keep }) => board.stop(keep))
+  registry.handle('board:campaignSave', (input) => board.saveCampaign(input))
+  registry.handle('board:campaignDelete', ({ id }) => board.deleteCampaign(id))
   registry.handle('admin:access', () => shared.adminAccess())
   registry.handle('admin:setAccess', (input) => shared.adminSetAccess(input))
   registry.handle('admin:setPassword', (input) => shared.adminSetPassword(input))

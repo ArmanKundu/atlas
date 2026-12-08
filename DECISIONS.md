@@ -1312,3 +1312,30 @@ The owner found the multiple-choice options "obviously AI" and wanted VCAA-style
   project, an OAuth client and Google's verification for Drive scopes, and Atlas would hold Google
   tokens. The web window reaches the same files and folders with none of that.
 - **Not verified in the app**: typecheck, lint and tests only; manual checklist given with v0.5.18.
+
+## D-092 Tasks: friends fill the VCAA question bank on their own Claude plan (2026-12-08)
+
+- **Why**: about 3,000 VCAA questions still need transcribing (and multiple-choice options
+  explaining). Running `scripts/vcaa/stage-b.mjs` and `stage-c.mjs` on one plan is slow; approved
+  friends offered their own Claude usage.
+- **What**: a Tasks page (Study › Library and progress, and the palette). The admin opens
+  _campaigns_: a kind of work (transcribe or explain) for one subject and a year range, with a
+  note, an order and open/closed (`supabase/board.sql`: `board_campaigns`, seeded with every
+  subject × both kinds). Each card shows progress, a bulk button ("Transcribe all Chemistry"), and
+  an expandable list of every exam with its own button; each section has "Do everything".
+- **How it runs**: `src/main/board.ts` (main process, so it keeps going with the window closed
+  and Atlas in the menu bar). It claims one exam at a time (`board_claim`, an advisory lock, a
+  45-minute claim, exams that failed this run skipped), downloads the PDF from the `vcaa` bucket
+  with the user's own shared-library session into `userData/board-cache`, and sends batches (up
+  to 6 questions over 6 pages, two at a time) to the official `claude` binary with Sonnet and only
+  the Read tool, which opens the PDF page range directly (no pdftoppm). Prompts are stage B and
+  C's. Results go through `board_save_transcription` / `board_save_explanations`, security-definer
+  functions that only fill empty fields (same difficulty rules as stage B). A Claude usage limit
+  (or the board offline) pauses it and it retries every 15 minutes while Atlas is open; the queue
+  is saved and comes back paused after a quit, with Resume.
+- **Privacy**: Atlas never reads Claude credentials; friends only ever touch the shared VCAA
+  material, never anyone's own files. Done cards say "Done" with no names.
+- **Later (planned in docs/plan-2026-12-07-tasks.md)**: a double-check kind run by a different
+  friend, "Report a mistake", more kinds (exam papers, other materials).
+- **Not verified in the app**: typecheck, lint and unit tests; the board functions were checked
+  in the database. A friend's real run needs their signed-in app.

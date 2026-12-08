@@ -9,6 +9,13 @@ import {
 import { LESSON_LOOK_IDS } from './lesson-looks'
 import { UpdateStatusSchema } from './update'
 import { ScanSessionSchema } from './scanner'
+import {
+  BoardCampaignInputSchema,
+  BoardCampaignSchema,
+  BoardExamSchema,
+  BoardJobSchema,
+  BoardStatusSchema,
+} from './board'
 import { CompanionStatusSchema } from './companion'
 import { FolderLinkStatusSchema } from './folder-links'
 import {
@@ -311,6 +318,21 @@ export const ipcContract = {
     response: z.object({ added: z.number(), state: CourseTopicsSchema.shape.state }),
   },
   'shared:recheckAccess': { request: none, response: CommunityStatusSchema },
+  // Tasks board (D-092): friends run VCAA transcription on their own Claude plan
+  'board:overview': { request: none, response: z.array(BoardCampaignSchema) },
+  'board:exams': {
+    request: z.object({ campaignId: z.string().uuid() }),
+    response: z.array(BoardExamSchema),
+  },
+  'board:status': { request: none, response: BoardStatusSchema },
+  'board:start': {
+    request: z.object({ jobs: z.array(BoardJobSchema).min(1).max(200) }),
+    response: none,
+  },
+  'board:resume': { request: none, response: none },
+  'board:stop': { request: z.object({ keep: z.boolean() }), response: none },
+  'board:campaignSave': { request: BoardCampaignInputSchema, response: none },
+  'board:campaignDelete': { request: z.object({ id: z.string().uuid() }), response: none },
   'admin:access': { request: none, response: z.array(AccessEntrySchema) },
   'admin:setAccess': {
     request: z.object({ userId: id, status: z.enum(['approved', 'waitlisted', 'removed']) }),

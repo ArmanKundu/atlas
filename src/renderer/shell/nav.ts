@@ -8,6 +8,7 @@ import {
   House,
   Layers,
   ListChecks,
+  ListTodo,
   Library,
   School,
   MessageCircle,
@@ -136,6 +137,12 @@ const NAV_TOOLSET: NavItem[] = [
     keywords: ['grades', 'marks', 'sac', 'scores', 'what if', 'study score', 'goal', 'tracker'],
   },
   {
+    to: '/tasks',
+    label: 'Tasks',
+    icon: ListTodo,
+    keywords: ['board', 'help', 'transcribe', 'explain', 'question bank', 'friends', 'claude'],
+  },
+  {
     to: '/timer',
     label: 'Timer',
     icon: Timer,
@@ -191,7 +198,7 @@ export const STUDY_GROUPS: { title: string; blurb: string; items: NavItem[] }[] 
   {
     title: 'Library and progress',
     blurb: 'Your files, shared resources, results and focus time',
-    items: ['/library', '/shared', '/results', '/timer'].map(byPath),
+    items: ['/library', '/shared', '/tasks', '/results', '/timer'].map(byPath),
   },
 ]
 

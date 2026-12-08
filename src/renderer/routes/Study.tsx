@@ -16,6 +16,7 @@ const ABOUT: Record<string, string> = {
   '/flashcards': 'Spaced review of what you need to remember',
   '/library': 'Your PDFs, papers and imported files',
   '/shared': 'Resources shared by friends and the community',
+  '/tasks': 'Help fill the VCAA question bank with your Claude plan',
   '/results': 'Marks, SAC scores and what-ifs',
   '/timer': 'Focus sessions and study time',
 }

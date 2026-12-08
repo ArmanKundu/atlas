@@ -312,6 +312,11 @@ export class CommunityLibrary {
     return this.client
   }
 
+  /** The signed-in client, for the Tasks board (D-092), which reads and saves through it. */
+  boardClient(): SupabaseClient {
+    return this.supabase()
+  }
+
   private async userId(): Promise<string> {
     const { data } = await this.supabase().auth.getSession()
     const id = data.session?.user.id

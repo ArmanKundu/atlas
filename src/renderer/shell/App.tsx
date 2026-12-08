@@ -29,6 +29,7 @@ import { SubjectRoute } from '@/routes/Subject'
 import { TimerRoute } from '@/routes/Timer'
 import { Today } from '@/routes/Today'
 import { Shared } from '@/routes/Shared'
+import { Tasks } from '@/routes/Tasks'
 import {
   AssistantRoute,
   FlashcardsRoute,
@@ -75,6 +76,7 @@ const router = createHashRouter([
       { path: 'explain', element: <Explain />, handle: { crumb: 'Explainer' } },
       { path: 'library', element: <LibraryRoute />, handle: { crumb: 'Library' } },
       { path: 'shared', element: <Shared />, handle: { crumb: 'Shared library' } },
+      { path: 'tasks', element: <Tasks />, handle: { crumb: 'Tasks' } },
       { path: 'viewer/:sourceId', element: <Viewer />, handle: { crumb: 'Library' } },
       { path: 'exam', element: <Exam />, handle: { crumb: 'Exam' } },
       { path: 'questions', element: <Questions />, handle: { crumb: 'Questions' } },
