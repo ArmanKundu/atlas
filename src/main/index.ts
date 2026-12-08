@@ -221,6 +221,7 @@ async function main(): Promise<void> {
   registry.handle('update:status', () => updater.current)
   registry.handle('update:check', () => updater.check())
   registry.handle('update:install', () => updater.install())
+  registry.handle('update:moveToApplications', () => updater.moveToApplications())
   registry.handle('update:revealBackup', ({ path }) => {
     if (path.startsWith(join(app.getPath('documents'), 'Atlas Backups')))
       shell.showItemInFolder(path)

@@ -13,6 +13,11 @@ export const UpdateStatusSchema = z.discriminatedUnion('state', [
     url: z.string(),
     /** False when this copy cannot replace itself (running from the disk image, or in dev). */
     canInstall: z.boolean(),
+    /**
+     * Why Update can't run yet: the release's files are still uploading (Atlas checks again by
+     * itself), or Atlas is running from the disk image or Downloads and must move to Applications.
+     */
+    blocker: z.enum(['uploading', 'move']).nullable().optional(),
   }),
   z.object({ state: z.literal('backingUp'), version: z.string() }),
   z.object({

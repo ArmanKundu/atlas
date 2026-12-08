@@ -249,6 +249,8 @@ export const ipcContract = {
   'update:status': { request: none, response: UpdateStatusSchema },
   'update:check': { request: none, response: UpdateStatusSchema },
   'update:install': { request: none, response: UpdateStatusSchema },
+  /** Copies Atlas into Applications and reopens it there, so updates can install. */
+  'update:moveToApplications': { request: none, response: z.boolean() },
   // Shared library (Supabase)
   'shared:status': { request: none, response: CommunityStatusSchema },
   'shared:signIn': {

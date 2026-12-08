@@ -1453,3 +1453,25 @@ Replaces macOS Stickies. Built while the user was at tuition; everything is unre
   and Argument analyst write paragraphs and analyses when asked. `PROMPT_VERSION` 3.
 - **Kept**: the AI provider's own safety policies (Atlas can't change those), never inventing
   quotes, page numbers or mark allocations, and the shared library's copyright rules for uploads.
+
+## D-095 Updates always install in place; the natural voice is a download in Settings (2026-12-08)
+
+- **Why**: a friend's Update button opened the GitHub page instead of installing. The banner fell
+  back to GitHub whenever `canInstall` was false, which happened when (1) Atlas checked while a
+  release was still uploading (the release shows on GitHub about ten minutes before its files)
+  and then kept that answer for six hours; (2) Atlas was opened from the disk image or straight
+  from Downloads (macOS App Translocation runs a read-only copy); (3) the account can't write to
+  Applications.
+- **What**: the status now says why it can't install (`blocker`): `uploading` shows "on its way"
+  and checks again every 3 minutes by itself; `move` offers a Move button
+  (`app.moveToApplicationsFolder`, then Atlas reopens from Applications). A non-writable
+  Applications folder no longer blocks: macOS asks for an administrator password in its own
+  dialog and the swap runs with those rights, reopening Atlas as the person. Update re-checks
+  GitHub first when its status is stale. Only a platform Atlas can't update itself on (not Mac or
+  Windows) still opens the release page.
+- **Voice**: Settings › AI has a "Natural voice" card: download Kokoro (about 90 MB, on-device)
+  with progress, pick from nine English voices, Play sample. Until it's downloaded the whiteboard
+  and screen helper use the Mac's robotic voice, so friends now get the good one up front.
+- **Note**: versions before this one still have the old banner. A friend on one of those can
+  restart Atlas (it re-checks 15 s after opening) or install this version once from the release
+  page; after that the banner installs in place.

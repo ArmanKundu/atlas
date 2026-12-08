@@ -51,7 +51,37 @@ export function UpdateBanner() {
   let title: string
   let detail: React.ReactNode
   let actions: React.ReactNode = null
-  if (s.state === 'available') {
+  if (s.state === 'available' && s.blocker === 'move') {
+    // Opened from the disk image or Downloads: it can't replace itself there.
+    title = `Atlas ${v} is here`
+    detail = <span className="text-ink-3">Move Atlas to Applications to update</span>
+    actions = (
+      <>
+        <Capsule tone="quiet" onClick={() => setDismissed(v)}>
+          Later
+        </Capsule>
+        <Capsule
+          tone="primary"
+          onClick={() => void call('update:moveToApplications').catch(() => undefined)}
+        >
+          Move
+        </Capsule>
+      </>
+    )
+  } else if (s.state === 'available' && s.blocker === 'uploading') {
+    title = `Atlas ${v} is on its way`
+    detail = <span className="text-ink-3">Still uploading; Atlas checks again by itself</span>
+    actions = (
+      <>
+        <Capsule tone="quiet" onClick={() => setDismissed(v)}>
+          Later
+        </Capsule>
+        <Capsule tone="primary" onClick={() => void call('update:check').catch(() => undefined)}>
+          Check now
+        </Capsule>
+      </>
+    )
+  } else if (s.state === 'available') {
     title = `Atlas ${v} is here`
     detail = (
       <button
@@ -70,6 +100,7 @@ export function UpdateBanner() {
         <Capsule
           tone="primary"
           onClick={() =>
+            // Only a computer Atlas can't update itself on (not a Mac or Windows) opens GitHub.
             s.canInstall
               ? void call('update:install').catch(() => undefined)
               : void call('shell:openExternal', { url: s.url })

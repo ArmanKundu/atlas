@@ -8,6 +8,7 @@ import { changed, useAction, useLive } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { call } from '@/lib/ipc'
 import { BuiltInModel } from './BuiltInModel'
+import { VoiceModel } from './VoiceModel'
 
 const GROUPS: { kind: ProviderStatus['kind']; title: string; hint: string }[] = [
   {
@@ -280,6 +281,7 @@ export function AiProviders() {
         </Select>
       </section>
       <BuiltInModel config={config.data} />
+      <VoiceModel />
       {GROUPS.map((group) => (
         <section key={group.kind}>
           <h3 className="font-semibold text-ink">{group.title}</h3>

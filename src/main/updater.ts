@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
   createWriteStream,
@@ -25,6 +25,8 @@ import type { ProfileManager } from './profiles'
 
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000
 const FIRST_CHECK_MS = 15_000
+/** A release whose files are still uploading is checked again this soon. */
+const UPLOADING_RECHECK_MS = 3 * 60 * 1000
 
 interface ReleaseAsset {
   name: string
@@ -59,6 +61,7 @@ export class Updater {
   private status: UpdateStatus = { state: 'idle', checkedAt: null }
   private release: Release | null = null
   private timer: NodeJS.Timeout | null = null
+  private recheck: NodeJS.Timeout | null = null
 
   constructor(
     private readonly deps: {
@@ -83,6 +86,7 @@ export class Updater {
         notes: 'Test release',
         url: `https://github.com/${UPDATE_REPO}/releases`,
         canInstall: false,
+        blocker: null,
       }
       return
     }
@@ -106,6 +110,7 @@ export class Updater {
 
   stop(): void {
     if (this.timer) clearInterval(this.timer)
+    if (this.recheck) clearTimeout(this.recheck)
   }
 
   private set(status: UpdateStatus): void {
@@ -136,12 +141,19 @@ export class Updater {
         return this.status
       }
       this.release = release
+      const blocker = this.blocker(release)
+      // A release appears on GitHub about ten minutes before its files finish uploading; a check
+      // in that window must not stick for six hours, so look again soon.
+      if (this.recheck) clearTimeout(this.recheck)
+      this.recheck =
+        blocker === 'uploading' ? setTimeout(() => void this.check(), UPLOADING_RECHECK_MS) : null
       this.set({
         state: 'available',
         version,
         notes: shortNotes(release.body),
         url: release.html_url,
         canInstall: this.canInstall(release),
+        blocker,
       })
     } catch (error) {
       this.deps.log.warn('update check failed', error)
@@ -150,34 +162,68 @@ export class Updater {
     return this.status
   }
 
-  /** The running `Atlas.app` on a Mac, or null when it is elsewhere (dev, a read-only disk image). */
+  /**
+   * The running `Atlas.app` on a Mac, or null when it can't be replaced where it is: in dev, on
+   * the disk image, or opened straight from Downloads (macOS then runs it from a hidden read-only
+   * copy, "App Translocation").
+   */
   private macBundle(): string | null {
     const exe = app.getPath('exe')
     const bundle = dirname(dirname(dirname(exe)))
     if (!bundle.endsWith('.app') || bundle.startsWith('/Volumes/')) return null
+    if (bundle.includes('/AppTranslocation/')) return null
+    return bundle
+  }
+
+  /** Whether the folder holding Atlas is writable without asking for the Mac's password. */
+  private static writable(dir: string): boolean {
     try {
-      accessSync(dirname(bundle), fsConstants.W_OK)
-      return bundle
+      accessSync(dir, fsConstants.W_OK)
+      return true
     } catch {
-      return null
+      return false
     }
+  }
+
+  /** Why Update can't run yet, or null when it can. */
+  private blocker(release: Release): 'uploading' | 'move' | null {
+    const names = release.assets.map((a) => a.name)
+    const ymlName = process.platform === 'darwin' ? 'latest-mac.yml' : 'latest.yml'
+    if (!pickAssetName(names, process.platform, process.arch) || !names.includes(ymlName))
+      return 'uploading'
+    if (process.platform === 'darwin' && app.isPackaged && !this.macBundle()) return 'move'
+    return null
   }
 
   private canInstall(release: Release): boolean {
     if (!app.isPackaged) return false
-    const name = pickAssetName(
-      release.assets.map((a) => a.name),
-      process.platform,
-      process.arch,
-    )
-    if (!name) return false
-    if (process.platform === 'darwin') return this.macBundle() !== null
-    return process.platform === 'win32'
+    if (process.platform !== 'darwin' && process.platform !== 'win32') return false
+    return this.blocker(release) === null
+  }
+
+  /**
+   * Copies Atlas into Applications and reopens it from there (Electron's own helper, which also
+   * handles the disk image and App Translocation), so updates can install in place.
+   */
+  moveToApplications(): boolean {
+    if (process.platform !== 'darwin' || !app.isPackaged) return false
+    try {
+      return app.moveToApplicationsFolder({
+        conflictHandler: () => true, // replace an older copy already in Applications
+      })
+    } catch (error) {
+      this.deps.log.warn('could not move Atlas to Applications', error)
+      return false
+    }
   }
 
   async install(): Promise<UpdateStatus> {
+    if (this.status.state !== 'available') return this.status
+    // Look again first: the status may be hours old (files that were still uploading are there by
+    // now, or a newer version came out).
+    if (!this.status.canInstall || this.status.blocker) await this.check()
     const release = this.release
-    if (!release || this.status.state !== 'available') return this.status
+    if (!release || this.status.state !== 'available' || !this.status.canInstall) return this.status
     const version = release.tag_name.replace(/^v/, '')
     try {
       // 1. A full copy of everyone's data, outside the app's own folder.
@@ -261,6 +307,15 @@ export class Updater {
     const previous = join(app.getPath('userData'), 'Previous version')
     const keep = join(previous, `Atlas ${app.getVersion()}.app`)
     const script = join(app.getPath('temp'), `atlas-swap-${process.pid}.sh`)
+    // Applications may not be writable for this account (not an administrator). Then macOS asks
+    // for an administrator's password in its own dialog (Atlas never sees it), the swap runs with
+    // those rights, and Atlas still reopens as the person, not as root.
+    const admin = !Updater.writable(dirname(bundle))
+    const user = process.env['USER'] ?? ''
+    const open =
+      admin && user
+        ? `launchctl asuser ${process.getuid?.() ?? 501} sudo -u ${q(user)} /usr/bin/open`
+        : '/usr/bin/open'
     writeFileSync(
       script,
       [
@@ -270,17 +325,31 @@ export class Updater {
         // Park the running version next to the data (one copy only), then put the new one in place.
         'mkdir -p "$PREV" && rm -rf "$PREV"/*.app',
         'if mv "$OLD" "$KEEP" && mv "$NEW" "$OLD"; then :; else',
-        '  [ -d "$OLD" ] || mv "$KEEP" "$OLD"; open "$OLD"; exit 1',
+        `  [ -d "$OLD" ] || mv "$KEEP" "$OLD"; ${open} "$OLD"; exit 1`,
         'fi',
         'xattr -dr com.apple.quarantine "$OLD" 2>/dev/null',
         // The downloaded zip and its unpacked copy are no longer needed.
         'rm -rf "$WORK"',
-        'open "$OLD"',
+        `${open} "$OLD"`,
         'rm -f "$0"',
       ].join('\n'),
       { mode: 0o755 },
     )
-    spawn('/bin/bash', [script], { detached: true, stdio: 'ignore' }).unref()
+    if (!admin) {
+      spawn('/bin/bash', [script], { detached: true, stdio: 'ignore' }).unref()
+      return
+    }
+    const shell = `/bin/bash ${q(script)} > /dev/null 2>&1 &`
+    await new Promise<void>((resolve, reject) => {
+      execFile(
+        '/usr/bin/osascript',
+        ['-e', `do shell script ${JSON.stringify(shell)} with administrator privileges`],
+        (error) => {
+          if (error) reject(new Error('The update needs an administrator password to finish.'))
+          else resolve()
+        },
+      )
+    })
   }
 
   private installWindows(installer: string): void {
