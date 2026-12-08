@@ -1438,3 +1438,18 @@ Replaces macOS Stickies. Built while the user was at tuition; everything is unre
 - Clippings now matches the laptop screen in the same clip: a pale serif page with the sung line marked in pink and the live word bold.
 - Fixed a bug where the backdrop edge colours followed the highlight instead of the chosen background.
 - Frames were checked by pausing the CSS animations at set times in headless Chrome and comparing with frames from the reference clip.
+
+## D-094 The AI does what the student asks: no homework refusals (2026-12-08)
+
+- **Why**: the Marker refused to answer a holiday booklet or write an answer guide for work the
+  student had already done, and lectured about handing work in. Atlas runs on the student's own
+  computer and plan; how they study is their call.
+- **What**: the house rule "Honesty" (do not write work they will submit; coach instead) is
+  replaced by "Helpfulness": do what they ask, fully, first time (every question in a booklet,
+  answer guides, worked solutions, model essays and paragraphs), with no refusing, lecturing or
+  swapping in coaching; at most one short suggestion at the end. The Examiner works on any
+  question (not only past papers); the Marker gives the full corrected answer when asked and
+  estimates a missing mark allocation instead of stopping to ask; the Essay coach, Text analyst
+  and Argument analyst write paragraphs and analyses when asked. `PROMPT_VERSION` 3.
+- **Kept**: the AI provider's own safety policies (Atlas can't change those), never inventing
+  quotes, page numbers or mark allocations, and the shared library's copyright rules for uploads.
