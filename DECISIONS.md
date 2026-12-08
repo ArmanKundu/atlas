@@ -1431,3 +1431,10 @@ Replaces macOS Stickies. Built while the user was at tuition; everything is unre
 - Kept the styles that read well and removed Rush, Torque, Flex, Recoil and Typeset (too small or too close to Highlighter). Added Iris, Warp, Stomp, Clippings and Collage; Fisheye now bows its letters like a lens and Stack is neon.
 - Messages: older bubbles no longer smear; typing sinks and pops each letter like stepping on a cloud.
 - Music screen simplified: compact style tiles, one Look panel, one Video control (Off, Find it for me, YouTube link, My file).
+
+### D-093 Update 5: Rush rebuilt from the monitor reference
+
+- Rush is the favourite style: the word smears in from the left and settles, a fan of soft light rays rises from the bottom edge on every change, the next two words wait tiny above, in a high-contrast serif with a white glow at the bottom corners.
+- Clippings now matches the laptop screen in the same clip: a pale serif page with the sung line marked in pink and the live word bold.
+- Fixed a bug where the backdrop edge colours followed the highlight instead of the chosen background.
+- Frames were checked by pausing the CSS animations at set times in headless Chrome and comparing with frames from the reference clip.

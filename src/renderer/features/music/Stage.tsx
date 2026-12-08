@@ -22,6 +22,7 @@ import {
   StompStyle,
   ClippingsStyle,
   CollageStyle,
+  RushStyle,
 } from './styles-more'
 import { GlowEdge } from './GlowEdge'
 import { pulseAt } from './pulse'
@@ -45,6 +46,7 @@ const RENDERERS: Record<StyleId, (props: StyleProps) => React.JSX.Element | null
   stomp: StompStyle,
   clippings: ClippingsStyle,
   collage: CollageStyle,
+  rush: RushStyle,
 }
 
 /**
@@ -102,6 +104,7 @@ export function Stage({
     '--hl': palette?.hl ?? prefs.highlight,
     '--sec': palette?.sec ?? prefs.secondary,
     '--font': font?.stack,
+    '--glow': background && background.id !== 'black' ? background.a : '#f3efe8',
     '--edge-a': background?.a ?? 'transparent',
     '--edge-b': background?.b ?? 'transparent',
     fontSize: `${(height / 8.5) * prefs.size}px`,

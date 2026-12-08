@@ -995,8 +995,8 @@
     radial-gradient(ellipse 36% 30% at 84% 74%, rgba(0, 0, 0, 0.5), transparent 100%),
     linear-gradient(
       135deg,
-      color-mix(in srgb, var(--hl) 55%, transparent),
-      color-mix(in srgb, var(--sec) 45%, transparent)
+      color-mix(in srgb, var(--edge-a) 62%, transparent),
+      color-mix(in srgb, var(--edge-b) 50%, transparent)
     );
   background-size:
     130% 130%,
@@ -1164,15 +1164,6 @@
     transform: translate(var(--x), var(--y)) rotate(var(--tilt)) scale(1.9);
   }
 }
-/* Clippings: paper */
-.mx-clip {
-  background: #f1eef2;
-  color: #2a2630;
-}
-.mx-clip .mx-hl-word[data-live] {
-  background: var(--hl);
-  color: #111;
-}
 
 /* Collage */
 .mx-collage {
@@ -1216,5 +1207,154 @@
     opacity: 0;
     transform: translateX(var(--shift)) translateY(0.5em) rotate(var(--tilt)) scale(0.8);
     filter: blur(0.08em);
+  }
+}
+
+/* Clippings: a pale page, the sung line marked in pink */
+.mx-clip {
+  background: #f0f1fa;
+  color: #3b3b4a;
+  font-family: 'Iowan Old Style', 'Palatino', Georgia, serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mx-clip-page {
+  max-width: 88%;
+  margin: 0;
+  font-size: 0.5em;
+  line-height: 1.55;
+  text-align: justify;
+  animation: mx-clip-shift 300ms ease-out both;
+}
+.mx-clip-line {
+  opacity: 0.62;
+}
+.mx-clip-line[data-now] {
+  opacity: 1;
+}
+.mx-clip-word {
+  transition: background 120ms ease;
+  padding: 0.05em 0;
+}
+.mx-clip-word[data-marked] {
+  background: color-mix(in srgb, var(--hl) 55%, #ffffff);
+  box-decoration-break: clone;
+}
+.mx-clip-word[data-live] {
+  font-weight: 800;
+  color: #000;
+}
+@keyframes mx-clip-shift {
+  from {
+    opacity: 0.4;
+    transform: translateY(0.5em);
+    filter: blur(0.08em);
+  }
+}
+/* Rush: rays of light, the word smearing in, two tiny words waiting above */
+.mx-rush {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Didot', 'Bodoni 72', 'Playfair Display', 'Times New Roman', serif;
+}
+.mx-rush-glow {
+  position: absolute;
+  inset: 0;
+  opacity: 0.7;
+  background:
+    radial-gradient(ellipse 58% 26% at 8% 112%, var(--glow), transparent 72%),
+    radial-gradient(ellipse 58% 26% at 92% 112%, var(--glow), transparent 72%),
+    radial-gradient(ellipse 70% 10% at 50% 114%, var(--glow), transparent 72%);
+}
+.mx-rush-rays {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.mx-rush-rays i {
+  position: absolute;
+  bottom: 0;
+  left: var(--x);
+  width: 0.55em;
+  height: 4.6em;
+  margin-left: -0.275em;
+  transform-origin: 50% 100%;
+  background: linear-gradient(to top, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0) 92%);
+  filter: blur(0.075em);
+  opacity: 0;
+  transform: rotate(var(--r)) scaleY(0.1);
+  animation: mx-ray 400ms cubic-bezier(0.2, 0.7, 0.3, 1) var(--d) both;
+}
+@keyframes mx-ray {
+  0% {
+    opacity: 0.95;
+    transform: rotate(var(--r)) scaleY(0.1);
+  }
+  45% {
+    opacity: 0.85;
+    transform: rotate(var(--r)) scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--r)) scaleY(1.08);
+  }
+}
+.mx-rush-word {
+  position: relative;
+  margin-top: -0.3em;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--lyric) 88%, var(--hl));
+  text-shadow:
+    0 0 0.45em rgba(255, 255, 255, 0.22),
+    0 0.03em 0 rgba(0, 0, 0, 0.35);
+  animation: mx-rush-in 420ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+@keyframes mx-rush-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-0.45em) scale(0.62);
+    filter: blur(0.14em);
+  }
+  40% {
+    opacity: 0.9;
+    transform: translateX(0.04em) scale(0.92);
+    filter: blur(0.06em);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+.mx-rush-up {
+  position: absolute;
+  font-size: 0.34em;
+  font-weight: 700;
+  color: var(--sec);
+  white-space: nowrap;
+  animation: mx-rush-up 380ms ease-out both;
+}
+.mx-rush-up[data-n='1'] {
+  left: 43%;
+  top: 30%;
+  font-size: 0.42em;
+}
+.mx-rush-up[data-n='2'] {
+  left: 54%;
+  top: 26%;
+  font-size: 0.24em;
+  opacity: 0.7;
+}
+@keyframes mx-rush-up {
+  from {
+    opacity: 0;
+    transform: translateY(0.5em) scale(0.8);
   }
 }

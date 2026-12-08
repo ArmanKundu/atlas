@@ -352,108 +352,6 @@ export function WarpStyle({ lyrics, t, pos }: StyleProps) {
 
 /* -------------------------------------------------------------------- Rush */
 
-/** Small words in the middle of the dark, the last few tiny around it, streaks shooting up on a change. */
-export function RushStyle({ lyrics, t, pos }: StyleProps) {
-  if (!inLine(lyrics, t, pos.line, 1)) return null
-  const line = lyrics.lines[pos.line]
-  const at = Math.max(pos.word, 0)
-  const word = line?.words[at]
-  if (!line || !word) return null
-  return (
-    <div className="mx-fill mx-rush" key={`${pos.line}-${at}`}>
-      <span className="mx-rush-near">{line.words[at - 1]?.text}</span>
-      <span className="mx-rush-far">{line.words[at - 2]?.text}</span>
-      <span className="mx-rush-now">{word.text}</span>
-      <span className="mx-rush-streaks" aria-hidden>
-        <i />
-        <i />
-        <i />
-        <i />
-      </span>
-    </div>
-  )
-}
-
-/* ------------------------------------------------------------------ Torque */
-
-/** Each word tips over in 3D onto a mirrored copy of itself, the one before still turning away above. */
-export function TorqueStyle({ lyrics, t, pos }: StyleProps) {
-  if (!inLine(lyrics, t, pos.line, 1)) return null
-  const line = lyrics.lines[pos.line]
-  const at = Math.max(pos.word, 0)
-  const word = line?.words[at]
-  if (!line || !word) return null
-  return (
-    <div className="mx-fill mx-torque" key={`${pos.line}-${at}`}>
-      <span className="mx-torque-prev">{line.words[at - 1]?.text}</span>
-      <span className="mx-torque-now">{word.text}</span>
-      <span className="mx-torque-mirror" aria-hidden>
-        {word.text}
-      </span>
-    </div>
-  )
-}
-
-/* -------------------------------------------------------------------- Flex */
-
-/** The sentence laid out in one row; the sung word lights up, and every few go giant and italic. */
-export function FlexStyle({ lyrics, t, pos }: StyleProps) {
-  if (!inLine(lyrics, t, pos.line, 1)) return null
-  const line = lyrics.lines[pos.line]
-  const at = Math.max(pos.word, 0)
-  if (!line) return null
-  const giant = line.words.length <= 2 || (pos.line + at) % 7 === 3
-  const word = line.words[at]
-  if (giant && word) {
-    return (
-      <div className="mx-fill mx-flex">
-        <span className="mx-flex-giant" key={`${pos.line}-${at}`}>
-          {word.text}
-        </span>
-      </div>
-    )
-  }
-  return (
-    <div className="mx-fill mx-flex">
-      <p className="mx-flex-line">
-        {line.words.map((w, i) => (
-          <span key={i} data-now={i === at || undefined} data-sung={i < at || undefined}>
-            {w.text}{' '}
-          </span>
-        ))}
-      </p>
-    </div>
-  )
-}
-
-/* ------------------------------------------------------------------ Recoil */
-
-/** The line builds up word by word, each bouncing in at its own tilt, the newest in the highlight. */
-export function RecoilStyle({ lyrics, t, pos }: StyleProps) {
-  if (!inLine(lyrics, t, pos.line, 1)) return null
-  const line = lyrics.lines[pos.line]
-  const at = Math.max(pos.word, 0)
-  if (!line) return null
-  return (
-    <div className="mx-fill mx-recoil" key={pos.line}>
-      <p className="mx-recoil-line">
-        {line.words.slice(0, at + 1).map((w, i) => {
-          const r = rng(hash(w.text) + i)
-          return (
-            <span
-              key={i}
-              data-now={i === at || undefined}
-              style={{ '--tilt': `${(r() - 0.5) * 12}deg` } as CSSProperties}
-            >
-              {w.text}{' '}
-            </span>
-          )
-        })}
-      </p>
-    </div>
-  )
-}
-
 /* ------------------------------------------------------------------- Stomp */
 
 /** Each word is thrown to a different spot at a different angle; the older ones shrink to the corners. */
@@ -496,11 +394,80 @@ export function StompStyle({ lyrics, t, pos }: StyleProps) {
 
 /* --------------------------------------------------------------- Clippings */
 
-/** A pale paper page of lyrics with a marker box on the sung word. */
-export function ClippingsStyle(props: StyleProps) {
+/** A pale page of serif text; the line being sung is marked in pink as it goes, the live word bold. */
+export function ClippingsStyle({ lyrics, pos }: StyleProps) {
+  if (pos.line < 0) return null
+  const from = Math.max(0, pos.line - 2)
+  const lines = lyrics.lines.slice(from, pos.line + 5)
   return (
     <div className="mx-fill mx-clip">
-      <HighlighterStyle {...props} />
+      <p className="mx-clip-page" key={pos.line}>
+        {lines.map((line, k) => {
+          const i = from + k
+          return (
+            <span key={i} className="mx-clip-line" data-now={i === pos.line || undefined}>
+              {line.words.map((word, w) => (
+                <span
+                  key={w}
+                  className="mx-clip-word"
+                  data-marked={(i === pos.line && w <= pos.word) || undefined}
+                  data-live={(i === pos.line && w === pos.word) || undefined}
+                >
+                  {word.text}{' '}
+                </span>
+              ))}
+            </span>
+          )
+        })}
+      </p>
+    </div>
+  )
+}
+
+/* -------------------------------------------------------------------- Rush */
+
+/**
+ * One word at a time in a high-contrast serif. Each change throws up a fan of light rays from the
+ * bottom edge while the new word smears in from the left and settles; the next two words wait,
+ * tiny, above it.
+ */
+export function RushStyle({ lyrics, t, pos }: StyleProps) {
+  if (!inLine(lyrics, t, pos.line, 1.2)) return null
+  const line = lyrics.lines[pos.line]
+  const at = Math.max(pos.word, 0)
+  const word = line?.words[at]
+  if (!line || !word) return null
+  const ahead = (n: number) =>
+    line.words[at + n] ?? lyrics.lines[pos.line + 1]?.words[at + n - line.words.length]
+  const clean = word.text
+  const size = clean.length > 9 ? 1.2 : clean.length > 6 ? 1.5 : 1.8
+  const id = `${pos.line}-${at}`
+  return (
+    <div className="mx-fill mx-rush">
+      <span className="mx-rush-glow" aria-hidden />
+      <div className="mx-rush-rays" key={`r${id}`} aria-hidden>
+        {[0, 1, 2, 3, 4, 5, 6].map((k) => (
+          <i
+            key={k}
+            style={
+              {
+                '--r': `${(k - 3) * 3.6}deg`,
+                '--x': `${(k - 3) * 0.42}em`,
+                '--d': `${k * 14}ms`,
+              } as CSSProperties
+            }
+          />
+        ))}
+      </div>
+      <span className="mx-rush-up" data-n="1" key={`a${id}`}>
+        {ahead(1)?.text}
+      </span>
+      <span className="mx-rush-up" data-n="2" key={`b${id}`}>
+        {ahead(2)?.text}
+      </span>
+      <span className="mx-rush-word" key={`w${id}`} style={{ fontSize: `${size}em` }}>
+        {clean}
+      </span>
     </div>
   )
 }

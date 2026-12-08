@@ -16,6 +16,7 @@ export type StyleId =
   | 'stomp'
   | 'clippings'
   | 'collage'
+  | 'rush'
 
 export const STYLES: {
   id: StyleId
@@ -24,6 +25,13 @@ export const STYLES: {
   blurb: string
   previewAt: number
 }[] = [
+  {
+    id: 'rush',
+    group: 'Kinetic type',
+    name: 'Rush',
+    blurb: 'Each word rushes in on rays of light, the next two tiny above it.',
+    previewAt: 13.3,
+  },
   {
     id: 'visual',
     group: 'Kinetic type',
