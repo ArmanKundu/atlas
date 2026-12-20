@@ -3,27 +3,33 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="dark light" />
+    <meta
+      name="description"
+      content="Atlas is a free VCE study app for Mac: notes, past exams with examiner reports, flashcards and an AI tutor, all on your laptop."
+    />
     <link rel="icon" href="icon.png" />
     <link rel="apple-touch-icon" href="icon.png" />
-    <title>Download Atlas</title>
+    <title>Atlas: your VCE study app</title>
     <style>
       :root {
-        --bg: #f5f6f8;
+        --bg: #f3f5f9;
         --surface: #fff;
         --ink: #0d1424;
-        --ink-2: #5b6474;
+        --ink-2: #566074;
         --hair: rgb(13 20 36 / 0.09);
-        --track: rgb(13 20 36 / 0.05);
+        --blue: #1f6bff;
+        --blue-2: #5aa0ff;
+        --nav: rgb(243 245 249 / 0.78);
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg: #0b0d12;
-          --surface: #161a22;
+          --bg: #080a10;
+          --surface: #131722;
           --ink: #f2f4f8;
           --ink-2: #a3abb8;
           --hair: rgb(255 255 255 / 0.09);
-          --track: rgb(255 255 255 / 0.06);
+          --nav: rgb(8 10 16 / 0.72);
         }
       }
       * {
@@ -34,133 +40,671 @@
         background: var(--bg);
         color: var(--ink);
         font:
-          100%/1.5 system-ui,
+          100%/1.55 system-ui,
           -apple-system,
           'Segoe UI',
           sans-serif;
         -webkit-font-smoothing: antialiased;
+        scroll-behavior: smooth;
       }
-      main {
-        display: grid;
-        justify-items: center;
-        max-width: 34rem;
-        min-height: 100dvh;
-        margin: 0 auto;
-        padding: 12vh 1.5rem 3rem;
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      img {
+        display: block;
+        max-width: 100%;
+      }
+      .wrap {
+        width: min(72rem, 100% - 2rem);
+        margin-inline: auto;
+      }
+
+      /* Top bar */
+      nav {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        backdrop-filter: blur(18px) saturate(160%);
+        background: var(--nav);
+      }
+      nav .wrap {
+        display: flex;
+        align-items: center;
+        gap: 1.75rem;
+        height: 4rem;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+      .brand img {
+        width: 1.9rem;
+        height: 1.9rem;
+        border-radius: 0.5rem;
+      }
+      .links {
+        display: flex;
+        gap: 1.6rem;
+        margin-left: 0.6rem;
+        color: var(--ink-2);
+        font-size: 0.94rem;
+      }
+      .links a:hover {
+        color: var(--ink);
+      }
+      .pill {
+        margin-left: auto;
+        padding: 0.5rem 1.1rem;
+        border-radius: 999px;
+        background: var(--surface);
+        border: 1px solid var(--hair);
+        font-size: 0.92rem;
+        font-weight: 550;
+      }
+
+      /* Hero card, full width and rounded like a window */
+      .hero {
+        position: relative;
+        overflow: hidden;
+        margin: 0.25rem auto 0;
+        width: min(96rem, 100% - 1.5rem);
+        border-radius: 2rem;
+        padding: clamp(4rem, 11vw, 8rem) 1.5rem clamp(10rem, 24vw, 17rem);
         text-align: center;
+        color: #fff;
+        background:
+          radial-gradient(60rem 28rem at 50% 105%, rgb(31 107 255 / 0.55), transparent 70%),
+          radial-gradient(40rem 22rem at 12% 0%, rgb(90 160 255 / 0.22), transparent 70%),
+          radial-gradient(36rem 20rem at 92% 10%, rgb(130 90 255 / 0.22), transparent 70%), #070b18;
       }
-      .icon {
-        width: 7rem;
-        height: 7rem;
-        border-radius: 1.6rem;
-        box-shadow: 0 18px 40px -16px rgb(12 100 239 / 0.6);
-        animation: float 0.7s cubic-bezier(0.32, 0.72, 0, 1) both;
+      .hero::before {
+        /* soft falling specks, a nod to a quiet night of studying */
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image:
+          radial-gradient(1.5px 1.5px at 20% 30%, rgb(255 255 255 / 0.7), transparent),
+          radial-gradient(1px 1px at 70% 20%, rgb(255 255 255 / 0.55), transparent),
+          radial-gradient(1.5px 1.5px at 85% 60%, rgb(255 255 255 / 0.5), transparent),
+          radial-gradient(1px 1px at 35% 70%, rgb(255 255 255 / 0.5), transparent),
+          radial-gradient(1px 1px at 55% 45%, rgb(255 255 255 / 0.45), transparent);
+        background-size: 22rem 18rem;
+        animation: drift 40s linear infinite;
+        opacity: 0.8;
       }
-      @keyframes float {
-        from {
-          opacity: 0;
-          transform: translateY(12px) scale(0.94);
+      @keyframes drift {
+        to {
+          background-position: 0 18rem;
         }
       }
-      h1 {
-        margin-top: 1.6rem;
-        font-size: clamp(2.2rem, 8vw, 3rem);
-        line-height: 1.04;
-        letter-spacing: -0.03em;
+      .hero > * {
+        position: relative;
       }
-      .lede {
-        margin-top: 0.7rem;
-        color: var(--ink-2);
-        font-size: 1.0625rem;
-        text-wrap: balance;
-      }
-      .primary {
+      .chip {
         display: inline-flex;
         align-items: center;
         gap: 0.5rem;
-        margin-top: 2rem;
-        padding: 0.95rem 1.6rem;
-        border-radius: 99px;
-        background: linear-gradient(180deg, #3cb9ff, #0c64ef);
-        color: #fff;
-        font-size: 1.0625rem;
-        font-weight: 650;
-        text-decoration: none;
-        box-shadow: 0 10px 24px -10px rgb(12 100 239 / 0.7);
-        transition: transform 0.1s ease-out;
+        padding: 0.35rem 0.9rem 0.35rem 0.4rem;
+        border-radius: 999px;
+        background: rgb(255 255 255 / 0.1);
+        border: 1px solid rgb(255 255 255 / 0.14);
+        font-size: 0.88rem;
+        backdrop-filter: blur(10px);
       }
-      .primary:active {
+      .chip img {
+        width: 1.4rem;
+        height: 1.4rem;
+        border-radius: 0.4rem;
+      }
+      h1 {
+        margin: 1.4rem auto 0;
+        max-width: 14ch;
+        font-size: clamp(2.6rem, 7.5vw, 5.4rem);
+        line-height: 1.02;
+        letter-spacing: -0.04em;
+        font-weight: 680;
+      }
+      .sub {
+        margin: 1.4rem auto 0;
+        max-width: 34rem;
+        color: rgb(255 255 255 / 0.72);
+        font-size: clamp(1rem, 2vw, 1.15rem);
+      }
+      .cta {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 0.8rem;
+        margin-top: 2rem;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.9rem 1.5rem;
+        border-radius: 999px;
+        font-weight: 600;
+        font-size: 1rem;
+        transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+      }
+      .btn:active {
         transform: scale(0.97);
       }
-      .version {
-        margin-top: 0.7rem;
+      .btn.light {
+        background: #fff;
+        color: #0d1424;
+      }
+      .btn.glass {
+        background: rgb(255 255 255 / 0.12);
+        border: 1px solid rgb(255 255 255 / 0.16);
+        color: #fff;
+      }
+      .btn.blue {
+        background: var(--blue);
+        color: #fff;
+      }
+      .btn[aria-disabled='true'] {
+        opacity: 0.55;
+        pointer-events: none;
+      }
+      .fine {
+        margin-top: 1rem;
+        font-size: 0.85rem;
+        color: rgb(255 255 255 / 0.55);
+      }
+
+      /* The app window, rising out of the hero */
+      .shot {
+        margin: calc(-1 * clamp(8rem, 20vw, 14rem)) auto 0;
+        position: relative;
+        width: min(64rem, 100% - 2.5rem);
+        border-radius: 1rem;
+        overflow: hidden;
+        border: 1px solid var(--hair);
+        box-shadow:
+          0 40px 90px -30px rgb(0 0 0 / 0.55),
+          0 0 0 8px rgb(255 255 255 / 0.05);
+        background: var(--surface);
+      }
+      .shot img {
+        width: 100%;
+      }
+
+      section {
+        padding: clamp(4rem, 9vw, 7rem) 0 0;
+      }
+      .eyebrow {
+        color: var(--blue);
+        font-weight: 600;
+        font-size: 0.9rem;
+      }
+      h2 {
+        margin-top: 0.5rem;
+        max-width: 18ch;
+        font-size: clamp(2rem, 4.8vw, 3.4rem);
+        line-height: 1.05;
+        letter-spacing: -0.035em;
+        font-weight: 660;
+      }
+      .lede {
+        margin-top: 1rem;
+        max-width: 38rem;
         color: var(--ink-2);
-        font-size: 0.8125rem;
+        font-size: 1.1rem;
+      }
+
+      .trio {
+        display: grid;
+        gap: 1rem;
+        margin-top: 2.5rem;
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .card {
+        padding: 1.5rem;
+        border-radius: 1.4rem;
+        background: var(--surface);
+        border: 1px solid var(--hair);
+      }
+      .card h3 {
+        font-size: 1.15rem;
+        letter-spacing: -0.015em;
+      }
+      .card p {
+        margin-top: 0.4rem;
+        color: var(--ink-2);
+        font-size: 0.97rem;
+      }
+      .dot {
+        width: 2.4rem;
+        height: 2.4rem;
+        margin-bottom: 1rem;
+        border-radius: 0.8rem;
+        display: grid;
+        place-items: center;
+        font-size: 1.2rem;
+        background: rgb(31 107 255 / 0.12);
+      }
+
+      /* Alternating feature rows */
+      .row {
+        display: grid;
+        gap: clamp(1.5rem, 5vw, 4rem);
+        align-items: center;
+        grid-template-columns: 1fr 1.25fr;
+        margin-top: clamp(3rem, 7vw, 5.5rem);
+      }
+      .row.flip {
+        grid-template-columns: 1.25fr 1fr;
+      }
+      .row.flip .text {
+        order: 2;
+      }
+      .row h3 {
+        font-size: clamp(1.6rem, 3.4vw, 2.3rem);
+        line-height: 1.1;
+        letter-spacing: -0.03em;
+      }
+      .row p {
+        margin-top: 0.8rem;
+        color: var(--ink-2);
+      }
+      .row ul {
+        margin: 1rem 0 0 1.1rem;
+        color: var(--ink-2);
+      }
+      .row li {
+        margin: 0.25rem 0;
+      }
+      .row .shot {
+        margin: 0;
+        width: 100%;
+        box-shadow: 0 30px 70px -34px rgb(0 0 0 / 0.5);
+      }
+
+      /* Privacy band */
+      .band {
+        margin-top: clamp(4rem, 9vw, 7rem);
+        padding: clamp(2.5rem, 6vw, 4.5rem);
+        border-radius: 2rem;
+        color: #fff;
+        background:
+          radial-gradient(40rem 20rem at 85% 0%, rgb(31 107 255 / 0.5), transparent 70%), #0a0f1e;
+      }
+      .band h2 {
+        max-width: 20ch;
+      }
+      .band .lede {
+        color: rgb(255 255 255 / 0.7);
+      }
+      .stats {
+        display: grid;
+        gap: 1.5rem;
+        margin-top: 2.5rem;
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .stats b {
+        display: block;
+        font-size: clamp(2rem, 5vw, 3.2rem);
+        letter-spacing: -0.04em;
+        line-height: 1;
+      }
+      .stats span {
+        display: block;
+        margin-top: 0.5rem;
+        color: rgb(255 255 255 / 0.65);
+        font-size: 0.95rem;
+      }
+
+      /* Download */
+      .download {
+        text-align: center;
+      }
+      .download h2,
+      .download .lede {
+        margin-inline: auto;
+      }
+      .download .cta {
+        margin-top: 1.8rem;
+      }
+      .ver {
+        margin-top: 0.9rem;
+        color: var(--ink-2);
+        font-size: 0.9rem;
       }
       .others {
-        display: grid;
-        gap: 0.5rem;
-        width: 100%;
-        margin-top: 2.2rem;
-        padding: 0.5rem;
-        border-radius: 1.1rem;
-        background: var(--surface);
-        box-shadow: inset 0 0 0 0.5px var(--hair);
-        text-align: left;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.6rem;
+        margin-top: 1.2rem;
       }
       .others a {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 0.8rem 0.9rem;
-        border-radius: 0.8rem;
-        color: var(--ink);
-        text-decoration: none;
-      }
-      .others a:hover,
-      .others a:active {
-        background: var(--track);
+        display: grid;
+        padding: 0.6rem 1rem;
+        border-radius: 0.9rem;
+        background: var(--surface);
+        border: 1px solid var(--hair);
+        font-size: 0.9rem;
+        text-align: left;
       }
       .others small {
         color: var(--ink-2);
       }
       .steps {
-        margin-top: 2rem;
+        max-width: 34rem;
+        margin: 2rem auto 0;
         color: var(--ink-2);
-        font-size: 0.875rem;
+        font-size: 0.92rem;
         text-align: left;
+      }
+      .steps li {
+        margin: 0.4rem 0 0 1.1rem;
       }
       .steps b {
         color: var(--ink);
       }
-      .steps li {
-        margin: 0.35rem 0 0 1.1rem;
+
+      /* FAQ */
+      .faq {
+        max-width: 46rem;
+        margin-top: 2rem;
+      }
+      details {
+        padding: 1.1rem 0;
+        border-bottom: 1px solid var(--hair);
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 1.05rem;
+        list-style: none;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary::after {
+        content: '+';
+        float: right;
+        color: var(--ink-2);
+      }
+      details[open] summary::after {
+        content: '–';
+      }
+      details p {
+        margin-top: 0.6rem;
+        color: var(--ink-2);
+      }
+
+      footer {
+        margin-top: clamp(4rem, 8vw, 6rem);
+        padding: 2rem 0 3rem;
+        border-top: 1px solid var(--hair);
+        color: var(--ink-2);
+        font-size: 0.9rem;
+      }
+      footer .wrap {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem 1.5rem;
+        justify-content: space-between;
+      }
+
+      .reveal {
+        opacity: 0;
+        transform: translateY(18px);
+        transition:
+          opacity 0.7s cubic-bezier(0.32, 0.72, 0, 1),
+          transform 0.7s cubic-bezier(0.32, 0.72, 0, 1);
+      }
+      .reveal.in {
+        opacity: 1;
+        transform: none;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .reveal {
+          opacity: 1;
+          transform: none;
+          transition: none;
+        }
+        .hero::before {
+          animation: none;
+        }
+      }
+      @media (max-width: 52rem) {
+        .links {
+          display: none;
+        }
+        .trio,
+        .stats {
+          grid-template-columns: 1fr;
+        }
+        .row,
+        .row.flip {
+          grid-template-columns: 1fr;
+        }
+        .row.flip .text {
+          order: 0;
+        }
       }
     </style>
   </head>
   <body>
-    <main>
-      <img class="icon" src="icon.png" alt="Atlas" />
-      <h1>Atlas</h1>
-      <p class="lede">
-        Your VCE study app: notes, practice exams, flashcards and an AI tutor, all on your laptop.
+    <nav>
+      <div class="wrap">
+        <a class="brand" href="#top"><img src="icon.png" alt="" />Atlas</a>
+        <div class="links">
+          <a href="#what">What it does</a>
+          <a href="#tools">Study tools</a>
+          <a href="#tutor">AI tutor</a>
+          <a href="#private">Privacy</a>
+          <a href="#faq">FAQ</a>
+        </div>
+        <a class="pill" href="#download">Download</a>
+      </div>
+    </nav>
+
+    <header class="hero" id="top">
+      <span class="chip"><img src="icon.png" alt="" />A free study app for VCE students</span>
+      <h1>Make your laptop a calm place to study.</h1>
+      <p class="sub">
+        Notes, past exams with the examiner’s report, flashcards and an AI tutor that explains
+        things on a whiteboard. All on your own computer.
       </p>
-      <a class="primary" id="primary" href="https://github.com/ArmanKundu/atlas/releases/latest"
-        >Download Atlas</a
-      >
-      <p class="version" id="version">Finding the latest version…</p>
-      <div class="others" id="others"></div>
-      <ol class="steps" id="steps">
-        <li>
-          <b>Mac:</b> open the .dmg and drag Atlas into Applications. If macOS says it can&rsquo;t
-          check the app, open <b>System Settings → Privacy &amp; Security</b> and click
-          <b>Open Anyway</b>.
-        </li>
-        <li><b>Windows:</b> coming soon.</li>
-        <li>Then sign in, pick your subjects and connect your AI.</li>
-      </ol>
+      <div class="cta">
+        <a class="btn light dl" href="https://github.com/ArmanKundu/atlas/releases/latest"
+          >Download Atlas</a
+        >
+        <a class="btn glass" href="#what">See what’s inside</a>
+      </div>
+      <p class="fine ver">Free · macOS · your data stays on your laptop</p>
+    </header>
+
+    <div class="shot reveal"><img src="shots/08-home-dark.jpg" alt="Atlas chat screen" /></div>
+
+    <main class="wrap">
+      <section id="what" class="reveal">
+        <p class="eyebrow">What it does</p>
+        <h2>One app for the whole year.</h2>
+        <p class="lede">
+          Atlas knows your subjects, your timetable and your exam dates, so what you open first is
+          what you need next.
+        </p>
+        <div class="trio">
+          <div class="card">
+            <div class="dot">📚</div>
+            <h3>Past exams, properly</h3>
+            <p>
+              Every VCAA question with the examiner’s report, the average mark and the mistakes
+              students make.
+            </p>
+          </div>
+          <div class="card">
+            <div class="dot">🧠</div>
+            <h3>Flashcards that remember</h3>
+            <p>Spaced review brings back exactly what you’re about to forget, and nothing else.</p>
+          </div>
+          <div class="card">
+            <div class="dot">✨</div>
+            <h3>An AI that helps</h3>
+            <p>
+              Ask anything in plain words. It uses your own Claude, ChatGPT or Gemini sign-in, so
+              there’s nothing extra to pay.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="tools">
+        <div class="row reveal">
+          <div class="text">
+            <p class="eyebrow">Study tools</p>
+            <h3>Every tool, grouped by what you want to do.</h3>
+            <p>Practise, learn, check your working, track your progress. Or just ask in chat.</p>
+            <ul>
+              <li>Exam builder: a printable paper, marked when you scan it back</li>
+              <li>Question bank with the mistakes to fix</li>
+              <li>Calculator, periodic table, data books and formula sheets</li>
+            </ul>
+          </div>
+          <div class="shot"><img src="shots/06-study.jpg" alt="Atlas study tools" /></div>
+        </div>
+        <div class="row flip reveal">
+          <div class="text">
+            <p class="eyebrow">Today</p>
+            <h3>Know what’s next without thinking.</h3>
+            <p>
+              Your homework, SACs and study blocks in one calendar, with your focus time counted for
+              you.
+            </p>
+          </div>
+          <div class="shot"><img src="shots/02-today.jpg" alt="Atlas today page" /></div>
+        </div>
+      </section>
+
+      <section id="tutor">
+        <div class="row reveal">
+          <div class="text">
+            <p class="eyebrow">AI tutor</p>
+            <h3>A whiteboard lesson on any idea.</h3>
+            <p>
+              Ask “explain this” and Atlas draws it out: step by step, with the maths worked and the
+              key terms pulled up. Quiz yourself on what you keep getting wrong.
+            </p>
+          </div>
+          <div class="shot"><img src="shots/01-home.jpg" alt="Atlas chat" /></div>
+        </div>
+        <div class="row flip reveal">
+          <div class="text">
+            <p class="eyebrow">Shared library</p>
+            <h3>Resources your friends already sorted.</h3>
+            <p>
+              Share notes and past papers with people you trust, by subject, and pick up theirs in
+              return.
+            </p>
+          </div>
+          <div class="shot"><img src="shots/04-shared.jpg" alt="Atlas shared library" /></div>
+        </div>
+      </section>
+
+      <div class="band reveal" id="private">
+        <p class="eyebrow" style="color: var(--blue-2)">Private by design</p>
+        <h2>Your study stays yours.</h2>
+        <p class="lede">
+          Atlas keeps your notes and progress on your computer. There’s no tracking. Sign-ins to
+          Claude, ChatGPT or Gemini go through their own official apps; Atlas never sees them.
+        </p>
+        <div class="stats">
+          <div><b>0</b><span>trackers or ads</span></div>
+          <div><b>100%</b><span>of your notes stored on your laptop</span></div>
+          <div><b>Free</b><span>no subscription, no card</span></div>
+        </div>
+      </div>
+
+      <section id="download" class="download reveal">
+        <img
+          src="icon.png"
+          alt=""
+          style="
+            width: 5.5rem;
+            height: 5.5rem;
+            margin: 0 auto 1.2rem;
+            border-radius: 1.3rem;
+            box-shadow: 0 18px 40px -16px rgb(12 100 239 / 0.6);
+          "
+        />
+        <h2>Get Atlas for Mac.</h2>
+        <p class="lede">Free, and it updates itself when there’s something new.</p>
+        <div class="cta">
+          <a class="btn blue dl" href="https://github.com/ArmanKundu/atlas/releases/latest"
+            >Download Atlas</a
+          >
+        </div>
+        <p class="ver" id="version">Finding the latest version…</p>
+        <div class="others" id="others"></div>
+        <ol class="steps">
+          <li>
+            <b>Mac:</b> open the .dmg and drag Atlas into Applications. If macOS says it can’t check
+            the app, open <b>System Settings → Privacy &amp; Security</b> and click
+            <b>Open Anyway</b>.
+          </li>
+          <li><b>Windows:</b> coming soon.</li>
+          <li>Then sign in, pick your subjects and connect your AI.</li>
+        </ol>
+      </section>
+
+      <section id="faq" class="reveal">
+        <p class="eyebrow">FAQ</p>
+        <h2>Good questions.</h2>
+        <div class="faq">
+          <details>
+            <summary>Is it really free?</summary>
+            <p>Yes. There’s no subscription. The AI part uses an account you already have.</p>
+          </details>
+          <details>
+            <summary>Does it work on Windows?</summary>
+            <p>Not yet. Mac only for now, and Windows is next.</p>
+          </details>
+          <details>
+            <summary>How do updates work?</summary>
+            <p>
+              Atlas tells you when a new version is out. Press Update and it saves a copy of your
+              data, installs the new version and reopens.
+            </p>
+          </details>
+          <details>
+            <summary>Who can see my notes?</summary>
+            <p>
+              Only you. They’re stored on your computer. Anything you choose to share goes to the
+              shared library, and only that.
+            </p>
+          </details>
+        </div>
+      </section>
     </main>
+
+    <footer>
+      <div class="wrap">
+        <span>Atlas · made by a VCE student, for VCE students</span>
+        <a href="https://github.com/ArmanKundu/atlas">Source code</a>
+      </div>
+    </footer>
+
     <script>
+      const io = new IntersectionObserver(
+        (entries) =>
+          entries.forEach((e) => {
+            if (e.isIntersecting) {
+              e.target.classList.add('in')
+              io.unobserve(e.target)
+            }
+          }),
+        { threshold: 0.12 },
+      )
+      document.querySelectorAll('.reveal').forEach((el) => io.observe(el))
+
       const PLATFORMS = [
         { key: 'mac-arm64', ext: '.dmg', label: 'Mac with Apple chip', hint: 'M1, M2, M3, M4' },
         { key: 'mac-x64', ext: '.dmg', label: 'Mac with Intel chip', hint: 'Older Macs' },
@@ -184,12 +728,14 @@
         return 'mac-arm64'
       }
       ;(async () => {
+        const buttons = [...document.querySelectorAll('.dl')]
+        const versionEl = document.getElementById('version')
         const res = await fetch(
           'https://api.github.com/repos/ArmanKundu/atlas/releases/latest',
         ).catch(() => null)
         const release = res && res.ok ? await res.json() : null
         if (!release) {
-          document.getElementById('version').textContent = 'Opens the downloads on GitHub.'
+          versionEl.textContent = 'Opens the downloads on GitHub.'
           return
         }
         const asset = (p) =>
@@ -197,22 +743,23 @@
         const mine = await guessPlatform()
         if (mine === 'windows') {
           // Atlas is Mac only for now.
-          const primary = document.getElementById('primary')
-          primary.removeAttribute('href')
-          primary.setAttribute('aria-disabled', 'true')
-          primary.style.opacity = '0.55'
-          primary.style.pointerEvents = 'none'
-          primary.textContent = 'Windows coming soon'
+          for (const b of buttons) {
+            b.removeAttribute('href')
+            b.setAttribute('aria-disabled', 'true')
+            b.textContent = 'Windows coming soon'
+          }
         }
         const pick = PLATFORMS.find((p) => p.key === mine)
         const best = pick && asset(pick)
         if (best) {
-          const primary = document.getElementById('primary')
-          primary.href = best.browser_download_url
-          primary.textContent = `Download for ${pick.label}`
+          for (const b of buttons) {
+            b.href = best.browser_download_url
+            b.textContent = `Download for ${pick.label}`
+          }
         }
-        document.getElementById('version').textContent =
-          `Version ${release.tag_name.replace(/^v/, '')} · free`
+        versionEl.textContent = `Version ${release.tag_name.replace(/^v/, '')} · free`
+        for (const el of document.querySelectorAll('.fine.ver'))
+          el.textContent = `Version ${release.tag_name.replace(/^v/, '')} · free · macOS`
         const others = document.getElementById('others')
         for (const p of PLATFORMS) {
           const a = asset(p)
