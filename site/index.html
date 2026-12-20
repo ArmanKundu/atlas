@@ -519,12 +519,21 @@
         Notes, past exams with the examiner’s report, flashcards and an AI tutor that explains
         things on a whiteboard. All on your own computer.
       </p>
-      <div class="cta">
-        <a class="btn light dl" href="https://github.com/ArmanKundu/atlas/releases/latest"
-          >Download Atlas</a
+      <div class="cta" id="hero-cta">
+        <a
+          class="btn light"
+          data-p="mac-arm64"
+          href="https://github.com/ArmanKundu/atlas/releases/latest"
+          >Download for Apple chip (M1–M4)</a
         >
-        <a class="btn glass" href="#what">See what’s inside</a>
+        <a
+          class="btn light"
+          data-p="mac-x64"
+          href="https://github.com/ArmanKundu/atlas/releases/latest"
+          >Download for Intel Mac</a
+        >
       </div>
+      <p class="fine"><a href="#what" style="text-decoration: underline">See what’s inside</a></p>
       <p class="fine ver">Free · macOS · your data stays on your laptop</p>
     </header>
 
@@ -774,6 +783,20 @@
             b.removeAttribute('href')
             b.setAttribute('aria-disabled', 'true')
             b.textContent = 'Windows coming soon'
+          }
+        }
+        const heroBtns = [...document.querySelectorAll('#hero-cta [data-p]')]
+        for (const b of heroBtns) {
+          const p = PLATFORMS.find((x) => x.key === b.dataset.p)
+          const a = p && asset(p)
+          if (a) b.href = a.browser_download_url
+          if (b.dataset.p !== mine) {
+            b.classList.replace('light', 'glass')
+            b.style.order = '2'
+          }
+          if (mine === 'windows') {
+            b.removeAttribute('href')
+            b.setAttribute('aria-disabled', 'true')
           }
         }
         const pick = PLATFORMS.find((p) => p.key === mine)
