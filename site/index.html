@@ -229,7 +229,12 @@
           0 0 0 8px rgb(255 255 255 / 0.05);
         background: var(--surface);
       }
-      .shot img {
+      .shot img,
+      .shot video {
+        width: 100%;
+      }
+      .shot.demo {
+        margin: 2rem 0 0;
         width: 100%;
       }
 
@@ -496,6 +501,7 @@
       <div class="wrap">
         <a class="brand" href="#top"><img src="icon.png" alt="" />Atlas</a>
         <div class="links">
+          <a href="#demo">Live demo</a>
           <a href="#what">What it does</a>
           <a href="#tools">Study tools</a>
           <a href="#tutor">AI tutor</a>
@@ -525,6 +531,27 @@
     <div class="shot reveal"><img src="shots/08-home-dark.jpg" alt="Atlas chat screen" /></div>
 
     <main class="wrap">
+      <section id="demo" class="reveal">
+        <p class="eyebrow">See it live</p>
+        <h2>Watch Atlas in action.</h2>
+        <p class="lede">
+          A quick tour with a sample student: ask a question, check today, open the study tools and
+          flip through flashcards. It’s the real app, recorded on a Mac.
+        </p>
+        <div class="shot demo">
+          <video
+            src="demos/tour.mp4"
+            poster="demos/tour.jpg"
+            autoplay
+            muted
+            loop
+            playsinline
+            preload="metadata"
+            aria-label="A screen recording of Atlas"
+          ></video>
+        </div>
+      </section>
+
       <section id="what" class="reveal">
         <p class="eyebrow">What it does</p>
         <h2>One app for the whole year.</h2>
