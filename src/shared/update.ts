@@ -2,6 +2,8 @@ import { z } from 'zod'
 
 /** Where Atlas looks for new versions: published (not draft) releases of the public repo. */
 export const UPDATE_REPO = 'ArmanKundu/atlas'
+/** The download page (GitHub Pages, built from site/). Update links open this, never the GitHub repo. */
+export const UPDATE_SITE = 'https://armankundu.github.io/atlas/'
 
 export const UpdateStatusSchema = z.discriminatedUnion('state', [
   z.object({ state: z.literal('idle'), checkedAt: z.number().nullable() }),

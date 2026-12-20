@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path'
 import { app, net } from 'electron'
 import {
   UPDATE_REPO,
+  UPDATE_SITE,
   compareVersions,
   parseLatestYml,
   pickAssetName,
@@ -84,7 +85,7 @@ export class Updater {
         state: 'available',
         version: fake,
         notes: 'Test release',
-        url: `https://github.com/${UPDATE_REPO}/releases`,
+        url: UPDATE_SITE,
         canInstall: false,
         blocker: null,
       }
@@ -151,7 +152,7 @@ export class Updater {
         state: 'available',
         version,
         notes: shortNotes(release.body),
-        url: release.html_url,
+        url: UPDATE_SITE,
         canInstall: this.canInstall(release),
         blocker,
       })
